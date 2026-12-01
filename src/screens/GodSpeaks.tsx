@@ -30,6 +30,15 @@ function drawCard(): GodCard {
   return pick;
 }
 
+/** Copia la tarjeta en la entrada de hoy del diario (una sola vez) para seguir escribiendo debajo. */
+function writeToJournal(card: GodCard) {
+  const d = today(), j = { ...getState().journal }, prev = j[d]?.text ?? '';
+  if (prev.includes(card.ref)) return;
+  const quote = `Dios te habla (${card.ref}): «${card.text}»\n\n`;
+  j[d] = { text: (prev.trim() ? `${prev.trimEnd()}\n\n${quote}` : quote).slice(0, 20000), updated: new Date().toISOString() };
+  setState({ journal: j });
+}
+
 /** Acceso desde Inicio. */
 export function GodSpeaksEntry() {
   const card = useTodayCard();
@@ -38,7 +47,7 @@ export function GodSpeaksEntry() {
     <button onClick={() => setOpen(true)} className="brut press rise group mt-4 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl bg-paper py-4 pl-5 pr-3 text-left" style={{ animationDelay: '180ms' }}>
       <span className="min-w-0">
         <span className="display block text-[2.1rem]">Dios te habla</span>
-        <span className="mt-1 block text-[14px] leading-snug text-muted">{card ? <>Tu palabra de hoy: <b className="text-ink">{card.ref}</b></> : 'Saca tu tarjeta y escucha lo que te dice hoy'}</span>
+        <span className="mt-1 block text-[14px] leading-snug text-muted">{card ? <>Tu palabra de hoy:<br /><b className="text-ink">{card.ref}</b></> : <>Saca tu tarjeta y escucha<br />lo que te dice hoy</>}</span>
       </span>
       <span aria-hidden="true" className="gs-mini relative h-[4.6rem] w-[4.4rem] shrink-0">
         <span className="gs-mini-card bg-blue" style={{ rotate: '-14deg', translate: '-10px 2px' }} />
@@ -102,7 +111,7 @@ export function GodSpeaksDialog({ onClose }: { onClose: () => void }) {
             <span className="gs-face gs-back" aria-hidden="true"><Mark className="h-14 w-auto text-[#111]" /><span className="display mt-3 text-[1.5rem] text-[#111]">Zarzu</span></span>
             <span className="gs-face gs-front" aria-hidden="true">{me && card && <>
               <span className="text-[12.5px] font-bold text-[#6b6b6b]">Dios te dice</span>
-              <span className={`scripture mt-3 block flex-1 overflow-y-auto text-left leading-[1.3] text-[#111] ${size}`}>{card.text}</span>
+              <span className={`gs-text scripture mt-3 block flex-1 overflow-y-auto text-left leading-[1.3] text-[#111] ${size}`}>{card.text}</span>
               <span className="display mt-3 block text-left text-[1.5rem] text-[#111]">{card.ref}</span>
             </>}</span>
           </span>
@@ -114,7 +123,7 @@ export function GodSpeaksDialog({ onClose }: { onClose: () => void }) {
       <span className="sr-only">{card.text} {card.ref}</span>
       <p className="scripture text-center text-[1.2rem] italic leading-snug text-white/90">{prompt}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <button onClick={() => { onClose(); navigate('/perfil/diario'); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-pop px-4 text-[16px] font-extrabold text-[#111] shadow-[3px_3px_0_#fff]"><Icon name="pen" size={17} />Escribirlo en mi diario</button>
+        <button onClick={() => { writeToJournal(card); onClose(); navigate('/perfil/diario?escribir=1'); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-pop px-4 text-[16px] font-extrabold text-[#111] shadow-[3px_3px_0_#fff]"><Icon name="pen" size={17} />Escribirlo en mi diario</button>
         <span className="flex rounded-xl bg-white/10 text-white"><FavoriteButton fav={{ kind: 'verse', id: card.id, title: card.ref, body: card.text, link: `/biblia/${card.book}/${card.c}?v=${card.v}` }} className="hover:!bg-white/15" /><ShareButton text={card.text} reference={card.ref} kicker="Dios te habla" className="hover:!bg-white/15" /></span>
       </div>
       <button onClick={() => { onClose(); navigate(`/biblia/${card.book}/${card.c}?v=${card.v}`); }} className="mx-auto mt-3 block min-h-10 text-[14.5px] font-bold text-white/80 underline decoration-pop decoration-2 underline-offset-4">Leerla en la Biblia</button>

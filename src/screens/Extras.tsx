@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Icon, Input, Link, Notice, Page } from '../components/ui.tsx';
-import { useCached } from '../lib/app.ts';
+import { useCached, usePath } from '../lib/app.ts';
 import { getState, setState, useStore, type MyParish } from '../lib/store.ts';
 import { countdowns, findSaints, nextDateOf } from '../lib/extras.ts';
 import { diffDays, longDate, today } from '../lib/dates.ts';
@@ -122,7 +122,7 @@ export function MySaintScreen() {
 
 // ---------- Diario espiritual ----------
 export function JournalScreen() {
-  const journal = useStore((s) => s.journal), d = today();
+  const journal = useStore((s) => s.journal), d = today(), pathNow = usePath();
   const [text, setText] = useState(journal[d]?.text ?? ''), [saved, setSaved] = useState(false), [open, setOpen] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const save = (v: string) => {
@@ -132,6 +132,9 @@ export function JournalScreen() {
   };
   const onChange = (v: string) => { setText(v); setSaved(false); clearTimeout(timer.current); timer.current = setTimeout(() => save(v), 700); };
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Al llegar desde «Dios te habla», el cursor queda al final, listo para escribir.
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (!pathNow.includes('escribir=1')) return; const el = area.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); el.scrollTop = el.scrollHeight; el.scrollIntoView({ block: 'center' }); }, []);
   const past = Object.entries(journal).filter(([k]) => k !== d).sort((a, b) => b[0].localeCompare(a[0]));
   const remove = (k: string) => { const j = { ...getState().journal }; delete j[k]; setState({ journal: j }); setConfirm(null); setOpen(null); };
   const download = () => {
@@ -142,7 +145,7 @@ export function JournalScreen() {
     <p className="text-[13px] font-medium text-muted first-letter:uppercase">{longDate(d)}. {litDay(d).title}</p>
     <label className="scripture mt-2 block text-[1.5rem] leading-tight" htmlFor="diario">¿Qué te ha dicho Dios hoy?</label>
     <p className="mt-1 text-[14px] text-muted">Una frase del Evangelio, algo que agradeces, alguien por quien rezar…</p>
-    <textarea id="diario" value={text} onChange={(e) => onChange(e.target.value)} onBlur={() => save(text)} rows={8} placeholder="Escribe aquí…" className="reading mt-4 w-full resize-y rounded-2xl border border-line bg-paper p-4 text-ink outline-none transition-[border-color,box-shadow] focus:border-pop focus:shadow-[0_0_0_4px_var(--pop-soft)]" />
+    <textarea id="diario" ref={area} value={text} onChange={(e) => onChange(e.target.value)} onBlur={() => save(text)} rows={8} placeholder="Escribe aquí…" className="reading mt-4 w-full resize-y rounded-2xl border border-line bg-paper p-4 text-ink outline-none transition-[border-color,box-shadow] focus:border-pop focus:shadow-[0_0_0_4px_var(--pop-soft)]" />
     <p className="mt-1 h-5 text-sm text-muted" aria-live="polite">{saved ? 'Guardado en este dispositivo' : ''}</p>
     <Link to="/liturgia" className="inline-flex min-h-10 items-center gap-1.5 text-[14.5px] font-medium text-gold"><Icon name="book" size={16} />Leer el Evangelio de hoy</Link>
 

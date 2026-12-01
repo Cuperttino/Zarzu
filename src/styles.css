@@ -217,10 +217,11 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 
 /* ---------- Dios te habla ---------- */
 .gs-room { background: #111; overflow-x: clip; animation: fade-in .3s var(--ease-out) both; }
+.gs-room > * { flex-shrink: 0; }
 .gs-mini-card { position: absolute; inset: 0 .5rem; border-radius: .55rem; border: 2px solid #111; box-shadow: 2px 2px 0 #111; transition: rotate .3s var(--ease-spring), translate .3s var(--ease-spring); }
 @media (hover: hover) { .group:hover .gs-mini-card:nth-child(1) { rotate: -22deg !important; } .group:hover .gs-mini-card:nth-child(3) { rotate: 18deg !important; } }
-.gs-stage { height: min(31rem, 74vh); perspective: 1400px; overflow-x: clip; overflow-y: visible; }
-.gs-card { --w: min(76vw, 19.5rem); position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 5 / 7.2; margin-left: calc(var(--w) / -2); margin-top: calc(var(--w) * -.72); border-radius: 1.25rem;
+.gs-stage { --w: min(76vw, 19.5rem, max(14rem, calc((100dvh - 15rem) / 1.44))); position: relative; z-index: 1; height: calc(var(--w) * 1.44 + 2.5rem); perspective: 1400px; overflow-x: clip; overflow-y: visible; }
+.gs-card { position: absolute; left: 50%; top: 1rem; width: var(--w); aspect-ratio: 5 / 7.2; margin-left: calc(var(--w) / -2); border-radius: 1.25rem;
   transform: translateX(var(--off)) translateY(2.5rem) rotate(var(--fan)) scale(.7); transform-origin: 50% 100%;
   transition: transform .62s var(--ease-spring), opacity .4s ease; animation: gs-deal .6s var(--ease-spring) backwards; animation-delay: calc(var(--i) * 70ms); }
 @keyframes gs-deal { from { transform: translateY(70vh) rotate(0deg) scale(.6); opacity: 0; } }
@@ -241,5 +242,6 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 .gs-front { transform: rotateY(180deg); background: #fff; padding: 1.25rem 1.25rem 1.1rem; text-align: left; border-left: 10px solid var(--pop); }
 .gs-stage.is-open .gs-card.is-chosen { animation: gs-glow 1.2s .5s var(--ease-out) both; }
 @keyframes gs-glow { from { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 36px color-mix(in srgb, var(--sun) 70%, transparent)); } to { filter: drop-shadow(0 0 0 transparent); } }
-.gs-after { animation: rise .5s .45s var(--ease-out) backwards; }
+.gs-after { position: relative; z-index: 2; padding-top: .5rem; animation: rise .5s .45s var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) { .gs-flip { transition: none; } .gs-card { transition: opacity .2s; } }
+.gs-text { min-height: 0; padding-bottom: 1.5rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); }
