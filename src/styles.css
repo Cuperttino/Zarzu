@@ -245,3 +245,4 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 .gs-after { position: relative; z-index: 2; padding-top: .5rem; animation: rise .5s .45s var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) { .gs-flip { transition: none; } .gs-card { transition: opacity .2s; } }
 .gs-text { min-height: 0; padding-bottom: 1.5rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); }
+.calm .rise, .calm .slap { animation: none; }

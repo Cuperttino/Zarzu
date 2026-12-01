@@ -81,11 +81,18 @@ export function useCached<T>(key: string | null, path: string | null): Loaded<T>
   }, [key, path, nonce]);
   return { ...st, reload: () => setNonce((n) => n + 1) };
 }
-export function usePromise<T>(fn: () => Promise<T>, deps: unknown[]) {
-  const [st, setSt] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
+/**
+ * Carga asíncrona. Con `key`, el resultado se guarda en memoria y al volver a la pantalla se pinta al instante,
+ * sin pasar por el estado de carga (evita el parpadeo al volver a Inicio).
+ */
+const memo = new Map<string, unknown>();
+export function usePromise<T>(fn: () => Promise<T>, deps: unknown[], key?: string) {
+  const hit = key !== undefined && memo.has(key);
+  const [st, setSt] = useState<{ data: T | null; error: string | null; loading: boolean }>(() => hit ? { data: memo.get(key!) as T, error: null, loading: false } : { data: null, error: null, loading: true });
   useEffect(() => {
+    if (key !== undefined && memo.has(key)) { setSt({ data: memo.get(key) as T, error: null, loading: false }); return; }
     let live = true; setSt((s) => ({ ...s, loading: true, error: null }));
-    fn().then((data) => live && setSt({ data, error: null, loading: false })).catch((e: Error) => live && setSt({ data: null, error: e.message, loading: false }));
+    fn().then((data) => { if (key !== undefined) memo.set(key, data); if (live) setSt({ data, error: null, loading: false }); }).catch((e: Error) => live && setSt({ data: null, error: e.message, loading: false }));
     return () => { live = false; };
     // eslint-disable-next-line
   }, deps);

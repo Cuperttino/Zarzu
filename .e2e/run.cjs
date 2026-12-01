@@ -225,6 +225,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok((await p.locator('#diario').inputValue()).includes(gsRef), 'Dios te habla: la tarjeta se copia en el diario');
   ok(await p.evaluate(() => document.activeElement?.id === 'diario'), 'Dios te habla: el diario queda listo para escribir');
   await p.waitForTimeout(300);
+  // Volver a Inicio sin parpadeo: el versículo ya está y no se repite la entrada animada
+  await p.goto(BASE); await p.locator('blockquote').first().waitFor();
+  await p.getByRole('navigation', { name: 'Principal' }).getByText('Biblia', { exact: true }).click(); await p.waitForTimeout(400);
+  await p.getByRole('navigation', { name: 'Principal' }).getByText('Inicio', { exact: true }).click(); await p.waitForTimeout(30);
+  const back = await p.evaluate(() => ({ verse: !!document.querySelector('.poster blockquote'), loading: !!document.querySelector('[aria-label="Versículo del día"] .pulse-soft'), anim: getComputedStyle(document.querySelector('h1.display')).animationName }));
+  ok(back.verse && !back.loading, 'al volver a Inicio el versículo aparece al instante');
+  ok(back.anim === 'none', 'al volver a Inicio no se repite la animación de entrada');
+
   // Color de la app
   await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
   ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');

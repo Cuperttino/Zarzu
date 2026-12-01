@@ -23,7 +23,7 @@ function useDaily(d: string) {
   const editorial = usePromise(async () => {
     if (!authAvailable()) return [] as { kind: string; body: string }[];
     return rest<{ kind: string; body: string }[]>(`content_items?select=kind,body&published=is.true&publish_on=eq.${d}`).catch(() => []);
-  }, [d, config().supabaseUrl]);
+  }, [d, config().supabaseUrl], `editorial.${d}.${config().supabaseUrl}`);
   return {
     msg: editorial.data?.find((x) => x.kind === 'daily_message')?.body ?? DAILY_MESSAGES[hash(`m${d}`) % DAILY_MESSAGES.length],
     morning: editorial.data?.find((x) => x.kind === 'morning_reflection')?.body ?? MORNING_REFLECTIONS[hash(`r${d}`) % MORNING_REFLECTIONS.length],
@@ -31,9 +31,14 @@ function useDaily(d: string) {
   };
 }
 
+/** La entrada animada de Inicio solo se ve la primera vez en cada sesión; al volver, la pantalla aparece quieta. */
+let introPlayed = false;
+
 export function Home() {
+  const [intro] = useState(() => !introPlayed);
+  useEffect(() => { introPlayed = true; }, []);
   const d = today(), lit = litDay(d), name = useStore((s) => s.name), activity = useStore((s) => s.activity);
-  const verse = usePromise(() => dailyVerse(d), [d]);
+  const verse = usePromise(() => dailyVerse(d), [d], `verse.${d}`);
   const news = useCached<NewsResult>('news', '/api/news');
   const { msg, morning, ann } = useDaily(d);
   const [stories, setStories] = useState(false);
@@ -41,7 +46,7 @@ export function Home() {
   const streak = streakOf(new Set(activity.map((a) => a.day)));
   const done = activity.some((a) => a.ref === `dia-${d}`);
 
-  return <div className="mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16">
+  return <div className={`mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16 ${intro ? '' : 'calm'}`}>
     <header className="safe-t flex min-h-12 items-center justify-between">
       <Wordmark className="md:invisible" />
       <div className="flex items-center gap-2"><ThemeToggle />
