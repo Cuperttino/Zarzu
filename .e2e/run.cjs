@@ -212,6 +212,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p4.goto(`${BASE}/descubrir/noticias`); await p4.getByText(/No se han podido cargar/).waitFor(); ok(true, 'noticias sin red: error claro y sin inventar');
   await c4.close();
 
+  // Dios te habla
+  await p.goto(BASE); await p.getByRole('button', { name: /Dios te habla/ }).click();
+  await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText('Dios te dice').waitFor();
+  const gs1 = await p.locator('.is-chosen .gs-front .scripture').innerText(); ok(gs1.length > 10, 'Dios te habla: sale una tarjeta con texto');
+  await p.getByRole('button', { name: 'Cerrar' }).click(); await p.getByRole('button', { name: /Dios te habla/ }).click(); await p.waitForTimeout(300);
+  ok(await p.locator('.is-chosen .gs-front .scripture').innerText() === gs1, 'Dios te habla: una tarjeta al día');
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('.gs-room')).position) === 'fixed', 'Dios te habla ocupa toda la pantalla');
+  await p.getByRole('button', { name: 'Cerrar' }).click();
   // Color de la app
   await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
   ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');

@@ -1,5 +1,6 @@
 import { CountdownStrip, MyParishCard, PopeIntention, SaintCongrats } from './Extras.tsx';
 import { useEffect, useState } from 'react';
+import { GodSpeaksEntry } from './GodSpeaks.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, shortDate, today } from '../lib/dates.ts';
@@ -60,6 +61,8 @@ export function Home() {
     <button disabled={!v} onClick={() => setStories(true)} className="brut press rise mt-5 flex min-h-[4rem] w-full items-center justify-between gap-3 rounded-2xl bg-pop pl-5 pr-2.5 text-[#111] disabled:opacity-60" style={{ animationDelay: '140ms' }}>
       <span className="display text-[1.85rem]">{done ? 'Vuelve a tu día' : 'Empieza tu día'}</span><span className="flex items-center gap-1.5 rounded-xl bg-[#111] px-3 py-2 text-[13px] font-bold text-white">{done ? <><Icon name="check" size={15} />Hecho</> : <>5 pasos · 3 min<Icon name="chevron" size={15} /></>}</span>
     </button>
+
+    <GodSpeaksEntry />
 
     <SaintCongrats />
     {ann && <p className="mt-6 rounded-xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}

@@ -192,7 +192,8 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 .brut:disabled { box-shadow: none; }
 
 /* Grano de impresión riso sobre los bloques de color. */
-.grain { position: relative; isolation: isolate; }
+.grain { isolation: isolate; }
+.grain:not(.fixed, .absolute) { position: relative; }
 .grain::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .22; mix-blend-mode: multiply; border-radius: inherit;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
@@ -213,3 +214,32 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 /* Subrayado de rotulador amarillo. */
 .marker { background: linear-gradient(transparent 58%, var(--sun) 58%, var(--sun) 92%, transparent 92%); color: inherit; }
 .dark .marker { background: linear-gradient(transparent 58%, color-mix(in srgb, var(--sun) 45%, transparent) 58%, color-mix(in srgb, var(--sun) 45%, transparent) 92%, transparent 92%); }
+
+/* ---------- Dios te habla ---------- */
+.gs-room { background: #111; overflow-x: clip; animation: fade-in .3s var(--ease-out) both; }
+.gs-mini-card { position: absolute; inset: 0 .5rem; border-radius: .55rem; border: 2px solid #111; box-shadow: 2px 2px 0 #111; transition: rotate .3s var(--ease-spring), translate .3s var(--ease-spring); }
+@media (hover: hover) { .group:hover .gs-mini-card:nth-child(1) { rotate: -22deg !important; } .group:hover .gs-mini-card:nth-child(3) { rotate: 18deg !important; } }
+.gs-stage { height: min(31rem, 74vh); perspective: 1400px; overflow-x: clip; overflow-y: visible; }
+.gs-card { --w: min(76vw, 19.5rem); position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 5 / 7.2; margin-left: calc(var(--w) / -2); margin-top: calc(var(--w) * -.72); border-radius: 1.25rem;
+  transform: translateX(var(--off)) translateY(2.5rem) rotate(var(--fan)) scale(.7); transform-origin: 50% 100%;
+  transition: transform .62s var(--ease-spring), opacity .4s ease; animation: gs-deal .6s var(--ease-spring) backwards; animation-delay: calc(var(--i) * 70ms); }
+@keyframes gs-deal { from { transform: translateY(70vh) rotate(0deg) scale(.6); opacity: 0; } }
+.gs-card.is-idle { cursor: pointer; }
+.gs-card.is-idle .gs-flip { animation: gs-breathe 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); }
+@keyframes gs-breathe { 50% { transform: translateY(-6px); } }
+@media (hover: hover) { .gs-card.is-idle:hover { transform: translateX(var(--off)) translateY(1.5rem) rotate(var(--fan)) scale(.76); z-index: 2; } }
+.gs-card.is-idle:focus-visible { transform: translateX(var(--off)) translateY(1.5rem) rotate(var(--fan)) scale(.76); z-index: 2; outline: 3px solid var(--sun); outline-offset: 4px; }
+.gs-card.is-chosen { transform: none; z-index: 3; animation: none; }
+.gs-card.is-gone { transform: translateX(calc(var(--off) * 3)) translateY(80vh) rotate(calc(var(--fan) * 3)); opacity: 0; pointer-events: none; }
+.gs-flip { position: absolute; inset: 0; display: block; transform-style: preserve-3d; transition: transform .8s var(--ease-spring); }
+.gs-flip.is-flipped { transform: rotateY(180deg); }
+.gs-face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; border: 2px solid #111; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 5px 5px 0 #fff; }
+.gs-card .gs-face { border-radius: 1.25rem; }
+.gs-back { align-items: center; justify-content: center; background-color: var(--pop);
+  background-image: radial-gradient(circle at 1px 1px, rgba(17, 17, 17, .28) 1.2px, transparent 1.6px); background-size: 14px 14px; }
+.gs-back::before { content: ''; position: absolute; inset: .7rem; border: 2px solid #111; border-radius: .8rem; }
+.gs-front { transform: rotateY(180deg); background: #fff; padding: 1.25rem 1.25rem 1.1rem; text-align: left; border-left: 10px solid var(--pop); }
+.gs-stage.is-open .gs-card.is-chosen { animation: gs-glow 1.2s .5s var(--ease-out) both; }
+@keyframes gs-glow { from { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 36px color-mix(in srgb, var(--sun) 70%, transparent)); } to { filter: drop-shadow(0 0 0 transparent); } }
+.gs-after { animation: rise .5s .45s var(--ease-out) backwards; }
+@media (prefers-reduced-motion: reduce) { .gs-flip { transition: none; } .gs-card { transition: opacity .2s; } }

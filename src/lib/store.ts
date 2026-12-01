@@ -38,11 +38,13 @@ export interface State {
   mySaint: { name: string; date: string } | null;
   /** Diario espiritual: una entrada por día. Solo se guarda en este dispositivo. */
   journal: Record<ISODate, JournalEntry>;
+  /** «Dios te habla»: la tarjeta sacada cada día (la más reciente primero). Solo en este dispositivo. */
+  godSpeaks: { day: ISODate; id: string }[];
 }
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [],
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
