@@ -16,9 +16,16 @@ export interface FavPlace { name: string; lat: number; lon: number }
 export interface MyParish { id: number; name: string; town: string; lat: number; lon: number; url: string }
 export interface JournalEntry { text: string; updated: string }
 
+/** Color de acento que elige cada usuario. */
+export type Accent = 'rosa' | 'azul' | 'lima' | 'naranja' | 'violeta';
+export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
+  { id: 'rosa', label: 'Rosa', swatch: '#ff3d8b' }, { id: 'azul', label: 'Azul', swatch: '#3d6bff' }, { id: 'lima', label: 'Lima', swatch: '#b6f03c' },
+  { id: 'naranja', label: 'Naranja', swatch: '#ff6a1f' }, { id: 'violeta', label: 'Violeta', swatch: '#9b6bff' },
+];
+
 export interface State {
   name: string; onboarded: boolean;
-  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number };
+  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent };
   place: FavPlace | null;
   notifications: { enabled: boolean; reminders: Reminder[] };
   verses: HistoryEntry[]; favorites: Favorite[]; activity: Activity[];
@@ -56,7 +63,8 @@ export function applyTheme() {
   const dark = t === 'dark' || (t === 'auto' && (host ? host === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.style.setProperty('--reading-scale', String(state.settings.readingScale));
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0c0c0f' : '#ffffff');
+  document.documentElement.dataset.accent = ACCENTS.some((a) => a.id === state.settings.accent) ? state.settings.accent! : 'rosa';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0d0d0e' : '#ffffff');
 }
 
 // ---------- cola de operaciones pendientes con Supabase ----------

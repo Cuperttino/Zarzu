@@ -9,7 +9,7 @@ export function PrayerHome() {
   return <Page title="Oración">
     <Link to="/oracion/rosario" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
       <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-6 -top-6 size-40 opacity-25" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return <circle key={i} cx={60 + 48 * Math.cos(a)} cy={60 + 48 * Math.sin(a)} r={i % 5 === 0 ? 4.5 : 3} fill="currentColor" />; })}</svg>
-      <span className="relative"><span className="block text-[13px] font-medium opacity-70">Hoy, {m.name.toLowerCase()}</span><span className="mt-1 block text-[1.6rem] font-semibold leading-tight tracking-[-.02em]">Rezar el rosario</span></span>
+      <span className="relative"><span className="block text-[13px] font-bold opacity-80">Hoy, {m.name.toLowerCase()}</span><span className="display mt-1.5 block text-[2.3rem]">Rezar el rosario</span></span>
       <span className="relative grid size-11 shrink-0 place-items-center rounded-full feature-btn transition-transform duration-300 group-hover:translate-x-0.5"><Icon name="play" size={18} /></span>
     </Link>
     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
@@ -40,7 +40,7 @@ function BeadRing({ beads, index, label, onPick }: { beads: Step[]; index: numbe
     </svg>
     {beads.map((b, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return <button key={b.id} aria-label={b.label} onClick={(e) => { e.stopPropagation(); onPick(i); }} className="absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${((C + R * Math.cos(a)) / 300) * 100}%`, top: `${((C + R * Math.sin(a)) / 300) * 100}%` }} />; })}
     <div className="pointer-events-none absolute inset-0 grid place-items-center text-center" aria-live="polite">
-      <div key={label} className="pop px-14">{m ? <><p className="tabular text-[5.5rem] font-semibold leading-[1] tracking-[-.05em]">{m[1]}</p><p className="mt-1 text-[14px] text-muted">de {m[2]}</p></> : <p className="text-[1.6rem] font-semibold leading-[1.1] tracking-[-.02em]">{label}</p>}</div>
+      <div key={label} className="pop px-14">{m ? <><p className="display tabular text-[7rem]">{m[1]}</p><p className="mt-1 text-[14px] text-muted">de {m[2]}</p></> : <p className="display text-[2.2rem]">{label}</p>}</div>
     </div>
   </div>;
 }
@@ -63,7 +63,7 @@ function BeadPrayer({ title, steps, storageKey, activity, subtitle, footer }: { 
     <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i + 1} aria-label="Avance de la oración" className="h-[3px] overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-pop transition-[width] duration-500 ease-out" style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></div>
     <div onClick={() => go(i + 1)} className="mt-4 cursor-pointer select-none">
       <p className="text-center text-[13px] font-medium text-muted">{step.group}</p>
-      {beads.length > 1 ? <BeadRing beads={beads} index={Math.max(0, beadIndex)} label={step.label} onPick={(n) => go(steps.indexOf(beads[n]))} /> : <p key={step.id} className="rise py-12 text-center text-[2.2rem] font-semibold leading-[1.08] tracking-[-.025em]">{step.label}</p>}
+      {beads.length > 1 ? <BeadRing beads={beads} index={Math.max(0, beadIndex)} label={step.label} onPick={(n) => go(steps.indexOf(beads[n]))} /> : <p key={step.id} className="display rise py-12 text-center text-[3.4rem]">{step.label}</p>}
     </div>
     {step.mystery && <div className="mt-3 flex items-center gap-3">
       <div className="min-w-0 border-l-2 border-gold pl-3"><h2 className="text-[1.2rem] font-semibold leading-tight">{step.mystery.title}</h2><p className="mt-0.5 text-[13.5px] text-muted">Fruto: {step.mystery.fruit.toLowerCase()}. {step.mystery.ref}</p></div>

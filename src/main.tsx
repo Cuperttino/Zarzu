@@ -84,11 +84,11 @@ function App() {
   const active = TABS.findIndex((t) => t.match(seg));
   const reading = /^\/biblia\/[^/]+\/\d+/.test(path) && path.includes('zen=1');
   return <div className="md:flex">
-    {!reading && <nav aria-label="Principal" className="tabbar safe-b fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/85 backdrop-blur-xl backdrop-saturate-150 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-r md:border-t-0 md:bg-paper md:px-4 md:py-6">
-      <Wordmark className="mb-8 hidden px-3 md:flex" />
+    {!reading && <nav aria-label="Principal" className="tabbar safe-b fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--edge)] bg-paper/90 backdrop-blur-xl backdrop-saturate-150 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-r-2 md:border-t-0 md:bg-paper md:px-4 md:py-6">
+      <Wordmark className="mb-8 hidden px-3 !text-[2.2rem] md:flex" />
       <ul className="relative grid grid-cols-5 md:flex md:flex-col md:gap-0.5">
         {active >= 0 && <li aria-hidden="true" className="tab-pill md:hidden" style={{ transform: `translateX(${active * 100}%)` }}><span /></li>}
-        {TABS.map((t, i) => { const on = i === active; return <li key={t.to} className="relative"><Link to={t.to} className={`flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10.5px] font-medium transition-colors duration-200 md:flex-row md:gap-3 md:rounded-lg md:px-3 md:py-2 md:text-[14.5px] ${on ? 'text-gold md:bg-surface md:text-ink' : 'text-muted hover:text-ink md:hover:bg-surface'}`}><span key={on ? 'on' : 'off'} className={on ? 'tab-pop' : ''}><Icon name={t.icon} size={22} /></span><span aria-current={on ? 'page' : undefined}>{t.label}</span></Link></li>; })}
+        {TABS.map((t, i) => { const on = i === active; return <li key={t.to} className="relative"><Link to={t.to} className={`flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10.5px] font-bold transition-colors duration-200 md:flex-row md:gap-3 md:rounded-xl md:border-2 md:px-3 md:py-2 md:text-[15px] ${on ? 'text-[#111] md:border-[var(--edge)] md:bg-pop md:shadow-[3px_3px_0_var(--edge)]' : 'text-muted hover:text-ink md:border-transparent md:hover:bg-surface'}`}><span key={on ? 'on' : 'off'} className={on ? 'tab-pop' : ''}><Icon name={t.icon} size={22} /></span><span aria-current={on ? 'page' : undefined}>{t.label}</span></Link></li>; })}
       </ul>
     </nav>}
     <div className={`nav-anim nav-${navDir} min-w-0 flex-1`} key={path.split('?')[0]}>

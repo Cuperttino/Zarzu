@@ -1,6 +1,6 @@
 import { BADGES, earned, progressOf } from '../lib/badges.ts';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemeToggle } from '../components/ui.tsx';
+import { AccentPicker, Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemeToggle } from '../components/ui.tsx';
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
 import { pull, saveProfile, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
@@ -92,6 +92,8 @@ export function SettingsScreen() {
     <label className="block"><span className="text-[13px] font-medium text-muted">Tu nombre, para el saludo</span><Input className="mt-1" value={name} maxLength={40} onChange={(e) => saveProfile({ name: e.target.value })} /></label>
     <Section title="Apariencia">
       <div className="flex gap-2">{([['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Como el móvil']] as const).map(([k, l]) => <Chip key={k} active={settings.theme === k} onClick={() => saveProfile({ settings: { ...settings, theme: k } })}>{l}</Chip>)}</div>
+      <p className="mt-5 text-[13px] font-medium text-muted">Color de la app</p>
+      <AccentPicker className="mt-2" />
       <p className="mt-5 text-[13px] font-medium text-muted">Tamaño de la letra de lectura</p>
       <div className="mt-2 flex items-center gap-3"><input aria-label="Tamaño de letra" type="range" min="0.9" max="1.4" step="0.05" value={settings.readingScale} onChange={(e) => saveProfile({ settings: { ...settings, readingScale: +e.target.value } })} className="flex-1 accent-[var(--pop)]" /><span className="tabular w-12 text-right text-[14px] font-medium">{Math.round(settings.readingScale * 100)} %</span></div>
       <p className="reading mt-2 text-muted">Este es el tamaño con el que leerás.</p>

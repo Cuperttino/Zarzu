@@ -212,6 +212,11 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p4.goto(`${BASE}/descubrir/noticias`); await p4.getByText(/No se han podido cargar/).waitFor(); ok(true, 'noticias sin red: error claro y sin inventar');
   await c4.close();
 
+  // Color de la app
+  await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
+  ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');
+  await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el color se recuerda');
+  await p.getByRole('radio', { name: 'Rosa' }).click();
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
   ok(!errs.length, `sin errores de JavaScript ${errs.slice(0, 5).join(' | ')}`);
