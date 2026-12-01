@@ -1,6 +1,6 @@
 /**
- * «Dios te habla»: como en los retiros, se saca una tarjeta y se recibe una palabra de la Escritura para rezarla.
- * Una tarjeta al día; no se repite ninguna de las últimas treinta. No es adivinación: es la Palabra para hoy.
+ * «Dios te habla»: como en los retiros, se saca una tarjeta al azar y se recibe un mensaje para rezarlo.
+ * Una tarjeta al día; no se repite ninguna de las últimas treinta. No es adivinación: es una palabra para hoy.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,6 +12,9 @@ import { hash } from '../lib/verses.ts';
 import { GOD_CARDS, GOD_PROMPTS, type GodCard } from '../data/godSpeaks.ts';
 
 const cardById = (id?: string) => GOD_CARDS.find((c) => c.id === id);
+/** Lo que identifica la tarjeta: la cita en que se inspira o el santo que lo dijo. */
+export const cardLabel = (c: GodCard) => (c.kind === 's' ? c.who! : c.ref);
+const bibleLink = (c: GodCard) => (c.book ? `/biblia/${c.book}/${c.c}?v=${c.v}` : null);
 
 /** La tarjeta de hoy, si ya se ha sacado. */
 export function useTodayCard(): GodCard | undefined {
@@ -33,8 +36,8 @@ function drawCard(): GodCard {
 /** Copia la tarjeta en la entrada de hoy del diario (una sola vez) para seguir escribiendo debajo. */
 function writeToJournal(card: GodCard) {
   const d = today(), j = { ...getState().journal }, prev = j[d]?.text ?? '';
-  if (prev.includes(card.ref)) return;
-  const quote = `Dios te habla (${card.ref}): «${card.text}»\n\n`;
+  if (prev.includes(card.text)) return;
+  const quote = `Dios te habla (${cardLabel(card)}): «${card.text}»\n\n`;
   j[d] = { text: (prev.trim() ? `${prev.trimEnd()}\n\n${quote}` : quote).slice(0, 20000), updated: new Date().toISOString() };
   setState({ journal: j });
 }
@@ -47,7 +50,7 @@ export function GodSpeaksEntry() {
     <button onClick={() => setOpen(true)} className="brut press rise group mt-4 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl bg-paper py-4 pl-5 pr-3 text-left" style={{ animationDelay: '180ms' }}>
       <span className="min-w-0">
         <span className="display block text-[2.1rem]">Dios te habla</span>
-        <span className="mt-1 block text-[14px] leading-snug text-muted">{card ? <>Tu palabra de hoy:<br /><b className="text-ink">{card.ref}</b></> : <>Saca tu tarjeta y escucha<br />lo que te dice hoy</>}</span>
+        <span className="mt-1 block text-[14px] leading-snug text-muted">{card ? <>Tu palabra de hoy:<br /><b className="text-ink">{cardLabel(card)}</b></> : <>Saca tu tarjeta y escucha<br />lo que te dice hoy</>}</span>
       </span>
       <span aria-hidden="true" className="gs-mini relative h-[4.6rem] w-[4.4rem] shrink-0">
         <span className="gs-mini-card bg-blue" style={{ rotate: '-14deg', translate: '-10px 2px' }} />
@@ -59,7 +62,7 @@ export function GodSpeaksEntry() {
       setOpen(false);
       // Se anota al cerrar, para que una insignia nueva no tape la tarjeta recién sacada.
       const c = cardById((getState().godSpeaks ?? []).find((g) => g.day === today())?.id);
-      if (c) logActivity({ kind: 'prayer', ref: 'dios-te-habla', label: `Dios te habla: ${c.ref}` });
+      if (c) logActivity({ kind: 'prayer', ref: 'dios-te-habla', label: `Dios te habla: ${cardLabel(c)}` });
     }} />, document.body)}
   </>;
 }
@@ -110,9 +113,10 @@ export function GodSpeaksDialog({ onClose }: { onClose: () => void }) {
           <span className={`gs-flip ${me && flipped ? 'is-flipped' : ''}`}>
             <span className="gs-face gs-back" aria-hidden="true"><Mark className="h-14 w-auto text-[#111]" /><span className="display mt-3 text-[1.5rem] text-[#111]">Zarzu</span></span>
             <span className="gs-face gs-front" aria-hidden="true">{me && card && <>
-              <span className="text-[12.5px] font-bold text-[#6b6b6b]">Dios te dice</span>
-              <span className={`gs-text scripture mt-3 block flex-1 overflow-y-auto text-left leading-[1.3] text-[#111] ${size}`}>{card.text}</span>
-              <span className="display mt-3 block text-left text-[1.5rem] text-[#111]">{card.ref}</span>
+              <span className="text-[12.5px] font-bold text-[#6b6b6b]">{card.kind === 's' ? 'Te dice un santo' : 'Dios te dice'}</span>
+              <span className={`gs-text scripture mt-3 block flex-1 overflow-y-auto text-left leading-[1.3] text-[#111] ${size}`}>{card.kind === 's' ? `«${card.text}»` : card.text}</span>
+              <span className="mt-2 block text-left text-[11.5px] font-semibold leading-tight text-[#6b6b6b]">{card.kind === 's' ? card.ref : 'Inspirado en'}</span>
+              <span className="display block text-left text-[1.5rem] text-[#111]">{cardLabel(card)}</span>
             </>}</span>
           </span>
         </button>;
@@ -120,14 +124,14 @@ export function GodSpeaksDialog({ onClose }: { onClose: () => void }) {
     </div>
 
     {flipped && card && <div ref={textRef} tabIndex={-1} aria-live="polite" className="gs-after mx-auto w-full max-w-xl px-6 pb-10 outline-none">
-      <span className="sr-only">{card.text} {card.ref}</span>
+      <span className="sr-only">{card.text}. {card.kind === 's' ? `${card.who}, ${card.ref}` : `Inspirado en ${card.ref}`}</span>
       <p className="scripture text-center text-[1.2rem] italic leading-snug text-white/90">{prompt}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <button onClick={() => { writeToJournal(card); onClose(); navigate('/perfil/diario?escribir=1'); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-pop px-4 text-[16px] font-extrabold text-[#111] shadow-[3px_3px_0_#fff]"><Icon name="pen" size={17} />Escribirlo en mi diario</button>
-        <span className="flex rounded-xl bg-white/10 text-white"><FavoriteButton fav={{ kind: 'verse', id: card.id, title: card.ref, body: card.text, link: `/biblia/${card.book}/${card.c}?v=${card.v}` }} className="hover:!bg-white/15" /><ShareButton text={card.text} reference={card.ref} kicker="Dios te habla" className="hover:!bg-white/15" /></span>
+        <span className="flex rounded-xl bg-white/10 text-white"><FavoriteButton fav={{ kind: 'quote', id: card.id, title: cardLabel(card), body: card.text, ...(bibleLink(card) ? { link: bibleLink(card)! } : {}) }} className="hover:!bg-white/15" /><ShareButton text={card.text} reference={cardLabel(card)} kicker="Dios te habla" className="hover:!bg-white/15" /></span>
       </div>
-      <button onClick={() => { onClose(); navigate(`/biblia/${card.book}/${card.c}?v=${card.v}`); }} className="mx-auto mt-3 block min-h-10 text-[14.5px] font-bold text-white/80 underline decoration-pop decoration-2 underline-offset-4">Leerla en la Biblia</button>
-      <p className="mx-auto mt-6 max-w-sm text-center text-[13px] leading-relaxed text-white/55">No es adivinar el futuro: es la Palabra de Dios para que la reces hoy. Mañana tendrás otra tarjeta.</p>
+      {bibleLink(card) && <button onClick={() => { onClose(); navigate(bibleLink(card)!); }} className="mx-auto mt-3 block min-h-10 text-[14.5px] font-bold text-white/80 underline decoration-pop decoration-2 underline-offset-4">Leer el pasaje en la Biblia</button>}
+      <p className="mx-auto mt-6 max-w-sm text-center text-[13px] leading-relaxed text-white/55">No es adivinar el futuro: es una palabra para que la reces hoy. Mañana tendrás otra tarjeta.</p>
     </div>}
   </div>;
 }
