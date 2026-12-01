@@ -68,6 +68,14 @@ const TABS = [
   { to: '/perfil', icon: 'user', label: 'Perfil', match: (s: string) => s === 'perfil' || s === 'privacidad' },
 ];
 
+/** Pantallas ya vistas en esta sesión: al volver a ellas no se repiten las animaciones de entrada (evita el parpadeo). */
+const visited = new Set<string>();
+function Screen({ path, children }: { path: string; children: ReactNode }) {
+  const [first] = useState(() => !visited.has(path));
+  useEffect(() => { visited.add(path); }, [path]);
+  return <div className={`nav-anim nav-${navDir} min-w-0 flex-1 ${first ? '' : 'calm'}`}>{children}</div>;
+}
+
 function App() {
   const path = usePath();
   const [, force] = useState(0);
@@ -91,10 +99,10 @@ function App() {
         {TABS.map((t, i) => { const on = i === active; return <li key={t.to} className="relative"><Link to={t.to} className={`flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10.5px] font-bold transition-colors duration-200 md:flex-row md:gap-3 md:rounded-xl md:border-2 md:px-3 md:py-2 md:text-[15px] ${on ? 'text-[#111] md:border-[var(--edge)] md:bg-pop md:shadow-[3px_3px_0_var(--edge)]' : 'text-muted hover:text-ink md:border-transparent md:hover:bg-surface'}`}><span key={on ? 'on' : 'off'} className={on ? 'tab-pop' : ''}><Icon name={t.icon} size={22} /></span><span aria-current={on ? 'page' : undefined}>{t.label}</span></Link></li>; })}
       </ul>
     </nav>}
-    <div className={`nav-anim nav-${navDir} min-w-0 flex-1`} key={path.split('?')[0]}>
+    <Screen key={path.split('?')[0]} path={path.split('?')[0]}>
       {__PREVIEW__ && <p className="border-b border-line px-4 py-2 text-center text-xs leading-snug text-muted">Vista previa sin servidor. Lecturas, noticias y cuentas se activan al publicar la app.</p>}
       <Router path={path} />
-    </div>
+    </Screen>
     <Onboarding />
     <BadgeCelebration />
   </div>;

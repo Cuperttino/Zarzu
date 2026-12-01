@@ -232,6 +232,12 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   const back = await p.evaluate(() => ({ verse: !!document.querySelector('.poster blockquote'), loading: !!document.querySelector('[aria-label="Versículo del día"] .pulse-soft'), anim: getComputedStyle(document.querySelector('h1.display')).animationName }));
   ok(back.verse && !back.loading, 'al volver a Inicio el versículo aparece al instante');
   ok(back.anim === 'none', 'al volver a Inicio no se repite la animación de entrada');
+  for (const tab of ['Oración', 'Descubrir']) {
+    await p.getByRole('navigation', { name: 'Principal' }).getByText(tab, { exact: true }).click(); await p.waitForTimeout(500);
+    await p.getByRole('navigation', { name: 'Principal' }).getByText('Inicio', { exact: true }).click(); await p.waitForTimeout(400);
+    await p.getByRole('navigation', { name: 'Principal' }).getByText(tab, { exact: true }).click(); await p.waitForTimeout(30);
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('h1')).animationName) === 'none', `al volver a ${tab} no se repite la animación de entrada`);
+  }
 
   // Color de la app
   await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
