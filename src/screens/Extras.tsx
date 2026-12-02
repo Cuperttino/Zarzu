@@ -1,3 +1,4 @@
+import { useCloud } from '../lib/puter.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Icon, Input, Link, Notice, Page } from '../components/ui.tsx';
 import { useCached, usePath } from '../lib/app.ts';
@@ -94,6 +95,7 @@ export function MySaintScreen() {
   const saint = useStore((s) => s.mySaint), userName = useStore((s) => s.name);
   const [q, setQ] = useState(userName), [manual, setManual] = useState(false), [mName, setMName] = useState(''), [mDate, setMDate] = useState('');
   const results = useMemo(() => findSaints(q), [q]);
+  const synced = !!useCloud().user;
   const bio = saint ? findBio(saint.name) : undefined;
   const choose = (name: string, date: string) => { setState({ mySaint: { name, date } }); scrollTo({ top: 0, behavior: 'smooth' }); };
   const next = saint ? nextDateOf(saint.date, today()) : null;
@@ -116,18 +118,19 @@ export function MySaintScreen() {
         <Input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} aria-label="Día de su fiesta" required />
         <Button className="w-full">Guardar</Button>
       </form>}
-    <p className="mt-6 text-sm text-muted">Se guarda en este dispositivo. El día de tu santo te felicitaremos en Inicio y aparecerá en la cuenta atrás.</p>
+    <p className="mt-6 text-sm text-muted">{synced ? 'Se sincroniza con tu cuenta de Puter.' : 'Se guarda en este dispositivo.'} El día de tu santo te felicitaremos en Inicio y aparecerá en la cuenta atrás.</p>
   </Page>;
 }
 
 // ---------- Diario espiritual ----------
 export function JournalScreen() {
   const journal = useStore((s) => s.journal), d = today(), pathNow = usePath();
+  const cloudUser = useCloud().user;
   const [text, setText] = useState(journal[d]?.text ?? ''), [saved, setSaved] = useState(false), [open, setOpen] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const save = (v: string) => {
     const j = { ...getState().journal };
-    if (v.trim()) j[d] = { text: v.slice(0, 20000), updated: new Date().toISOString() }; else delete j[d];
+    if (v.trim()) j[d] = { text: v.slice(0, 20000), updated: new Date().toISOString() }; else if (j[d]) j[d] = { text: '', updated: new Date().toISOString() }; // vacía: así se borra también en otros dispositivos
     setState({ journal: j }); setSaved(true);
   };
   const onChange = (v: string) => { setText(v); setSaved(false); clearTimeout(timer.current); timer.current = setTimeout(() => save(v), 700); };
@@ -135,10 +138,10 @@ export function JournalScreen() {
   // Al llegar desde «Dios te habla», el cursor queda al final, listo para escribir.
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!pathNow.includes('escribir=1')) return; const el = area.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); el.scrollTop = el.scrollHeight; el.scrollIntoView({ block: 'center' }); }, []);
-  const past = Object.entries(journal).filter(([k]) => k !== d).sort((a, b) => b[0].localeCompare(a[0]));
-  const remove = (k: string) => { const j = { ...getState().journal }; delete j[k]; setState({ journal: j }); setConfirm(null); setOpen(null); };
+  const past = Object.entries(journal).filter(([k, e]) => k !== d && e.text).sort((a, b) => b[0].localeCompare(a[0]));
+  const remove = (k: string) => { const j = { ...getState().journal }; j[k] = { text: '', updated: new Date().toISOString() }; setState({ journal: j }); setConfirm(null); setOpen(null); };
   const download = () => {
-    const all = Object.entries(getState().journal).sort((a, b) => a[0].localeCompare(b[0])).map(([k, e]) => `${longDate(k)}\n\n${e.text}\n`).join('\n——————\n\n');
+    const all = Object.entries(getState().journal).filter(([, e]) => e.text).sort((a, b) => a[0].localeCompare(b[0])).map(([k, e]) => `${longDate(k)}\n\n${e.text}\n`).join('\n——————\n\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`Mi diario espiritual (Zarzu)\n\n${all}`], { type: 'text/plain;charset=utf-8' })); a.download = `diario-zarzu-${d}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   return <Page title="Mi diario" back="/perfil" subtitle="Solo lo ves tú">
@@ -160,7 +163,7 @@ export function JournalScreen() {
         </div>}
       </li>)}</ul></section>}
 
-    <div className="mt-8"><Notice><b>Tu diario no sale de este dispositivo:</b> no se sube a ningún servidor ni se sincroniza con tu cuenta. Si borras los datos de la app o cambias de móvil, se pierde. Descárgalo para guardar una copia.</Notice></div>
-    {Object.keys(journal).length > 0 && <Button kind="ghost" className="mt-3 w-full" onClick={download}><Icon name="download" size={18} />Descargar mi diario</Button>}
+    <div className="mt-8"><Notice>{cloudUser ? <><b>Tu diario se sincroniza con tu cuenta de Puter</b> ({cloudUser}) para tenerlo en todos tus dispositivos. Solo tú puedes verlo.</> : <><b>Tu diario no sale de este dispositivo:</b> no se sube a ningún servidor ni se sincroniza con tu cuenta. Si borras los datos de la app o cambias de móvil, se pierde. Descárgalo para guardar una copia, o conecta Puter en Perfil para tenerlo en todos tus dispositivos.</>}</Notice></div>
+    {Object.values(journal).some((e) => e.text) && <Button kind="ghost" className="mt-3 w-full" onClick={download}><Icon name="download" size={18} />Descargar mi diario</Button>}
   </Page>;
 }

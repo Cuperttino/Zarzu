@@ -14,10 +14,21 @@ const PLACES = { places: [
   { id: 'node/4', name: 'Ermita de prueba', kind: 'ermita', lat: 36.7470, lon: -3.5230, address: null, phone: null, website: null, photo: null, openingHours: null, osmUrl: 'https://osm.org/node/4', mass: { status: 'community', text: 'Su 10:00 (en verano 9:00)', sourceUrl: 'https://osm.org/node/4', sourceName: 'OpenStreetMap', checkedOn: null }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null } },
 ], fetchedAt: new Date().toISOString() };
 
+// Puter simulado: la misma «nube» para todos los dispositivos de la prueba.
+const KV = new Map();
+const PUTER_STUB = `window.puter = { auth: { isSignedIn: () => localStorage.getItem('stub.in') === '1', signIn: async () => { localStorage.setItem('stub.in', '1'); return true; }, signOut: async () => { localStorage.removeItem('stub.in'); }, getUser: async () => ({ username: 'santi_prueba', uuid: 'u1' }) },
+  kv: { get: async (k) => { const r = await fetch('/__kv?k=' + encodeURIComponent(k)); return r.status === 404 ? null : r.json(); }, set: async (k, v) => { await fetch('/__kv?k=' + encodeURIComponent(k), { method: 'PUT', body: JSON.stringify(v) }); return true; }, del: async (k) => { await fetch('/__kv?k=' + encodeURIComponent(k), { method: 'DELETE' }); return true; } } };`;
 async function ctx(browser, opts = {}) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, geolocation: { latitude: 36.7445, longitude: -3.5205 }, permissions: ['geolocation'], ...opts });
   await c.route('**/*', (r) => {
     const u = new URL(r.request().url());
+    if (u.hostname === 'js.puter.com') return r.fulfill({ contentType: 'application/javascript', body: PUTER_STUB });
+    if (u.origin === BASE && u.pathname === '/__kv') {
+      const k = u.searchParams.get('k'), m = r.request().method();
+      if (m === 'PUT') { const v = r.request().postData(); if (Buffer.byteLength(v) > 408576) return r.fulfill({ status: 413, body: 'too large' }); KV.set(k, v); return r.fulfill({ json: true }); }
+      if (m === 'DELETE') { KV.delete(k); return r.fulfill({ json: true }); }
+      return KV.has(k) ? r.fulfill({ contentType: 'application/json', body: KV.get(k) }) : r.fulfill({ status: 404, body: 'null' });
+    }
     if (u.origin === BASE || u.origin === SB) {
       if (u.pathname === '/api/config') return r.fulfill({ json: { supabaseUrl: opts.noSb ? null : SB, supabaseAnonKey: opts.noSb ? null : 'anon', pushPublicKey: null, tileUrl: 'https://tile.test/{z}/{x}/{y}.png' } });
       if (u.pathname === '/api/liturgy') return r.fulfill({ json: LIT });
@@ -208,13 +219,13 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
   // Sin servicios: mensajes honestos y noticias guardadas
   const c4 = await ctx(browser, { noSb: true, newsDown: true }), p4 = await c4.newPage(); await badges(p4); await p4.goto(BASE); await p4.getByRole('button', { name: 'Empezar' }).click(); await p4.waitForTimeout(400);
-  await p4.goto(`${BASE}/perfil`); ok(await p4.getByText(/se activarán cuando/).isVisible(), 'cuentas sin configurar: lo dice');
+  await p4.goto(`${BASE}/perfil`); await p4.getByRole('button', { name: 'Conectar con Puter' }).waitFor(); ok(true, 'sin Supabase: ofrece sincronizar con Puter');
   await p4.goto(`${BASE}/descubrir/noticias`); await p4.getByText(/No se han podido cargar/).waitFor(); ok(true, 'noticias sin red: error claro y sin inventar');
   await c4.close();
 
   // Dios te habla
   await p.goto(BASE); await p.getByRole('button', { name: /Dios te habla/ }).click();
-  await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText('Dios te dice').waitFor();
+  await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText(/^(Dios te dice|Te dice un santo)$/).waitFor();
   const gs1 = await p.locator('.is-chosen .gs-front .scripture').innerText(); ok(gs1.length > 10, 'Dios te habla: sale una tarjeta con texto');
   await p.getByRole('button', { name: 'Cerrar' }).click(); await p.getByRole('button', { name: /Dios te habla/ }).click(); await p.waitForTimeout(300);
   ok(await p.locator('.is-chosen .gs-front .scripture').innerText() === gs1, 'Dios te habla: una tarjeta al día');
@@ -246,6 +257,25 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.getByRole('radio', { name: 'Rosa' }).click();
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
+  // Sincronización con Puter entre dos dispositivos
+  {
+    const cA = await ctx(browser, { noSb: true }), a = await cA.newPage(); await badges(a); a.on('pageerror', (e) => errs.push(e.message));
+    await a.goto(BASE); await a.getByRole('button', { name: 'Empezar' }).click(); await a.waitForTimeout(300);
+    await a.goto(`${BASE}/perfil/diario`); await a.getByLabel('¿Qué te ha dicho Dios hoy?').fill('Escrito en el móvil'); await a.getByText('Guardado en este dispositivo').waitFor();
+    await a.goto(`${BASE}/perfil/santo`); await a.getByLabel('Nombre del santo').fill('Santiago'); await a.getByRole('button', { name: /Santiago.*25 de julio/ }).first().click(); await a.waitForTimeout(300);
+    await a.goto(`${BASE}/perfil`); await a.getByRole('button', { name: 'Conectar con Puter' }).click(); await a.getByText(/Última sincronización/).waitFor();
+    ok(await a.getByText('Sincronizado con Puter (santi_prueba)').isVisible(), 'Puter: conectado'); await a.waitForTimeout(500); await a.screenshot({ path: `${OUT}/24-puter-conectado.png` });
+    ok(KV.has('zarzu:main') && [...KV.keys()].some((k) => k.startsWith('zarzu:j:')), 'Puter: datos en la nube por partes');
+    const cB = await ctx(browser, { noSb: true }), b = await cB.newPage(); await badges(b); b.on('pageerror', (e) => errs.push(e.message));
+    await b.goto(`${BASE}/perfil`); await b.getByRole('button', { name: 'Empezar' }).click().catch(() => {}); await b.getByRole('button', { name: 'Conectar con Puter' }).click(); await b.getByText(/Última sincronización/).waitFor();
+    await b.goto(`${BASE}/perfil/diario`); ok(await b.getByLabel('¿Qué te ha dicho Dios hoy?').inputValue() === 'Escrito en el móvil', 'Puter: el diario llega al otro dispositivo');
+    await b.goto(`${BASE}/perfil`); ok(await b.getByText('Santiago').count() > 0, 'Puter: tu santo llega al otro dispositivo');
+    await b.goto(`${BASE}/perfil/diario`); await b.getByLabel('¿Qué te ha dicho Dios hoy?').fill('Cambiado en la tablet'); await b.getByText('Guardado en este dispositivo').waitFor(); await b.waitForTimeout(3500);
+    await a.goto(`${BASE}/perfil`); await a.getByRole('button', { name: 'Sincronizar ahora' }).click(); await a.waitForTimeout(800);
+    await a.goto(`${BASE}/perfil/diario`); ok(await a.getByLabel('¿Qué te ha dicho Dios hoy?').inputValue() === 'Cambiado en la tablet', 'Puter: los cambios vuelven al primero');
+    await a.goto(`${BASE}/perfil`); a.once('dialog', (d) => d.accept()); await a.getByRole('button', { name: 'Desconectar' }).click(); await a.getByRole('button', { name: 'Conectar con Puter' }).waitFor(); ok(true, 'Puter: desconectar');
+    await cA.close(); await cB.close();
+  }
   ok(!errs.length, `sin errores de JavaScript ${errs.slice(0, 5).join(' | ')}`);
   await browser.close();
   console.log(fails.length ? `\nFALLOS: ${fails.length}` : '\nTODO OK');

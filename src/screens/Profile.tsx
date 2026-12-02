@@ -6,6 +6,7 @@ import { pull, saveProfile, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
 import { addDays, fullDate, parse, shortDate, today } from '../lib/dates.ts';
 import { OfflineCard } from './Bible.tsx';
+import { connectPuter, disconnectPuter, loadPuter, syncNow, useCloud } from '../lib/puter.ts';
 
 function useSession() { const [s, set] = useState(getSession()); useEffect(() => onAuth(() => set(getSession())), []); return s; }
 const useAdmin = (uid?: string) => usePromise(async () => (uid && authAvailable() ? (await rest<unknown[]>('app_admins?select=user_id')).length > 0 : false), [uid]);
@@ -28,11 +29,11 @@ export function ProfileHome() {
   const s = useSession(), name = useStore((x) => x.name), place = useStore((x) => x.place), act = useStore((x) => x.activity), favs = useStore((x) => x.favorites), mySaint = useStore((x) => x.mySaint), admin = useAdmin(s?.user.id);
   const streak = useMemo(() => streakOf(new Set(act.map((a) => a.day))), [act]);
   return <Page title={name || "Perfil"} right={<ThemeToggle />}>
-    <p className="text-[14.5px] text-muted">{s ? s.user.email : 'Tus datos están solo en este dispositivo'}</p>
+    <ProfileSubtitle email={s?.user.email} />
     <div className="mt-6 flex items-center gap-4 rounded-2xl border border-line p-4"><span className={`grid size-14 shrink-0 place-items-center rounded-2xl ${streak ? 'bg-tile-sol text-flame' : 'bg-surface text-muted'}`}><Icon name='flame' fill={streak > 0} size={30} className={streak ? 'medal-in' : ''} /></span><span><CountUp value={streak} className="tabular block text-[2.4rem] font-semibold leading-none tracking-[-.04em]" /><span className="mt-1 block text-[13.5px] text-muted">{streak === 1 ? 'día de racha' : 'días de racha'}</span></span></div>
     {place && <p className="mt-3 flex items-center gap-1 text-[13.5px] text-muted"><Icon name="pin" size={14} />{place.name}</p>}
     {!s && authAvailable() && <Link to="/perfil/entrar" className="mt-4 block"><Button className="w-full">Entrar o crear cuenta</Button></Link>}
-    {!authAvailable() && <div className="mt-4"><Notice>Las cuentas y la sincronización entre dispositivos se activarán cuando la app publicada se conecte a Supabase. Mientras tanto, todo se guarda en este dispositivo.</Notice></div>}
+    {!s && <PuterCard />}
     <List className="mt-6">
       <Row icon="heart" to="/perfil/favoritos" title="Favoritos" detail={favs.length === 1 ? '1 guardado' : `${favs.length} guardados`} />
       <Row icon="pen" to="/perfil/diario" title="Mi diario" detail="Solo lo ves tú" />
@@ -47,6 +48,35 @@ export function ProfileHome() {
     </List>
     {s && <div className="mt-6"><Button kind="ghost" className="w-full" onClick={() => void signOut()}>Cerrar sesión</Button></div>}
   </Page>;
+}
+
+function ProfileSubtitle({ email }: { email?: string }) {
+  const c = useCloud();
+  return <p className="text-[14.5px] text-muted">{email ?? (c.user ? `Sincronizado con Puter (${c.user})` : 'Tus datos están solo en este dispositivo')}</p>;
+}
+
+const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+/** Sincronización entre dispositivos con la cuenta de Puter. */
+function PuterCard() {
+  const c = useCloud(), [busy, setBusy] = useState(false), [, tick] = useState(0);
+  useEffect(() => { void loadPuter(); const i = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(i); }, []);
+  const state = c.status === 'syncing' ? 'Sincronizando…' : c.status === 'offline' ? 'Sin conexión. Se sincronizará al volver.' : c.status === 'error' ? 'No se ha podido sincronizar. Lo intentaré más tarde.' : c.status === 'relogin' ? 'Tu sesión de Puter ha caducado.' : c.last ? `Última sincronización ${ago(c.last)}` : '';
+  return <section aria-labelledby="nube" className="mt-5 rounded-2xl border border-line p-4">
+    <h2 id="nube" className="flex items-center gap-2 text-[15px] font-semibold"><Icon name="globe" size={18} />{c.user ? 'Sincronizado en la nube' : 'Tus datos en todos tus dispositivos'}</h2>
+    {!c.user ? <>
+      <p className="mt-1.5 text-[14px] leading-snug text-muted">Entra con tu cuenta de Puter y tendrás tus favoritos, tu diario, tu racha, tu historial y tus ajustes en el móvil, la tablet y el ordenador. Lo que ya tienes aquí no se pierde.</p>
+      <Button className="mt-3 w-full" disabled={busy || c.status === 'loading'} onClick={async () => { setBusy(true); await connectPuter(); setBusy(false); }}>{busy ? 'Conectando…' : c.status === 'loading' ? 'Cargando…' : 'Conectar con Puter'}</Button>
+      {c.status === 'unavailable' && <p className="mt-2 text-[13.5px] text-danger">No se ha podido cargar Puter. Revisa la conexión y vuelve a abrir Perfil.</p>}
+    </> : <>
+      <p className="mt-1.5 text-[14px] leading-snug text-muted">Cuenta de Puter: <b className="font-semibold text-ink">{c.user}</b>. {state}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {c.status === 'relogin' ? <Button disabled={busy} onClick={async () => { setBusy(true); await connectPuter(); setBusy(false); }}>Volver a entrar</Button>
+          : <Button kind="ghost" disabled={busy || c.status === 'syncing'} onClick={async () => { setBusy(true); await syncNow(); setBusy(false); }}>Sincronizar ahora</Button>}
+        <Button kind="ghost" disabled={busy} onClick={async () => { if (!confirm('¿Desconectar Puter? Tus datos se quedan en este dispositivo, pero dejarán de sincronizarse.')) return; setBusy(true); await disconnectPuter(); setBusy(false); }}>Desconectar</Button>
+      </div>
+    </>}
+    {c.err && <p role="alert" className="mt-2 text-[13.5px] text-danger">{c.err}</p>}
+  </section>;
 }
 
 export function AuthScreen() {
@@ -152,7 +182,7 @@ export function HistoryScreen() {
     {!list.length && <p className="py-6 text-center text-[15px] text-muted">Aún no hay nada aquí.</p>}</Page>;
 }
 export const PrivacyScreen = () => <Page title="Privacidad y fuentes" back="/perfil"><div className="space-y-5 text-[15px] leading-relaxed">
-  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Sin cuenta, todo se guarda solo en tu dispositivo. Con cuenta, tus favoritos e historial se guardan en Supabase con reglas que impiden que otras personas accedan a ellos.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
+  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Sin cuenta, todo se guarda solo en tu dispositivo. Con cuenta, tus favoritos e historial se guardan en Supabase con reglas que impiden que otras personas accedan a ellos.</p><p className="mt-2">Si conectas tu cuenta de Puter, tus datos de Zarzu (también el diario) se guardan en el espacio privado de la app dentro de tu cuenta de Puter, para tenerlos en todos tus dispositivos. Solo se puede acceder a ellos con tu cuenta. Puedes desconectarla cuando quieras desde Perfil.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
   <div><h2 className="text-[1.1rem] font-semibold">Fuentes</h2><ul className="mt-1 list-disc space-y-1 pl-5"><li>Biblia: traducción de Félix Torres Amat (siglo XIX), de dominio público. Transcripción del proyecto Iter Catholicum; Ester 11-16 y Daniel 13-14 proceden de Wikisource.</li><li>Lecturas del día: Evangelio del día (evangelizo.org), con enlace a su web.</li><li>Calendario: calculado en la app según las normas litúrgicas, con el propio de España.</li><li>Noticias: Vatican News, Conferencia Episcopal Española, Alfa y Omega, Vida Nueva y la Archidiócesis de Sevilla. Siempre enlazan al medio original.</li><li>Mapa y templos: © colaboradores de OpenStreetMap (ODbL), Overpass y Nominatim.</li><li>Biografías ampliadas: Wikipedia (CC BY-SA).</li></ul></div>
   <div><h2 className="text-[1.1rem] font-semibold">Contenido</h2><p className="mt-1">Las reflexiones y mensajes diarios son textos propios de la app. La app no usa inteligencia artificial. Nada de esto sustituye a la enseñanza de la Iglesia ni al consejo de un sacerdote.</p></div>
 </div></Page>;

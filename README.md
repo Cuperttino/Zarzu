@@ -12,6 +12,7 @@ El nombre viene de la zarza ardiente (Éxodo 3): el fuego que arde sin consumirs
 | Versículo diario con antirrepetición (1264 pasajes), historial, compartir como imagen | Sí, en el dispositivo | Supabase para sincronizar |
 | Calendario litúrgico con el propio de España, santoral, oraciones, rosario, coronilla, estadísticas | Sí | |
 | Lecturas del día, noticias y templos | Sí, al publicar en Vercel | Nada: son fuentes públicas |
+| Sincronización entre dispositivos con la cuenta de Puter de cada usuario (favoritos, diario, historial, racha, versículos, ajustes) | Sí | Nada: cada usuario entra con su cuenta de Puter desde Perfil |
 | Cuentas, sincronización y panel de administración | | Supabase |
 | Recordatorios push | | Supabase, claves VAPID y GitHub Actions |
 

@@ -215,3 +215,23 @@ test('tu santo: búsqueda por nombre', () => {
   assert.ok(findSaints('teresa').some((s) => s.date === '10-15'));
   assert.deepEqual(findSaints('xy'), []);
 });
+
+import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, rev: {}, ...p });
+test('sincronización: une dos dispositivos sin perder nada', () => {
+  const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
+  const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
+    activity: [{ kind: 'prayer', ref: 'x', label: 'X', day: '2026-12-01' }], journal: { '2026-12-01': { text: 'móvil', updated: '2026-12-01T20:00:00Z' } }, verses: [{ day: '2026-12-02', id: 'v1' }] });
+  const nube: Partial<Doc> = { name: 'Santiago', rev: { name: 200, settings: 50 }, settings: { theme: 'light', readingScale: 1.2 }, favorites: [fav('c', '2026-11-30T10:00:00Z')], favGone: { 'verse:b': Date.parse('2026-12-01T12:00:00Z') },
+    activity: [{ kind: 'prayer', ref: 'x', label: 'X', day: '2026-12-01' }, { kind: 'reading', ref: 'Jn 1', label: 'Juan 1', day: '2025-05-01' }],
+    journal: { '2026-12-01': { text: 'ordenador', updated: '2026-12-01T21:00:00Z' }, '2026-11-30': { text: '', updated: '2026-12-01T09:00:00Z' } }, verses: [{ day: '2026-12-02', id: 'v9' }] };
+  const m = mergeDocs(móvil, nube);
+  assert.equal(m.name, 'Santiago'); assert.equal(m.settings.theme, 'dark');
+  assert.deepEqual(m.favorites.map((f) => f.id), ['a', 'c']);
+  assert.equal(m.activity.length, 2); assert.equal(m.journal['2026-12-01'].text, 'ordenador'); assert.equal(m.journal['2026-11-30'].text, '');
+  assert.equal(m.verses[0].id, 'v9');
+  assert.deepEqual(Object.keys(activityByYear(m.activity)).sort(), ['2025', '2026']);
+  const vuelto = mergeDocs(doc({ favorites: [fav('b', '2026-12-02T08:00:00Z')] }), { favGone: { 'verse:b': Date.parse('2026-12-01T12:00:00Z') } });
+  assert.deepEqual(vuelto.favorites.map((f) => f.id), ['b']);
+  assert.deepEqual(mergeDocs(m, m), m);
+});

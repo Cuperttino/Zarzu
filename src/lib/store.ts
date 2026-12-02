@@ -40,21 +40,36 @@ export interface State {
   journal: Record<ISODate, JournalEntry>;
   /** «Dios te habla»: la tarjeta sacada cada día (la más reciente primero). Solo en este dispositivo. */
   godSpeaks: { day: ISODate; id: string }[];
+  /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
+  rev: Record<string, number>;
+  /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
+  favGone: Record<string, number>;
 }
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [],
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
-const subs = new Set<() => void>();
-function commit(next: Partial<State>) {
+const subs = new Set<() => void>(), changes = new Set<() => void>();
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint'] as const;
+function commit(next: Partial<State>, remote = false) {
+  if (!remote) {
+    let rev: State['rev'] | null = null;
+    for (const k of STAMPED) if (k in next && JSON.stringify(next[k]) !== JSON.stringify(state[k])) (rev ??= { ...state.rev })[k] = Date.now();
+    if (rev) next = { ...next, rev };
+  }
   state = { ...state, ...next };
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
   applyTheme(); subs.forEach((f) => f());
+  if (!remote) changes.forEach((f) => f());
 }
+/** Aviso de cambios hechos en este dispositivo (para subirlos a la nube). */
+export const onLocalChange = (f: () => void) => { changes.add(f); return () => { changes.delete(f); }; };
+/** Aplica datos que llegan de la nube sin marcarlos como cambios nuevos. */
+export const applyRemote = (next: Partial<State>) => commit(next, true);
 export const getState = () => state;
 export const setState = commit;
 export function useStore<T>(sel: (s: State) => T): T { return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sel(state)); }
@@ -92,7 +107,7 @@ const uid = () => getSession()!.user.id;
 export function toggleFavorite(f: Omit<Favorite, 'at'>) {
   const exists = state.favorites.some((x) => x.kind === f.kind && x.id === f.id);
   if (exists) {
-    commit({ favorites: state.favorites.filter((x) => !(x.kind === f.kind && x.id === f.id)) });
+    commit({ favorites: state.favorites.filter((x) => !(x.kind === f.kind && x.id === f.id)), favGone: { ...state.favGone, [`${f.kind}:${f.id}`]: Date.now() } });
     enqueue({ path: `favorites?kind=eq.${f.kind}&item_id=eq.${encodeURIComponent(f.id)}`, method: 'DELETE' });
   } else {
     const fav = { ...f, at: new Date().toISOString() };

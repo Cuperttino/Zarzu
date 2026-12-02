@@ -1,0 +1,54 @@
+// Une los datos de este dispositivo con los de la nube sin perder nada de ninguno.
+// - Ajustes y datos sueltos: gana el cambio más reciente (marca de tiempo por apartado).
+// - Listas (favoritos, historial, versículos, «Dios te habla»): se juntan; los favoritos quitados
+//   dejan una marca para que no reaparezcan.
+// - Diario: por día gana la versión editada más tarde; una entrada borrada queda con texto vacío.
+import type { State } from './store.ts';
+
+export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint'] as const;
+export type Scalar = (typeof SCALARS)[number];
+export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'rev'>;
+
+export const favKey = (f: { kind: string; id: string }) => `${f.kind}:${f.id}`;
+const actKey = (a: { kind: string; ref: string; day: string }) => `${a.kind}:${a.ref}:${a.day}`;
+const byDayDesc = (a: { day: string }, b: { day: string }) => b.day.localeCompare(a.day);
+
+export function toDoc(s: State): Doc {
+  const d = {} as Doc;
+  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
+  return d;
+}
+
+export function mergeDocs(local: Doc, remote: Partial<Doc>): Doc {
+  const out: Doc = { ...local, rev: { ...(local.rev ?? {}) } };
+  const rRev = remote.rev ?? {};
+  for (const k of SCALARS) {
+    if (!(k in remote)) continue;
+    if ((rRev[k] ?? 0) > (out.rev[k] ?? 0)) { (out as Record<string, unknown>)[k] = remote[k]; out.rev[k] = rRev[k]; }
+  }
+  const gone: Record<string, number> = { ...(local.favGone ?? {}) };
+  for (const [k, t] of Object.entries(remote.favGone ?? {})) gone[k] = Math.max(gone[k] ?? 0, t);
+  out.favGone = gone;
+  const favs = new Map<string, State['favorites'][number]>();
+  for (const f of [...(remote.favorites ?? []), ...(local.favorites ?? [])]) { const k = favKey(f), had = favs.get(k); if (!had || f.at > had.at) favs.set(k, f); }
+  out.favorites = [...favs.values()].filter((f) => !(gone[favKey(f)] >= Date.parse(f.at))).sort((a, b) => b.at.localeCompare(a.at));
+  // Versículo y tarjeta del día: si la nube ya tiene uno para ese día, se queda el de la nube (el mismo en todos los dispositivos).
+  const days = <T extends { day: string }>(l: T[] = [], r: T[] = []) => { const m = new Map<string, T>(); for (const x of l) m.set(x.day, x); for (const x of r) m.set(x.day, x); return [...m.values()].sort(byDayDesc); };
+  out.verses = days(local.verses, remote.verses);
+  out.godSpeaks = days(local.godSpeaks, remote.godSpeaks).slice(0, 120);
+  const acts = new Map<string, State['activity'][number]>();
+  for (const a of [...(local.activity ?? []), ...(remote.activity ?? [])]) if (!acts.has(actKey(a))) acts.set(actKey(a), a);
+  out.activity = [...acts.values()].sort(byDayDesc).slice(0, 3000);
+  const j = { ...(local.journal ?? {}) };
+  for (const [day, e] of Object.entries(remote.journal ?? {})) if (!j[day] || e.updated > j[day].updated) j[day] = e;
+  out.journal = j;
+  out.badgesSeen = local.badgesSeen || remote.badgesSeen ? [...new Set([...(local.badgesSeen ?? []), ...(remote.badgesSeen ?? [])])] : null;
+  return out;
+}
+
+/** Historial agrupado por año, para que ningún valor guardado en la nube pase del límite de Puter. */
+export function activityByYear(a: State['activity']): Record<string, State['activity']> {
+  const out: Record<string, State['activity']> = {};
+  for (const x of a) (out[x.day.slice(0, 4)] ??= []).push(x);
+  return out;
+}

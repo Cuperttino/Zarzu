@@ -4,6 +4,7 @@ import { Icon, Link, Wordmark } from './components/ui.tsx';
 import { usePath, navigate, navDir } from './lib/app.ts';
 import { consumeAuthRedirect, loadConfig } from './lib/supabase.ts';
 import { initSync, pull } from './lib/store.ts';
+import { initPuterSync } from './lib/puter.ts';
 import { Home, Onboarding } from './screens/Home.tsx';
 import { LiturgyScreen } from './screens/Liturgy.tsx';
 import { BibleHome, BibleBook, BibleReader, BibleSearch, VerseHistory } from './screens/Bible.tsx';
@@ -109,4 +110,5 @@ function App() {
 }
 
 initSync();
+if (!__PREVIEW__) initPuterSync();
 createRoot(document.getElementById('root')!).render(<App />);
