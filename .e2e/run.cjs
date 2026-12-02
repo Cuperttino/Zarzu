@@ -170,7 +170,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.waitForTimeout(700); await shot('21-examen');
   for (let k = 0; k < 9; k++) await p.getByRole('button', { name: /^(Siguiente|Terminar)$/ }).click();
   await p.getByRole('heading', { name: 'Para recordar' }).waitFor(); await p.getByRole('heading', { name: 'Acto de contrición' }).waitFor(); ok(await p.getByText(/He dejado de rezar/).count() === 1, 'examen: resumen');
-  ok(!JSON.stringify(await p.evaluate(() => localStorage)).includes('He dejado de rezar'), 'examen: no se guarda');
+  ok(!JSON.stringify(await p.evaluate(() => localStorage)).includes('He dejado de rezar'), 'examen: no se guarda sin pedirlo');
+  await p.getByLabel(/Algo más que quieras recordar/).fill('Pedir consejo sobre la oración'); await p.getByRole('button', { name: 'Guardar este examen' }).click(); await p.getByText('Guardado.').waitFor();
+  ok(JSON.stringify(await p.evaluate(() => localStorage)).includes('He dejado de rezar'), 'examen: se guarda al pedirlo');
+  await p.getByRole('button', { name: /Ver exámenes anteriores \(1\)/ }).click(); await p.getByRole('heading', { name: 'Exámenes anteriores' }).waitFor();
+  ok(await p.getByText(/He dejado de rezar/).count() === 1 && await p.getByText('Pedir consejo sobre la oración').count() === 1, 'examen: se ve en anteriores');
+  await p.getByRole('button', { name: 'Ya me he confesado' }).click(); await p.getByText('Confesado', { exact: true }).waitFor(); await p.waitForTimeout(500); await shot('26-examenes-anteriores');
+  await p.goto(`${BASE}/oracion/examen`); await p.getByRole('button', { name: 'Exámenes anteriores (1)' }).waitFor(); ok(true, 'examen: acceso a anteriores desde el inicio');
+  await p.goto(`${BASE}/oracion/examen/anteriores`); await p.getByRole('button', { name: 'Borrar' }).click(); await p.getByRole('button', { name: 'Sí, borrarlo' }).click(); await p.getByText(/Todavía no has guardado ningún examen/).waitFor(); ok(true, 'examen: borrar');
   await p.goto(`${BASE}/perfil/insignias`); await p.getByText(/de 15 conseguidas/).waitFor(); ok(await p.getByText('Primera llama').count() > 0, 'insignias'); await p.waitForTimeout(700); await shot('22-insignias');
   ok(badgeShots > 0, 'celebración de insignia nueva');
 

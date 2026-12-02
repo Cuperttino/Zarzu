@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -234,6 +234,9 @@ test('sincronización: une dos dispositivos sin perder nada', () => {
   const vuelto = mergeDocs(doc({ favorites: [fav('b', '2026-12-02T08:00:00Z')] }), { favGone: { 'verse:b': Date.parse('2026-12-01T12:00:00Z') } });
   assert.deepEqual(vuelto.favorites.map((f) => f.id), ['b']);
   assert.deepEqual(mergeDocs(m, m), m);
+  const ex = (u: string, extra = {}) => ({ day: '2026-12-02', items: ['x'], note: '', confessed: false, updated: u, ...extra });
+  const e = mergeDocs(doc({ examenes: { a: ex('2026-12-02T10:00:00Z'), b: ex('2026-12-02T10:00:00Z') } }), { examenes: { a: ex('2026-12-02T11:00:00Z', { confessed: true }), b: ex('2026-12-02T09:00:00Z', { deleted: true }), c: ex('2026-12-01T09:00:00Z') } });
+  assert.equal(e.examenes.a.confessed, true); assert.equal(e.examenes.b.deleted, undefined); assert.ok(e.examenes.c);
 });
 
 test('recordatorios en el calendario (.ics)', async () => {

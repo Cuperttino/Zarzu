@@ -4,6 +4,7 @@
 //   zarzu:fav        favoritos y favoritos quitados
 //   zarzu:a:<año>    historial de lectura y oración de ese año
 //   zarzu:j:<día>    una entrada del diario
+//   zarzu:x:<id>     un examen de conciencia guardado
 // Así ningún valor pasa del límite de 399 KB por valor de Puter.
 import { useSyncExternalStore } from 'react';
 import { activityByYear, mergeDocs, toDoc, type Doc } from './cloudMerge.ts';
@@ -40,7 +41,7 @@ export function loadPuter(): Promise<PuterSDK | null> {
 export const puterReady = () => !!window.puter?.kv;
 
 const obj = <T,>(v: unknown): T | null => { if (typeof v !== 'string') return (v as T) ?? null; try { return JSON.parse(v) as T; } catch { return null; } };
-type Main = Pick<Doc, 'rev' | 'name' | 'settings' | 'place' | 'lastRead' | 'rosary' | 'parish' | 'mySaint' | 'verses' | 'godSpeaks' | 'badgesSeen'> & { schema: 1; jIdx: Record<string, string>; aYears: Record<string, number> };
+type Main = Pick<Doc, 'rev' | 'name' | 'settings' | 'place' | 'lastRead' | 'rosary' | 'parish' | 'mySaint' | 'verses' | 'godSpeaks' | 'badgesSeen'> & { schema: 1; jIdx: Record<string, string>; xIdx?: Record<string, string>; aYears: Record<string, number> };
 type Fav = Pick<Doc, 'favorites' | 'favGone'>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -52,11 +53,13 @@ async function runSync(p: PuterSDK) {
   const localYears = activityByYear(local.activity);
   const years = Object.entries(main?.aYears ?? {}).filter(([y, n]) => (localYears[y]?.length ?? 0) !== n).map(([y]) => y);
   const days = Object.entries(main?.jIdx ?? {}).filter(([d, u]) => !local.journal[d] || u > local.journal[d].updated).map(([d]) => d);
-  const [acts, entries] = await Promise.all([
+  const exIds = Object.entries(main?.xIdx ?? {}).filter(([id, u]) => !local.examenes?.[id] || u > local.examenes[id].updated).map(([id]) => id);
+  const [acts, entries, exams] = await Promise.all([
     Promise.all(years.map((y) => kv.get(`zarzu:a:${y}`).then((v) => obj<Doc['activity']>(v) ?? []))),
     Promise.all(days.map((d) => kv.get(`zarzu:j:${d}`).then((v) => [d, obj<Doc['journal'][string]>(v)] as const))),
+    Promise.all(exIds.map((id) => kv.get(`zarzu:x:${id}`).then((v) => [id, obj<Doc['examenes'][string]>(v)] as const))),
   ]);
-  const remote: Partial<Doc> = main ? { ...main, ...(fav ?? {}), activity: acts.flat(), journal: Object.fromEntries(entries.filter(([, e]) => e)) as Doc['journal'] } : { ...(fav ?? {}) };
+  const remote: Partial<Doc> = main ? { ...main, ...(fav ?? {}), activity: acts.flat(), journal: Object.fromEntries(entries.filter(([, e]) => e)) as Doc['journal'], examenes: Object.fromEntries(exams.filter(([, e]) => e)) as Doc['examenes'] } : { ...(fav ?? {}) };
   const merged = mergeDocs(local, remote);
   if (!same(merged, local)) applyRemote({ ...merged, ...(merged.name ? { onboarded: true } : {}) });
 
@@ -66,10 +69,12 @@ async function runSync(p: PuterSDK) {
   for (const [y, list] of Object.entries(mYears)) if ((main?.aYears?.[y] ?? -1) !== list.length) writes.push(kv.set(`zarzu:a:${y}`, list, OPT));
   const jIdx: Record<string, string> = {};
   for (const [d, e] of Object.entries(merged.journal)) { jIdx[d] = e.updated; if (main?.jIdx?.[d] !== e.updated) writes.push(kv.set(`zarzu:j:${d}`, e, OPT)); }
+  const xIdx: Record<string, string> = {};
+  for (const [id, e] of Object.entries(merged.examenes ?? {})) { xIdx[id] = e.updated; if (main?.xIdx?.[id] !== e.updated) writes.push(kv.set(`zarzu:x:${id}`, e, OPT)); }
   const nextFav: Fav = { favorites: merged.favorites, favGone: merged.favGone };
   if (!same(nextFav, fav ?? {})) writes.push(kv.set('zarzu:fav', nextFav, OPT));
   await Promise.all(writes); // el índice se sube después, cuando ya están las piezas
-  const nextMain: Main = { schema: 1, rev: merged.rev, name: merged.name, settings: merged.settings, place: merged.place, lastRead: merged.lastRead, rosary: merged.rosary, parish: merged.parish, mySaint: merged.mySaint, verses: merged.verses, godSpeaks: merged.godSpeaks, badgesSeen: merged.badgesSeen, jIdx, aYears: Object.fromEntries(Object.entries(mYears).map(([y, l]) => [y, l.length])) };
+  const nextMain: Main = { schema: 1, rev: merged.rev, name: merged.name, settings: merged.settings, place: merged.place, lastRead: merged.lastRead, rosary: merged.rosary, parish: merged.parish, mySaint: merged.mySaint, verses: merged.verses, godSpeaks: merged.godSpeaks, badgesSeen: merged.badgesSeen, jIdx, xIdx, aYears: Object.fromEntries(Object.entries(mYears).map(([y, l]) => [y, l.length])) };
   if (!same(nextMain, main)) await kv.set('zarzu:main', nextMain, OPT);
 }
 

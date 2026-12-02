@@ -7,7 +7,7 @@ import type { State } from './store.ts';
 
 export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint'] as const;
 export type Scalar = (typeof SCALARS)[number];
-export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'rev'>;
+export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'rev'>;
 
 export const favKey = (f: { kind: string; id: string }) => `${f.kind}:${f.id}`;
 const actKey = (a: { kind: string; ref: string; day: string }) => `${a.kind}:${a.ref}:${a.day}`;
@@ -15,7 +15,7 @@ const byDayDesc = (a: { day: string }, b: { day: string }) => b.day.localeCompar
 
 export function toDoc(s: State): Doc {
   const d = {} as Doc;
-  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
+  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
   return d;
 }
 
@@ -42,6 +42,9 @@ export function mergeDocs(local: Doc, remote: Partial<Doc>): Doc {
   const j = { ...(local.journal ?? {}) };
   for (const [day, e] of Object.entries(remote.journal ?? {})) if (!j[day] || e.updated > j[day].updated) j[day] = e;
   out.journal = j;
+  const x = { ...(local.examenes ?? {}) };
+  for (const [id, e] of Object.entries(remote.examenes ?? {})) if (!x[id] || e.updated > x[id].updated) x[id] = e;
+  out.examenes = x;
   out.badgesSeen = local.badgesSeen || remote.badgesSeen ? [...new Set([...(local.badgesSeen ?? []), ...(remote.badgesSeen ?? [])])] : null;
   return out;
 }

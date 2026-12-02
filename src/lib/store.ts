@@ -15,6 +15,8 @@ export interface FavPlace { name: string; lat: number; lon: number }
 /** La parroquia del usuario, tal como la identifica misas.org. */
 export interface MyParish { id: number; name: string; town: string; lat: number; lon: number; url: string }
 export interface JournalEntry { text: string; updated: string }
+/** Examen de conciencia guardado. Uno borrado queda con deleted para que no reaparezca desde otro dispositivo. */
+export interface Examen { day: ISODate; items: string[]; note: string; confessed: boolean; updated: string; deleted?: boolean }
 
 /** Color de acento que elige cada usuario. */
 export type Accent = 'rosa' | 'azul' | 'lima' | 'naranja' | 'violeta';
@@ -41,6 +43,8 @@ export interface State {
   /** «Dios te habla»: la tarjeta sacada cada día (la más reciente primero). Solo en este dispositivo. */
   godSpeaks: { day: ISODate; id: string }[];
   /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
+  /** Exámenes de conciencia que el usuario ha decidido guardar, por id. */
+  examenes: Record<string, Examen>;
   rev: Record<string, number>;
   /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
   favGone: Record<string, number>;
@@ -48,7 +52,7 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };

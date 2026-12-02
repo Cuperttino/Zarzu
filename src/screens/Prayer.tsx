@@ -3,6 +3,9 @@ import { Button, Chip, FavoriteButton, Icon, Link, List, Notice, Page, Paragraph
 import { CATEGORIES, MYSTERIES, PRAYERS, chapletSteps, mysteriesOfDay, rosarySteps, type Step } from '../data/prayers.ts';
 import { logActivity, setState, useStore, getState } from '../lib/store.ts';
 import { CONFESSION_STEPS, EXAMEN, EXAMEN_INTRO, EXAMEN_PRAYER } from '../data/examen.ts';
+import { fullDate, today } from '../lib/dates.ts';
+import { useCloud } from '../lib/puter.ts';
+import type { Examen } from '../lib/store.ts';
 
 export function PrayerHome() {
   const key = mysteriesOfDay(new Date().getDay()), m = MYSTERIES[key];
@@ -88,9 +91,14 @@ export function RosaryScreen() {
 }
 export const ChapletScreen = () => <BeadPrayer title="Coronilla de la Divina Misericordia" subtitle="Santa Faustina Kowalska" storageKey="coronilla" steps={chapletSteps()} activity={{ kind: 'prayer', ref: 'coronilla', label: 'Coronilla de la Divina Misericordia' }} />;
 
-/** Examen de conciencia guiado. Lo que marcas solo vive en esta pantalla: no se guarda ni se sincroniza. */
+const savedExamenes = (x: Record<string, Examen>) => Object.entries(x).filter(([, e]) => !e.deleted).sort((a, b) => b[1].updated.localeCompare(a[1].updated));
+const putExamen = (id: string, e: Examen) => setState({ examenes: { ...getState().examenes, [id]: e } });
+
+/** Examen de conciencia guiado. Lo que marcas solo se guarda si, al terminar, decides guardarlo. */
 export function ExamenScreen() {
-  const [i, setI] = useState(0), [marked, setMarked] = useState<Set<string>>(() => new Set());
+  const [i, setI] = useState(0), [marked, setMarked] = useState<Set<string>>(() => new Set()), [note, setNote] = useState(''), [savedId, setSavedId] = useState<string | null>(null);
+  const count = savedExamenes(useStore((s) => s.examenes ?? {})).length;
+  const save = () => { const id = savedId ?? crypto.randomUUID(); putExamen(id, { day: today(), items: [...marked], note: note.trim().slice(0, 4000), confessed: false, updated: new Date().toISOString() }); setSavedId(id); };
   const total = EXAMEN.length + 1, section = EXAMEN[i - 1];
   const toggle = (q: string) => setMarked((s) => { const n = new Set(s); if (n.has(q)) n.delete(q); else n.add(q); return n; });
   const go = (n: number) => { setI(n); scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -100,8 +108,9 @@ export function ExamenScreen() {
     {i === 0 && <div key="intro" className="slide">
       {EXAMEN_INTRO.map((p) => <p key={p} className="mt-3 text-[17px] leading-relaxed">{p}</p>)}
       <blockquote className="scripture my-6 border-l-2 border-gold pl-4 text-[1.25rem] leading-snug">{EXAMEN_PRAYER}</blockquote>
-      <Notice><b>Nada de lo que marques se guarda.</b> Solo sirve para que lo recuerdes al final, y se borra al salir de esta pantalla.</Notice>
+      <Notice><b>Solo se guarda si tú quieres.</b> Al terminar podrás guardarlo para verlo más tarde; si no, se borra al salir de esta pantalla.</Notice>
       <Button className="mt-5 w-full !min-h-14 text-[17px]" onClick={() => go(1)}>Empezar</Button>
+      {count > 0 && <Link to="/oracion/examen/anteriores" className="mt-2 block"><Button kind="ghost" className="w-full"><Icon name="book" size={18} />Exámenes anteriores ({count})</Button></Link>}
     </div>}
     {section && <div key={section.id} className="slide">
       <p className="text-[13px] font-medium text-muted"><span className="tabular text-gold">{i}/{EXAMEN.length}</span> · {section.summary}</p>
@@ -120,12 +129,47 @@ export function ExamenScreen() {
       <h2 className="text-[1.7rem] font-semibold leading-[1.1] tracking-[-.025em]">Dios te espera con los brazos abiertos</h2>
       {marked.size > 0 ? <Section title="Para recordar"><ul className="space-y-1.5">{[...marked].map((q) => <li key={q} className="flex gap-2 text-[16px] leading-snug"><Icon name="check" size={16} className="mt-1 shrink-0 text-gold" />{q}</li>)}</ul></Section>
         : <p className="mt-3 text-[16px] leading-relaxed">No has marcado nada. Aun así, la confesión frecuente ayuda a crecer y da la gracia de Dios.</p>}
+      <Section title="Guardarlo">
+        <label className="block"><span className="text-[13px] font-medium text-muted">¿Algo más que quieras recordar? (opcional)</span>
+          <textarea value={note} onChange={(e) => { setNote(e.target.value); }} rows={3} maxLength={4000} className="mt-1 w-full rounded-xl border border-line bg-paper p-3 text-[16px] leading-snug text-ink" /></label>
+        {savedId ? <div className="mt-3"><Notice><b>Guardado.</b> Lo tienes en «Exámenes anteriores». {note.trim() !== (getState().examenes[savedId]?.note ?? '') ? <button className="font-medium text-gold underline" onClick={save}>Guardar también la nota</button> : null}</Notice></div>
+          : <Button className="mt-3 w-full" disabled={!marked.size && !note.trim()} onClick={save}><Icon name="check" size={18} />Guardar este examen</Button>}
+        <Link to="/oracion/examen/anteriores" className="mt-2 block"><Button kind="ghost" className="w-full">Ver exámenes anteriores{count ? ` (${count})` : ''}</Button></Link>
+      </Section>
       <Section title="Cómo confesarte"><ol className="space-y-3">{CONFESSION_STEPS.map((s, n) => <li key={s.title} className="flex gap-3"><span className="tabular grid size-7 shrink-0 place-items-center rounded-full border border-line text-[13px] font-semibold text-gold">{n + 1}</span><span><b className="block font-semibold">{s.title}</b><span className="text-[15px] leading-snug text-muted">{s.text}</span></span></li>)}</ol></Section>
       {contrition && <Section title="Acto de contrición"><p className="reading whitespace-pre-line">{contrition.text}</p></Section>}
       <div className="mt-8 flex flex-col gap-2">
         <Link to="/descubrir/templos"><Button className="w-full"><Icon name="church" size={18} />Buscar una iglesia cerca</Button></Link>
-        <Button kind="ghost" onClick={() => { setMarked(new Set()); go(0); }}>Borrar lo marcado y empezar de nuevo</Button>
+        <Button kind="ghost" onClick={() => { setMarked(new Set()); setNote(''); setSavedId(null); go(0); }}>{savedId ? 'Hacer otro examen' : 'Borrar lo marcado y empezar de nuevo'}</Button>
       </div>
     </div>}
+  </Page>;
+}
+
+/** Exámenes de conciencia guardados: verlos, marcarlos como confesados y borrarlos. */
+export function ExamenHistoryScreen() {
+  const all = savedExamenes(useStore((s) => s.examenes ?? {})), synced = !!useCloud().user;
+  const [open, setOpen] = useState<string | null>(all[0]?.[0] ?? null), [confirm, setConfirm] = useState<string | null>(null);
+  const mark = (id: string, e: Examen, confessed: boolean) => putExamen(id, { ...e, confessed, updated: new Date().toISOString() });
+  const remove = (id: string) => { putExamen(id, { day: getState().examenes[id].day, items: [], note: '', confessed: false, updated: new Date().toISOString(), deleted: true }); setConfirm(null); setOpen(null); };
+  return <Page title="Exámenes anteriores" back="/oracion/examen" subtitle="Solo los ves tú">
+    {all.length === 0 ? <p className="text-[16px] leading-relaxed text-muted">Todavía no has guardado ningún examen. Al terminar un examen de conciencia, pulsa «Guardar este examen».</p>
+      : <ul className="space-y-3">{all.map(([id, e]) => { const on = open === id; return <li key={id} className="overflow-hidden rounded-2xl border border-line">
+        <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="press hoverable flex w-full items-center gap-3 px-4 py-3.5 text-left">
+          <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold">{fullDate(e.day)}</span><span className="text-[13px] text-muted">{e.items.length === 1 ? '1 cosa para recordar' : `${e.items.length} cosas para recordar`}{e.note ? ' y una nota' : ''}</span></span>
+          {e.confessed && <span className="rounded-full bg-tile-sol px-2.5 py-1 text-[12px] font-bold text-gold">Confesado</span>}
+          <Icon name="chevron" size={16} className={`text-muted/70 transition-transform ${on ? 'rotate-90' : ''}`} />
+        </button>
+        {on && <div className="border-t border-line px-4 pb-4 pt-3">
+          {e.items.length > 0 && <ul className="space-y-1.5">{e.items.map((q) => <li key={q} className="flex gap-2 text-[15.5px] leading-snug"><Icon name="check" size={16} className="mt-1 shrink-0 text-gold" />{q}</li>)}</ul>}
+          {e.note && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface p-3 text-[15px] leading-snug">{e.note}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button kind={e.confessed ? 'ghost' : 'primary'} onClick={() => mark(id, e, !e.confessed)}>{e.confessed ? 'Quitar «confesado»' : <><Icon name="check" size={18} />Ya me he confesado</>}</Button>
+            {confirm === id ? <Button kind="ghost" className="!text-danger" onClick={() => remove(id)}>Sí, borrarlo</Button> : <Button kind="ghost" onClick={() => setConfirm(id)}>Borrar</Button>}
+          </div>
+        </div>}
+      </li>; })}</ul>}
+    <Link to="/oracion/examen" className="mt-6 block"><Button className="w-full"><Icon name="candle" size={18} />Hacer un examen de conciencia</Button></Link>
+    <p className="mt-6 text-[13px] leading-relaxed text-muted">{synced ? 'Se guardan en este dispositivo y en tu cuenta de Puter, para tenerlos en todos tus dispositivos.' : 'Se guardan solo en este dispositivo.'} Nadie más puede verlos. Lo que se dice en la confesión queda entre tú, el sacerdote y Dios: aquí solo guardas tu preparación.</p>
   </Page>;
 }

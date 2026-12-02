@@ -8,7 +8,7 @@ import { initPuterSync } from './lib/puter.ts';
 import { Home, Onboarding } from './screens/Home.tsx';
 import { LiturgyScreen } from './screens/Liturgy.tsx';
 import { BibleHome, BibleBook, BibleReader, BibleSearch, VerseHistory } from './screens/Bible.tsx';
-import { PrayerHome, PrayerDetail, RosaryScreen, ChapletScreen, ExamenScreen } from './screens/Prayer.tsx';
+import { PrayerHome, PrayerDetail, RosaryScreen, ChapletScreen, ExamenScreen, ExamenHistoryScreen } from './screens/Prayer.tsx';
 import { DiscoverHome, NewsScreen, CalendarScreen, SaintsScreen, SaintDetail, QuotesScreen, ThemedList, ThemedDetail } from './screens/Discover.tsx';
 import { TemplesScreen } from './screens/Temples.tsx';
 import { RadarScreen } from './screens/Radar.tsx';
@@ -32,7 +32,7 @@ function Router({ path }: { path: string }): ReactNode {
     case 'oracion':
       if (seg[1] === 'rosario') return <RosaryScreen />;
       if (seg[1] === 'coronilla') return <ChapletScreen />;
-      if (seg[1] === 'examen') return <ExamenScreen />;
+      if (seg[1] === 'examen') return seg[2] === 'anteriores' ? <ExamenHistoryScreen /> : <ExamenScreen />;
       if (seg[1]) return <PrayerDetail id={seg[1]} />;
       return <PrayerHome />;
     case 'descubrir':
