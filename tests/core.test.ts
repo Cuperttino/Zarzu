@@ -215,3 +215,29 @@ test('tu santo: búsqueda por nombre', () => {
   assert.ok(findSaints('teresa').some((s) => s.date === '10-15'));
   assert.deepEqual(findSaints('xy'), []);
 });
+
+import { parseOpening, openingStatus, openingRows, statusLabel } from '../src/lib/openingHours.ts';
+test('horarios de apertura: formato OpenStreetMap y castellano', () => {
+  const w = parseOpening('Mo-Fr 10:00-13:00,17:00-20:00; Sa 10:00-13:00; Su off')!;
+  assert.deepEqual(w[1], [[600, 780], [1020, 1200]]); assert.deepEqual(w[6], [[600, 780]]); assert.deepEqual(w[0], []);
+  const e = parseOpening('Lunes a viernes de 10:00 a 13:00 y de 17:00 a 20:00\nDomingos cerrado')!;
+  assert.deepEqual(e[3], [[600, 780], [1020, 1200]]); assert.deepEqual(e[0], []);
+  assert.deepEqual(parseOpening('09:00-21:00')![4], [[540, 1260]]);
+  assert.deepEqual(parseOpening('Fr 20:00-02:00')![6], [[0, 120]]);
+  assert.equal(parseOpening('Jul-Aug Mo-Fr 10:00-13:00'), null);
+  assert.equal(parseOpening('Su 10:00'), null);
+  assert.equal(parseOpening('Abierto durante el culto'), null);
+  assert.equal(parseOpening(''), null);
+  assert.deepEqual(openingRows(w), [{ days: 'Lunes a viernes', times: '10:00–13:00, 17:00–20:00' }, { days: 'Sábado', times: '10:00–13:00' }, { days: 'Domingo', times: 'Cerrado' }]);
+});
+test('abierto ahora, abre más tarde y siempre abierto', () => {
+  const w = parseOpening('Mo-Fr 10:00-13:00,17:00-20:00; Sa 10:00-13:00; Su off')!;
+  const mon11 = new Date(2026, 11, 7, 11, 30), mon14 = new Date(2026, 11, 7, 14, 0), sat14 = new Date(2026, 11, 12, 14, 0);
+  const a = openingStatus(w, mon11); assert.equal(a.state, 'open'); assert.equal(statusLabel(a, mon11), 'Cierra a las 13:00');
+  const b = openingStatus(w, mon14); assert.equal(b.state, 'later'); assert.equal(statusLabel(b, mon14), 'Abre a las 17:00');
+  const c = openingStatus(w, sat14); assert.equal(statusLabel(c, sat14), 'Abre el lunes a las 10:00');
+  assert.equal(openingStatus(parseOpening('24/7')!, mon11).state, 'always');
+  assert.equal(openingStatus(parseOpening('Mo-Su off')!, mon11).state, 'closed');
+  const late = openingStatus(parseOpening('Mo 20:00-02:00')!, new Date(2026, 11, 7, 23, 0));
+  assert.equal(late.state, 'open'); assert.equal(statusLabel(late, new Date(2026, 11, 7, 23, 0)), 'Cierra mañana a las 2:00');
+});

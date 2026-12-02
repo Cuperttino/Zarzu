@@ -8,11 +8,13 @@ import type { Place } from '../../server/places.ts';
 import type { Adoration, MisasChurch, MisasResult } from '../../server/misas.ts';
 import { ParishButton } from './Extras.tsx';
 import { addDays, longDate, today } from '../lib/dates.ts';
+import { googleMapsUrl, openingStatus, parseOpening, statusLabel, type OpeningStatus } from '../lib/openingHours.ts';
 
 type Geo = { lat: number; lon: number; name: string };
-type Mode = 'misa' | 'adoracion' | 'perpetua';
-const MODES: { id: Mode; label: string }[] = [{ id: 'misa', label: 'Misas' }, { id: 'adoracion', label: 'Adoración' }, { id: 'perpetua', label: 'Adoración perpetua' }];
-const RADII: Record<Mode, number[]> = { misa: [1, 3, 5, 10], adoracion: [1, 3, 5, 10], perpetua: [5, 10, 25] };
+type Mode = 'misa' | 'adoracion' | 'perpetua' | 'visita';
+const MODES: { id: Mode; label: string }[] = [{ id: 'misa', label: 'Misas' }, { id: 'adoracion', label: 'Adoración' }, { id: 'perpetua', label: 'Adoración perpetua' }, { id: 'visita', label: 'Visitar' }];
+const RADII: Record<Mode, number[]> = { misa: [1, 3, 5, 10], adoracion: [1, 3, 5, 10], perpetua: [5, 10, 25], visita: [1, 3, 5, 10] };
+const CLOSING_SOON = 30; // minutos: si cierra antes, se avisa
 const SOON = 120; // minutos: lo que empieza en las próximas 2 horas se marca como «pronto»
 const MISAS_ORG = 'https://misas.org/buscar/misa';
 const SAME_PLACE_KM = 0.08;
@@ -27,7 +29,9 @@ const bearing = (a: Geo, b: { lat: number; lon: number }) => {
 /** Una misa o un rato de adoración. Las misas no tienen hora de fin; la adoración sí. */
 interface Slot { at: Date; end: Date | null; minutes: number; label: string; note: string; perpetual: boolean }
 /** Un templo del radar: de misas.org, de OpenStreetMap o de ambos. */
-interface Item { id: string; name: string; lat: number; lon: number; d: number; p: Place | null; m: MisasChurch | null; week: Weekly | null; slots: Slot[] }
+interface Item { id: string; name: string; lat: number; lon: number; d: number; p: Place | null; m: MisasChurch | null; week: Weekly | null; slots: Slot[]; visit?: OpeningStatus | null }
+/** Abierto ahora (o siempre) en el modo Visitar. */
+const openNow = (it: Item) => it.visit?.state === 'open' || it.visit?.state === 'always';
 
 const dayDate = (day: string, t = '00:00') => { const [y, mo, d] = day.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, d, h, mi); };
 const isOpen = (s: Slot, now: Date) => s.perpetual || (!!s.end && s.at <= now && now < s.end);
@@ -53,30 +57,34 @@ const sourceLabel = (it: Item) => it.m ? 'Horario de misas.org' : it.p?.mass.sta
 
 function useNow() { const [n, set] = useState(() => new Date()); useEffect(() => { const t = setInterval(() => set(new Date()), 30_000); return () => clearInterval(t); }, []); return n; }
 
-export function RadarScreen() {
+export function RadarScreen({ initialMode }: { initialMode?: string | null }) {
   const fav = useStore((s) => s.place);
-  const [mode, setMode] = useState<Mode>('misa');
+  const [mode, setMode] = useState<Mode>(initialMode === 'visitar' ? 'visita' : 'misa'), [onlyOpen, setOnlyOpen] = useState(false);
   const [day, setDay] = useState(''); // '' = hoy y mañana; si no, una fecha concreta
   const [origin, setOrigin] = useState<Geo | null>(fav ? { ...fav } : null);
   const [radius, setRadius] = useState(3), [list, setList] = useState<Place[] | null>(null), [misas, setMisas] = useState<MisasChurch[] | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState('');
   const [sel, setSel] = useState<string | null>(null), [q, setQ] = useState(''), [options, setOptions] = useState<Geo[]>([]), [showAll, setShowAll] = useState(false);
   const now = useNow();
-  const ador = mode !== 'misa';
+  const ador = mode === 'adoracion' || mode === 'perpetua', visit = mode === 'visita';
 
-  const changeMode = (m: Mode) => { setMode(m); setSel(null); setShowAll(false); if (!RADII[m].includes(radius)) setRadius(m === 'perpetua' ? 10 : 3); };
+  const changeMode = (m: Mode) => { setMode(m); setSel(null); setShowAll(false); setOnlyOpen(false); if (!RADII[m].includes(radius)) setRadius(m === 'perpetua' ? 10 : 3); };
 
   useEffect(() => {
     if (!origin) return;
-    let live = true; setBusy(ador ? 'Buscando adoración…' : 'Buscando misas…'); setErr(''); setMisas(null);
+    let live = true; setBusy(visit ? 'Buscando templos…' : ador ? 'Buscando adoración…' : 'Buscando misas…'); setErr(''); setMisas(null);
     const lat = +origin.lat.toFixed(4), lon = +origin.lon.toFixed(4), r = Math.max(radius, 3);
+    if (visit) { // para visitar solo hacen falta los templos y su horario de apertura
+      places(lat, lon, r).then((p) => { if (live) { setList(p); setMisas([]); } }).catch((e: Error) => { if (live) { setErr(e.message); setList(null); } }).finally(() => live && setBusy(''));
+      return () => { live = false; };
+    }
     void Promise.allSettled([ador ? Promise.resolve([] as Place[]) : places(lat, lon, r), api<MisasResult>(`/api/misas?kind=${ador ? 'adorations' : 'masses'}&lat=${lat}&lon=${lon}&radius=${r * 1000}${day ? `&date=${day}` : ''}`)]).then(([p, m]) => {
       if (!live) return;
       setList(p.status === 'fulfilled' ? p.value : []);
       setMisas(m.status === 'fulfilled' ? m.value.churches : null);
-      if (m.status === 'rejected' && (ador || p.status === 'rejected')) { setErr(ador ? (m.reason as Error).message : (p.reason as Error).message); if (ador || p.status === 'rejected') setList(null); }
+      if (m.status === 'rejected' && (ador || p.status === 'rejected')) { setErr(((ador ? m : p) as PromiseRejectedResult).reason?.message ?? 'No se ha podido buscar ahora mismo.'); if (ador || p.status === 'rejected') setList(null); }
     }).finally(() => live && setBusy(''));
     return () => { live = false; };
-  }, [origin?.lat, origin?.lon, radius, ador, day]); // eslint-disable-line
+  }, [origin?.lat, origin?.lon, radius, ador, visit, day]); // eslint-disable-line
 
   const locate = () => {
     if (!navigator.geolocation) { setErr('Este navegador no permite obtener tu ubicación. Busca por localidad.'); return; }
@@ -94,6 +102,8 @@ export function RadarScreen() {
 
   const items = useMemo<Item[]>(() => {
     if (!origin || !list) return [];
+    if (visit) return list.map((p) => { const w = parseOpening(p.opening.text); return { id: p.id, name: p.name, lat: p.lat, lon: p.lon, d: km(origin, p), p, m: null, week: null, slots: [], visit: w ? openingStatus(w, now) : null }; })
+      .filter((x) => x.d <= radius + 0.01 && (!onlyOpen || openNow(x))).sort((a, b) => a.d - b.d);
     const used = new Set<string>(), out: Item[] = [];
     for (const m of misas ?? []) {
       const p = list.filter((x) => !used.has(x.id) && km(m, x) < SAME_PLACE_KM).sort((a, b) => km(m, a) - km(m, b))[0] ?? null;
@@ -110,7 +120,7 @@ export function RadarScreen() {
       out.push({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, d: km(origin, p), p, m: null, week, slots });
     }
     return out.filter((x) => x.d <= radius + 0.01).sort((a, b) => a.d - b.d);
-  }, [list, misas, origin, radius, now, mode, ador, day]);
+  }, [list, misas, origin, radius, now, mode, ador, visit, day, onlyOpen]);
 
   const upcoming = useMemo(() => items.flatMap((it) => it.slots.slice(0, 3).map((s) => ({ it, s })))
     .sort((a, b) => mode === 'perpetua' ? a.it.d - b.it.d : sortKey(a.s, now) - sortKey(b.s, now)), [items, now, mode]);
@@ -123,11 +133,11 @@ export function RadarScreen() {
   const otherDay = !!day && day !== today() && day !== addDays(today(), 1);
   const heading = mode === 'perpetua' ? 'Adoración perpetua' : day ? `${mode === 'misa' ? 'Misas' : 'Adoración'} del ${longDate(day)}` : mode === 'misa' ? 'Próximas misas' : 'Adoración hoy y mañana';
 
-  return <Page title="Radar de misas" back="/" subtitle="Misas y adoración del Santísimo a tu alrededor">
+  return <Page title={visit ? 'Radar de templos' : 'Radar de misas'} back="/" subtitle={visit ? 'Templos abiertos para visitar y rezar' : 'Misas y adoración del Santísimo a tu alrededor'}>
     <div role="tablist" aria-label="Qué buscar" className="no-bar -mx-5 mb-2 flex gap-2 overflow-x-auto px-5">
       {MODES.map((m) => <Chip key={m.id} role="tab" aria-selected={mode === m.id} active={mode === m.id} onClick={() => changeMode(m.id)}>{m.label}</Chip>)}
     </div>
-    {mode !== 'perpetua' && <div className="no-bar -mx-5 mb-2 flex items-center gap-2 overflow-x-auto px-5">
+    {mode !== 'perpetua' && !visit && <div className="no-bar -mx-5 mb-2 flex items-center gap-2 overflow-x-auto px-5">
       <Chip active={!day} onClick={() => setDay('')}>Hoy y mañana</Chip>
       <label className={`press relative flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors duration-200 focus-within:ring-4 focus-within:ring-pop-soft ${day ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink-2 hover:border-muted/50'}`}>
         <Icon name="calendar" size={16} />{day ? longDate(day).replace(/^./, (c) => c.toUpperCase()) : 'Otro día'}
@@ -150,6 +160,8 @@ export function RadarScreen() {
 
     {origin && list && !busy && <>
       <div className="no-bar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">{RADII[mode].map((r) => <Chip key={r} active={radius === r} onClick={() => setRadius(r)}>{r} km</Chip>)}</div>
+      {visit && <div className="mt-2"><Chip active={onlyOpen} onClick={() => { setOnlyOpen(!onlyOpen); setSel(null); }}><span className="flex items-center gap-1.5"><Icon name="clock" size={15} />Solo abiertos ahora</span></Chip></div>}
+      {visit ? <VisitList items={items} now={now} sel={sel} onSelect={setSel} origin={origin} radius={radius} onlyOpen={onlyOpen} /> : <>
       <p className="mt-4 text-[14.5px] leading-snug text-muted">{items.length} {items.length === 1 ? 'templo' : 'templos'} a menos de {radius} km{origin.name !== 'Tu ubicación' ? ` de ${origin.name.split(',')[0]}` : ''}. {mode !== 'perpetua' && soonCount ? <b className="font-semibold text-ink">{what(soonCount)} ahora o en las próximas 2 horas.</b> : ''}</p>
 
       {selected && (selected.m ? <MisasCard it={selected} now={now} mode={mode} onClose={() => setSel(null)} /> : selected.p && <PlaceCard place={selected.p} distance={selected.d} onClose={() => setSel(null)} />)}
@@ -176,6 +188,7 @@ export function RadarScreen() {
         <ul className="mt-1">{noMassToday.map((x) => <PlaceRow key={x.id} it={x} onClick={() => setSel(x.id)} />)}</ul></>}
       <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de <a href="https://misas.org" target="_blank" rel="noopener" className="underline">misas.org</a>, de la Asociación Eucharistia.{mode === 'misa' ? ' Donde no los tiene, salen de OpenStreetMap (sin confirmar) o los ha comprobado nuestro equipo (confirmados).' : ' Algunos ratos de adoración cambian en verano o en invierno: lo indica entre paréntesis.'} No mostramos horarios inventados. Si es importante, confírmalo con la parroquia. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
     </>}
+    </>}
   </Page>;
 }
 
@@ -200,9 +213,10 @@ function RadarView({ origin, items, radius, now, selected, onSelect, scanning, m
         const a = bearing(origin, it), r = Math.min(1, it.d / radius) * (R - 8);
         const x = C + Math.sin(a) * r, y = C - Math.cos(a) * r;
         const first = it.slots[0], mins = first ? Math.min(...it.slots.map((s) => minsTo(s, now))) : Infinity;
-        const tone = mins <= SOON ? 'soon' : it.slots.length ? 'known' : 'none';
+        const tone = mode === 'visita' ? (openNow(it) ? 'soon' : it.visit ? 'known' : 'none') : mins <= SOON ? 'soon' : it.slots.length ? 'known' : 'none';
         const on = selected === it.id;
-        const desc = !first ? ', sin horario' : first.perpetual ? ', adoración perpetua' : isOpen(first, now) ? ', adoración ahora' : `, próxima ${mode === 'misa' ? 'misa' : 'adoración'} a las ${hhmm(first.minutes)}`;
+        const desc = mode === 'visita' ? (!it.visit ? ', sin horario de apertura' : it.visit.state === 'always' ? ', abierto siempre' : `, ${openNow(it) ? 'abierto. ' : ''}${statusLabel(it.visit, now)}`)
+          : !first ? ', sin horario' : first.perpetual ? ', adoración perpetua' : isOpen(first, now) ? ', adoración ahora' : `, próxima ${mode === 'misa' ? 'misa' : 'adoración'} a las ${hhmm(first.minutes)}`;
         return <g key={it.id} role="button" tabIndex={0} aria-label={`${it.name}, a ${fmtKm(it.d)}${desc}`} onClick={() => onSelect(it.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(it.id); }} className="cursor-pointer outline-none">
           <circle cx={x} cy={y} r="14" fill="transparent" />
           {tone === 'soon' && <circle cx={x} cy={y} r="7" fill="var(--pop)" className="radar-ping" />}
@@ -212,9 +226,9 @@ function RadarView({ origin, items, radius, now, selected, onSelect, scanning, m
       <circle cx={C} cy={C} r="7" fill="var(--ink)" stroke="var(--paper)" strokeWidth="3" pointerEvents="none" />
     </svg>
     {origin && <div className="absolute -bottom-1 left-0 right-0 flex justify-center gap-3 text-xs text-muted">
-      <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full bg-pop" />{mode === 'misa' ? 'En 2 horas' : mode === 'perpetua' ? 'Adoración perpetua' : 'Ahora o en 2 h'}</span>
-      {mode !== 'perpetua' && <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border border-pop bg-sun" />Más tarde</span>}
-      {mode === 'misa' && <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border border-muted bg-paper" />Sin horario</span>}
+      <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full bg-pop" />{mode === 'misa' ? 'En 2 horas' : mode === 'perpetua' ? 'Adoración perpetua' : mode === 'visita' ? 'Abierto ahora' : 'Ahora o en 2 h'}</span>
+      {mode !== 'perpetua' && <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border border-pop bg-sun" />{mode === 'visita' ? 'Abre más tarde' : 'Más tarde'}</span>}
+      {(mode === 'misa' || mode === 'visita') && <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border border-muted bg-paper" />Sin horario</span>}
     </div>}
   </div>;
 }
@@ -244,3 +258,45 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
     <p className="mt-4 border-t border-line pt-3 text-xs text-muted">Horario de misas.org. Puede cambiar en fiestas o en verano: si es importante, confírmalo con la parroquia.</p>
   </article>;
 }
+
+/** Modo Visitar: templos abiertos ahora, los que abren más tarde y los que no tienen horario. */
+function VisitList({ items, now, sel, onSelect, origin, radius, onlyOpen }: { items: Item[]; now: Date; sel: string | null; onSelect: (id: string | null) => void; origin: Geo; radius: number; onlyOpen: boolean }) {
+  const open = items.filter(openNow), later = items.filter((x) => x.visit && !openNow(x));
+  const toCheck = items.filter((x) => !x.visit && x.p && x.p.opening.status !== 'unavailable'), unknown = items.filter((x) => !x.visit && x.p?.opening.status === 'unavailable');
+  const selected = items.find((x) => x.id === sel);
+  const place = origin.name !== 'Tu ubicación' ? ` de ${origin.name.split(',')[0]}` : '';
+  return <>
+    <p className="mt-4 text-[14.5px] leading-snug text-muted">{onlyOpen ? `${items.length} ${items.length === 1 ? 'templo abierto' : 'templos abiertos'} ahora a menos de ${radius} km${place}.` : <>{items.length} {items.length === 1 ? 'templo' : 'templos'} a menos de {radius} km{place}. {open.length ? <b className="font-semibold text-ink">{open.length === 1 ? '1 abierto ahora.' : `${open.length} abiertos ahora.`}</b> : ''}</>}</p>
+    {selected?.p && <PlaceCard place={selected.p} distance={selected.d} onClose={() => onSelect(null)} visit />}
+
+    <h2 className="mt-8 text-[1.3rem] font-semibold leading-tight tracking-[-.015em]">Abiertos ahora</h2>
+    {open.length ? <ul className="mt-3 overflow-hidden rounded-2xl border border-line">{open.map((it) => <VisitRow key={it.id} it={it} now={now} on={sel === it.id} onClick={() => onSelect(it.id)} />)}</ul>
+      : <p className="mt-2 text-[15px] leading-snug text-muted">{items.length ? 'Ninguno de los templos con horario conocido está abierto ahora.' : 'No hay templos abiertos ahora con horario conocido en esta zona.'} {onlyOpen ? 'Quita «Solo abiertos» para ver cuándo abren y los que no tienen horario.' : 'Prueba con más distancia o mira su horario en Google Maps.'}</p>}
+
+    {later.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">Abren más tarde</h2>
+      <ul className="mt-3 overflow-hidden rounded-2xl border border-line">{later.map((it) => <VisitRow key={it.id} it={it} now={now} on={sel === it.id} onClick={() => onSelect(it.id)} />)}</ul></>}
+    {toCheck.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">Con horario por revisar</h2><p className="mt-1 text-[13.5px] text-muted">Tienen un horario escrito que no sabemos leer con seguridad. Ábrelos para verlo.</p>
+      <ul className="mt-1">{toCheck.map((x) => <NoHoursRow key={x.id} it={x} onClick={() => onSelect(x.id)} />)}</ul></>}
+    {unknown.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">Sin horario de apertura</h2><p className="mt-1 text-[13.5px] text-muted">No tenemos su horario. Muchos lo tienen en Google Maps: pulsa «Horario» para verlo allí.</p>
+      <ul className="mt-1">{unknown.map((x) => <NoHoursRow key={x.id} it={x} onClick={() => onSelect(x.id)} google />)}</ul></>}
+    <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de apertura de OpenStreetMap (sin confirmar) o comprobados por nuestro equipo (confirmados). No mostramos horarios inventados. Durante la misa y otras celebraciones conviene visitar el templo en silencio o esperar a que terminen. Los horarios pueden cambiar en fiestas o en verano. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
+  </>;
+}
+
+function VisitRow({ it, now, on, onClick }: { it: Item; now: Date; on: boolean; onClick: () => void }) {
+  const s = it.visit!, isOpen = openNow(it);
+  const closing = s.state === 'open' && (s.until.getTime() - now.getTime()) / 60000 <= CLOSING_SOON;
+  const big = s.state === 'always' ? '24 h' : s.state === 'open' ? 'Abierto' : s.state === 'later' ? hhmm(s.at.getHours() * 60 + s.at.getMinutes()) : 'Cerrado';
+  const small = s.state === 'always' ? 'Siempre abierto' : s.state === 'later' ? `Abre ${untilLabel(s.at, now).toLowerCase()}` : statusLabel(s, now);
+  return <li className="border-b border-line last:border-0"><button onClick={onClick} aria-pressed={on} className={`press flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${on ? 'bg-surface' : 'hoverable'}`}>
+    <span className="w-[5.4rem] shrink-0"><span className={`tabular block text-[1.35rem] font-semibold leading-none tracking-[-.03em] ${isOpen ? 'text-gold' : ''}`}>{big}</span><span className={`mt-1 block text-[12px] font-medium leading-tight ${closing ? 'text-warn' : isOpen ? 'text-gold' : 'text-muted'}`}>{closing ? `¡${small}!` : small}</span></span>
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{it.name}</span><span className="mt-0.5 block text-[13px] text-muted">{fmtKm(it.d)}. {it.p?.opening.status === 'verified' ? 'Horario confirmado' : 'Horario sin confirmar'}</span></span>
+    <Icon name="chevron" size={16} className="text-muted/70" /></button></li>;
+}
+
+const NoHoursRow = ({ it, onClick, google }: { it: Item; onClick: () => void; google?: boolean }) => <li className="flex items-center gap-2 border-b border-line">
+  <button onClick={onClick} className="hoverable -ml-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-3 text-left">
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{it.name}</span><span className="text-[13px] text-muted">{fmtKm(it.d)}{it.p?.phone ? '. Tiene teléfono' : ''}</span></span>
+    {!google && <Icon name="chevron" size={16} className="text-muted/70" />}</button>
+  {google && <a href={googleMapsUrl(it.name, it.lat, it.lon)} target="_blank" rel="noopener" aria-label={`Ver el horario de ${it.name} en Google Maps`} className="press flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-[13.5px] font-medium text-gold hover:border-muted/50"><Icon name="clock" size={15} />Horario</a>}
+</li>;

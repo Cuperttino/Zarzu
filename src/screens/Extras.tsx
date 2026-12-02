@@ -124,7 +124,7 @@ export function MySaintScreen() {
 export function JournalScreen() {
   const journal = useStore((s) => s.journal), d = today(), pathNow = usePath();
   const [text, setText] = useState(journal[d]?.text ?? ''), [saved, setSaved] = useState(false), [open, setOpen] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = (v: string) => {
     const j = { ...getState().journal };
     if (v.trim()) j[d] = { text: v.slice(0, 20000), updated: new Date().toISOString() }; else delete j[d];

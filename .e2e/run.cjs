@@ -11,6 +11,7 @@ const PLACES = { places: [
   { id: 'way/1', name: 'Parroquia de la Encarnación', kind: 'parroquia', lat: 36.7445, lon: -3.5205, address: 'Plaza de España, 1. 18600 Motril', phone: null, website: null, photo: null, openingHours: null, osmUrl: 'https://osm.org/way/1', mass: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null } },
   { id: 'node/2', name: 'Santuario de prueba', kind: 'santuario', lat: 36.75, lon: -3.51, address: null, phone: '958 000 000', website: 'https://example.org', photo: null, openingHours: null, osmUrl: 'https://osm.org/node/2', mass: { status: 'verified', text: 'Domingos, 12:00', sourceUrl: 'https://example.org', sourceName: 'Web de prueba', checkedOn: '2026-10-01' }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'community', text: 'Mo-Su 09:00-13:00', sourceUrl: 'https://osm.org/node/2', sourceName: 'OpenStreetMap', checkedOn: null } },
   { id: 'node/3', name: 'Iglesia de la Victoria', kind: 'iglesia', lat: 36.7438, lon: -3.5160, address: null, phone: null, website: null, photo: null, openingHours: null, osmUrl: 'https://osm.org/node/3', mass: { status: 'community', text: 'Mo-Sa 08:00,19:30; Su 09:00,11:00,13:00,20:00', sourceUrl: 'https://osm.org/node/3', sourceName: 'OpenStreetMap', checkedOn: null }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null } },
+  { id: 'node/5', name: 'Capilla siempre abierta', kind: 'ermita', lat: 36.7450, lon: -3.5190, address: null, phone: null, website: null, photo: null, openingHours: '24/7', osmUrl: 'https://osm.org/node/5', mass: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'community', text: '24/7', sourceUrl: 'https://osm.org/node/5', sourceName: 'OpenStreetMap', checkedOn: null } },
   { id: 'node/4', name: 'Ermita de prueba', kind: 'ermita', lat: 36.7470, lon: -3.5230, address: null, phone: null, website: null, photo: null, openingHours: null, osmUrl: 'https://osm.org/node/4', mass: { status: 'community', text: 'Su 10:00 (en verano 9:00)', sourceUrl: 'https://osm.org/node/4', sourceName: 'OpenStreetMap', checkedOn: null }, confession: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null }, opening: { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null } },
 ], fetchedAt: new Date().toISOString() };
 
@@ -127,6 +128,15 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.getByRole('button', { name: /Capilla de adoración perpetua, a/ }).first().click(); await p.getByText(/El Santísimo está expuesto día y noche/).waitFor();
   await p.waitForTimeout(700); await shot('19f-radar-perpetua');
   await p.getByRole('tab', { name: 'Misas' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
+  await p.getByRole('tab', { name: 'Visitar' }).click(); await p.getByRole('heading', { name: 'Abiertos ahora' }).waitFor(); await p.getByRole('heading', { name: 'Radar de templos' }).waitFor();
+  await p.getByText('Capilla siempre abierta').first().waitFor(); await p.getByText('Sin horario de apertura').waitFor();
+  ok((await p.getByRole('link', { name: /Ver el horario de .* en Google Maps/ }).first().getAttribute('href')).startsWith('https://www.google.com/maps/search/'), 'enlace a Google Maps en templos sin horario');
+  await p.waitForTimeout(700); await shot('19h-radar-visitar'); await p.screenshot({ path: OUT + '/19i-radar-visitar-entero.png', fullPage: true });
+  await p.getByRole('button', { name: /Capilla siempre abierta/ }).last().click(); await p.getByRole('article').getByText('Abierto ahora').waitFor(); ok(true, 'ficha con horario de apertura');
+  await p.waitForTimeout(700); await shot('19j-radar-visitar-ficha');
+  await p.getByRole('button', { name: 'Solo abiertos ahora' }).click(); await p.waitForTimeout(300); ok(await p.getByText('Sin horario de apertura').count() === 0, 'filtro solo abiertos');
+  await p.goto(`${BASE}/descubrir/misas?modo=visitar`); await p.getByRole('heading', { name: 'Radar de templos' }).waitFor(); ok(true, 'enlace directo al modo Visitar');
+  await p.goto(`${BASE}/descubrir/misas`); await p.getByRole('heading', { name: 'Radar de misas' }).waitFor();
   await p.waitForTimeout(700); await shot('19b-radar-ficha');
   await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Parroquia de la Encarnación').first().waitFor();
   await p.getByRole('button', { name: /Santuario de prueba/ }).last().click(); await p.getByRole('cell', { name: '12:00' }).first().waitFor(); await p.getByRole('cell', { name: '12:00' }).first().scrollIntoViewIfNeeded(); await shot('12b-ficha-confirmada');
@@ -214,7 +224,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
   // Dios te habla
   await p.goto(BASE); await p.getByRole('button', { name: /Dios te habla/ }).click();
-  await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText('Dios te dice').waitFor();
+  await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText(/^(Dios te dice|Te dice un santo)$/).waitFor();
   const gs1 = await p.locator('.is-chosen .gs-front .scripture').innerText(); ok(gs1.length > 10, 'Dios te habla: sale una tarjeta con texto');
   await p.getByRole('button', { name: 'Cerrar' }).click(); await p.getByRole('button', { name: /Dios te habla/ }).click(); await p.waitForTimeout(300);
   ok(await p.locator('.is-chosen .gs-front .scripture').innerText() === gs1, 'Dios te habla: una tarjeta al día');
