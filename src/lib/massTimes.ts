@@ -22,7 +22,7 @@ const GROUP: Record<string, number[]> = {
 };
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export function parseDays(sel: string): number[] | null {
+function parseDays(sel: string): number[] | null {
   const s = norm(sel).replace(/[:.]\s*$/, '').replace(/\s+/g, ' ').trim().replace(/^(de|los|el)\s+/, '');
   if (!s) return [0, 1, 2, 3, 4, 5, 6];
   if (GROUP[s]) return GROUP[s];

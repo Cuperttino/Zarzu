@@ -7,7 +7,6 @@ import { parseSchedule, weeklyRows } from '../lib/massTimes.ts';
 import { saveProfile, useStore } from '../lib/store.ts';
 import { overpassQuery, toPlace, type Place, type PlaceKind, type ScheduleInfo } from '../../server/places.ts';
 import { fullDate } from '../lib/dates.ts';
-import { googleMapsUrl, openingRows, openingStatus, parseOpening, statusLabel } from '../lib/openingHours.ts';
 
 const KIND: Record<PlaceKind, string> = { catedral: 'Catedral', basilica: 'Basílica', santuario: 'Santuario', monasterio: 'Monasterio', convento: 'Convento', parroquia: 'Parroquia', ermita: 'Ermita o capilla', iglesia: 'Iglesia' };
 type Geo = { lat: number; lon: number; name: string };
@@ -93,19 +92,18 @@ export function TemplesScreen() {
 }
 const StatusDot = ({ s }: { s: ScheduleInfo }) => <span className={`mt-0.5 block text-xs ${s.status === 'verified' ? 'text-ok' : 'text-warn'}`}>{s.status === 'verified' ? 'Horario de misas confirmado' : 'Horario de misas sin confirmar'}</span>;
 
-function Schedule({ title, s, website, name, opening }: { title: string; s: ScheduleInfo; website: string | null; name: string; opening?: { lat: number; lon: number } }) {
+function Schedule({ title, s, website, name }: { title: string; s: ScheduleInfo; website: string | null; name: string }) {
   return <div className="border-t border-line py-3">
     <h4 className="text-[13px] font-medium text-muted">{title}</h4>
-    {s.status === 'unavailable' ? <p className="mt-1 text-sm text-muted">No disponible. No mostramos horarios sin una fuente. {opening ? <a className="text-gold underline" target="_blank" rel="noopener" href={googleMapsUrl(name, opening.lat, opening.lon)}>Ver su horario en Google Maps</a> : website ? <a className="text-gold underline" target="_blank" rel="noreferrer" href={website}>Consultar en su web</a> : <a className="text-gold underline" target="_blank" rel="noreferrer" href={`https://www.google.com/search?q=${encodeURIComponent(`${name} horario de misas`)}`}>Buscar en la web</a>}</p>
+    {s.status === 'unavailable' ? <p className="mt-1 text-sm text-muted">No disponible. No mostramos horarios sin una fuente. {website ? <a className="text-gold underline" target="_blank" rel="noreferrer" href={website}>Consultar en su web</a> : <a className="text-gold underline" target="_blank" rel="noreferrer" href={`https://www.google.com/search?q=${encodeURIComponent(`${name} horario de misas`)}`}>Buscar en la web</a>}</p>
       : <>
         <p className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${s.status === 'verified' ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}>{s.status === 'verified' ? 'Confirmado' : 'Sin confirmar'}</p>
-        {opening ? <OpeningTable text={s.text} /> : <WeekTable text={s.text} />}
+        <WeekTable text={s.text} />
         <p className="mt-1 text-xs text-muted">{s.status === 'verified' ? 'Fuente' : 'Dato colaborativo de'}: {s.sourceUrl ? <a className="underline" target="_blank" rel="noreferrer" href={s.sourceUrl}>{s.sourceName ?? 'ver fuente'}</a> : s.sourceName}. {s.checkedOn ? `Comprobado el ${fullDate(s.checkedOn.slice(0, 10))}.` : 'Sin fecha de comprobación.'}{s.status !== 'verified' ? ' Confírmalo antes de ir.' : ''}</p>
       </>}
   </div>;
 }
-export function PlaceCard({ place: p, distance, onClose, visit }: { place: Place; distance: number; onClose: () => void; visit?: boolean }) {
-  const openingEl = <Schedule title="Horario de apertura" s={p.opening} website={p.website} name={p.name} opening={p} />;
+export function PlaceCard({ place: p, distance, onClose }: { place: Place; distance: number; onClose: () => void }) {
   return <article className="sheet mt-3 overflow-hidden rounded-2xl border border-line bg-paper shadow-[var(--shadow-float)]">
     {p.photo && <img src={p.photo} alt={p.name} loading="lazy" className="h-48 w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
     <div className="p-4">
@@ -116,30 +114,17 @@ export function PlaceCard({ place: p, distance, onClose, visit }: { place: Place
         <a href={directionsUrl(p.lat, p.lon, p.name)} target="_blank" rel="noreferrer"><Button><Icon name="route" size={18} />Cómo llegar</Button></a>
         {p.phone && <a href={`tel:${p.phone.split(';')[0].replace(/\s/g, '')}`}><Button kind="ghost"><Icon name="phone" size={18} />{p.phone.split(';')[0]}</Button></a>}
         {p.website && <a href={p.website} target="_blank" rel="noreferrer"><Button kind="ghost"><Icon name="globe" size={18} />Web</Button></a>}
-        <a href={googleMapsUrl(p.name, p.lat, p.lon)} target="_blank" rel="noopener"><Button kind="ghost"><Icon name="pin" size={18} />Google Maps</Button></a>
       </div>
       <div className="mt-4">
-        {visit && openingEl}
         <Schedule title="Horarios de misas" s={p.mass} website={p.website} name={p.name} />
         {p.mass.status !== 'verified' && <a href="https://misas.org/buscar/misa" target="_blank" rel="noopener" className="mb-1 flex min-h-11 items-center gap-1.5 text-[14.5px] font-medium text-gold"><Icon name="search" size={16} />Buscar sus misas en misas.org</a>}
         <ReportForm place={p} />
         <Schedule title="Confesiones" s={p.confession} website={p.website} name={p.name} />
-        {!visit && openingEl}
+        <Schedule title="Horario de apertura" s={p.opening} website={p.website} name={p.name} />
       </div>
       <a className="text-xs text-muted underline" target="_blank" rel="noreferrer" href={p.osmUrl}>Ver o corregir en OpenStreetMap</a>
     </div>
   </article>;
-}
-
-/** Horario de apertura: tabla semanal y, si se entiende, si está abierto ahora. */
-function OpeningTable({ text }: { text: string | null }) {
-  const w = parseOpening(text);
-  if (!w) return <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{text}</p>;
-  const st = openingStatus(w), open = st.state === 'open' || st.state === 'always';
-  return <>
-    <p className={`mt-2 text-[15px] font-semibold ${open ? 'text-gold' : 'text-ink'}`}>{open ? 'Abierto ahora' : 'Cerrado ahora'}. <span className="font-normal text-muted">{statusLabel(st)}</span></p>
-    <table className="mt-1 w-full text-[15px]"><tbody>{openingRows(w).map((r) => <tr key={r.days} className="border-b border-line last:border-0"><th scope="row" className="py-1.5 pr-3 text-left font-normal text-muted">{r.days}</th><td className={`tabular py-1.5 text-right font-semibold ${r.times === 'Cerrado' ? 'text-muted' : ''}`}>{r.times}</td></tr>)}</tbody></table>
-  </>;
 }
 
 function WeekTable({ text }: { text: string | null }) {

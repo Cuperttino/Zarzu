@@ -13,12 +13,11 @@ export function DiscoverHome() {
   return <Page title="Descubrir">
     <Link to="/descubrir/misas" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
       <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-10 -top-10 size-48 opacity-30" aria-hidden="true" fill="none" stroke="currentColor">{[18, 34, 50].map((r) => <circle key={r} cx="60" cy="60" r={r} strokeWidth=".8" />)}<circle cx="60" cy="60" r="3" fill="currentColor" /><circle cx="82" cy="44" r="2.5" fill="var(--sun)" stroke="none" /><circle cx="40" cy="78" r="2" fill="currentColor" stroke="none" /></svg>
-      <span className="relative"><span className="block text-[13px] font-bold opacity-80">Misas, adoración y templos abiertos</span><span className="display mt-1.5 block text-[2.3rem]">Radar de misas</span></span>
+      <span className="relative"><span className="block text-[13px] font-bold opacity-80">Misas y adoración cerca de ti</span><span className="display mt-1.5 block text-[2.3rem]">Radar de misas</span></span>
       <span className="relative grid size-11 shrink-0 place-items-center rounded-full feature-btn transition-transform duration-300 group-hover:translate-x-0.5"><Icon name="chevron" size={18} /></span>
     </Link>
     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-      <Tile to="/descubrir/misas?modo=visitar" icon="clock" title="Templos abiertos" sub="Para visitar y rezar ahora" />
-      <Tile to="/descubrir/templos" icon="church" title="Templos en el mapa" sub="Parroquias, catedrales y santuarios" />
+      <Tile to="/descubrir/templos" icon="church" title="Templos en el mapa" sub="Parroquias, catedrales y santuarios" className="col-span-2 !min-h-0" />
       <Tile to="/descubrir/noticias" icon="news" title="Noticias" sub="Vaticano, España y diócesis" />
       <Tile to="/descubrir/calendario" icon="calendar" title="Calendario" sub="Todo el año litúrgico" />
       <Tile to="/descubrir/santos" icon="saint" title="Santos" sub="Busca y conoce sus vidas" />

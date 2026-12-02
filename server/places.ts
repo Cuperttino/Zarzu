@@ -31,30 +31,16 @@ export function photoFromTags(t: Record<string, string>): string | null {
   return null;
 }
 
-// Nombres que delatan un templo no católico (evangélico, ortodoxo, testigos de Jehová, otras religiones…).
-const NOT_CATHOLIC = new RegExp('\\b(' + [
-  'evangelic[ao]s?', 'protestantes?', 'bautistas?', 'ortodox[ao]s?', 'anglican[ao]s?', 'adventistas?', 'testigos? de jehova', 'salon del reino', 'kingdom hall',
-  'mormon(a|es)?', 'santos de los ultimos dias', 'pentecostal(es)?', 'filadelfia', 'asambleas? de dios', 'iglesia de dios', 'luteran[ao]s?', 'metodistas?',
-  'presbiterian[ao]s?', 'reformad[ao]s?', 'neo ?apostolica', 'cuadrangular', 'biblica', 'ministerios?', 'centro cristiano', 'comunidad cristiana',
-  'iglesia cristiana', 'cristo vive', 'betel', 'bethel', 'maranatha', 'torre fuerte', 'elim', 'nueva vida', 'ejercito de salvacion', 'universal del reino',
-  'church', 'chapel', 'rumana', 'rusa', 'copta', 'armenia', 'budista', 'zen', 'hindu', 'sij', 'mezquita', 'sinagoga', 'cienciologia', 'unitaria',
-].join('|') + ')\\b');
-
-/** Solo templos católicos. Si OpenStreetMap indica la confesión, manda; si no, se descartan los nombres que delatan otra. */
-export function isCatholic(t: Record<string, string>): boolean {
-  if (t.religion && t.religion !== 'christian') return false;
-  const denom = t.denomination;
-  if (denom) return /^(catholic|roman_catholic|greek_catholic)$/.test(denom);
-  return !NOT_CATHOLIC.test(normalize([t.name, t.alt_name, t.official_name, t.operator].filter(Boolean).join(' ')));
-}
-
 const none: ScheduleInfo = { status: 'unavailable', text: null, sourceUrl: null, sourceName: null, checkedOn: null };
 const normUrl = (u?: string) => (u ? (/^https?:\/\//.test(u) ? u : `https://${u}`) : null);
 
 export function toPlace(el: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }): Place | null {
   const t = el.tags ?? {};
   if (!t.name) return null;
-  if (!isCatholic(t)) return null;
+  const denom = t.denomination;
+  if (denom && !/^(catholic|roman_catholic)$/.test(denom)) return null;
+  if (t.religion && t.religion !== 'christian') return null;
+  if (/\b(evangelica|protestante|bautista|ortodoxa|anglicana|adventista|testigos de jehova|mormona?)\b/.test(normalize(t.name))) return null;
   const lat = el.lat ?? el.center?.lat; const lon = el.lon ?? el.center?.lon;
   if (lat == null || lon == null) return null;
   const street = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(', ');

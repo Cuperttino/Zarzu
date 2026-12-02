@@ -89,7 +89,7 @@ export function Home() {
     <div className="mt-10 grid gap-3">
       <GospelTeaser date={d} />
       <List>
-        <Row to="/descubrir/misas" icon="target" title="Radar de misas" detail="Misas, adoración y templos abiertos" />
+        <Row to="/descubrir/misas" icon="target" title="Radar de misas" detail="Misas y adoración cerca de ti" />
         <Row to="/oracion/rosario" icon="rosary" title="Rosario" detail={myst.name.replace('Misterios ', 'Hoy, misterios ')} />
         <Row to="/perfil/diario" icon="pen" title="Mi diario" detail="¿Qué te ha dicho Dios hoy?" />
       </List>

@@ -37,7 +37,7 @@ function Router({ path }: { path: string }): ReactNode {
     case 'descubrir':
       if (seg[1] === 'noticias') return <NewsScreen />;
       if (seg[1] === 'templos') return <TemplesScreen />;
-      if (seg[1] === 'misas') return <RadarScreen initialMode={q.get('modo')} />;
+      if (seg[1] === 'misas') return <RadarScreen />;
       if (seg[1] === 'calendario') return <CalendarScreen />;
       if (seg[1] === 'santos' && seg[2]) return <SaintDetail name={seg[2]} />;
       if (seg[1] === 'santos') return <SaintsScreen />;
