@@ -29,7 +29,32 @@ const bearing = (a: Geo, b: { lat: number; lon: number }) => {
 /** Una misa o un rato de adoración. Las misas no tienen hora de fin; la adoración sí. */
 interface Slot { at: Date; end: Date | null; minutes: number; label: string; note: string; perpetual: boolean }
 /** Un templo del radar: de misas.org, de OpenStreetMap o de ambos. */
-interface Item { id: string; name: string; lat: number; lon: number; d: number; p: Place | null; m: MisasChurch | null; week: Weekly | null; slots: Slot[]; visit?: OpeningStatus | null }
+interface Item { id: string; name: string; lat: number; lon: number; d: number; p: Place | null; m: MisasChurch | null; week: Weekly | null; slots: Slot[]; visit?: OpeningStatus | null; why?: string }
+const MASS_MIN = 45; // duración aproximada de una misa, para saber si el templo está abierto por ella
+
+/** Sin horario de apertura, el templo está abierto al menos durante la misa y la adoración de misas.org. */
+function worshipStatus(m: MisasChurch, now: Date): { status: OpeningStatus; why: string } | null {
+  const slots: { at: Date; end: Date; why: string }[] = [];
+  for (const [day, times] of Object.entries(m.masses)) for (const t of times) { const at = dayDate(day, t); slots.push({ at, end: new Date(at.getTime() + MASS_MIN * 60000), why: 'Misa' }); }
+  for (const [day, list] of Object.entries(m.adorations)) for (const a of list) {
+    if (a.type === 'perpetua') return { status: { state: 'always' }, why: 'Adoración perpetua' };
+    const at = dayDate(day, a.begin); let end = dayDate(day, a.end);
+    if (end <= at) end = new Date(end.getTime() + 86_400_000);
+    slots.push({ at, end, why: 'Adoración' });
+  }
+  const current = slots.filter((x) => x.at <= now && now < x.end).sort((a, b) => b.end.getTime() - a.end.getTime())[0];
+  if (current) return { status: { state: 'open', until: current.end }, why: current.why };
+  const next = slots.filter((x) => x.at > now).sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+  return next ? { status: { state: 'later', at: next.at }, why: next.why } : null;
+}
+/** Une las misas y la adoración de misas.org de cada templo. */
+function mergeMisas(a: MisasChurch[] | null, b: MisasChurch[] | null): MisasChurch[] | null {
+  if (!a && !b) return null;
+  const map = new Map<number, MisasChurch>();
+  for (const c of a ?? []) map.set(c.id, { ...c, adorations: {} });
+  for (const c of b ?? []) { const x = map.get(c.id); if (x) x.adorations = c.adorations; else map.set(c.id, { ...c, masses: {} }); }
+  return [...map.values()];
+}
 /** Abierto ahora (o siempre) en el modo Visitar. */
 const openNow = (it: Item) => it.visit?.state === 'open' || it.visit?.state === 'always';
 
@@ -73,8 +98,14 @@ export function RadarScreen({ initialMode }: { initialMode?: string | null }) {
     if (!origin) return;
     let live = true; setBusy(visit ? 'Buscando templos…' : ador ? 'Buscando adoración…' : 'Buscando misas…'); setErr(''); setMisas(null);
     const lat = +origin.lat.toFixed(4), lon = +origin.lon.toFixed(4), r = Math.max(radius, 3);
-    if (visit) { // para visitar solo hacen falta los templos y su horario de apertura
-      places(lat, lon, r).then((p) => { if (live) { setList(p); setMisas([]); } }).catch((e: Error) => { if (live) { setErr(e.message); setList(null); } }).finally(() => live && setBusy(''));
+    if (visit) { // templos con su horario de apertura y, si no lo tienen, las misas y la adoración de misas.org
+      const q = (k: string) => api<MisasResult>(`/api/misas?kind=${k}&lat=${lat}&lon=${lon}&radius=${r * 1000}`).then((x) => x.churches);
+      void Promise.allSettled([places(lat, lon, r), q('masses'), q('adorations')]).then(([p, ms, ad]) => {
+        if (!live) return;
+        const merged = mergeMisas(ms.status === 'fulfilled' ? ms.value : null, ad.status === 'fulfilled' ? ad.value : null);
+        setList(p.status === 'fulfilled' ? p.value : merged ? [] : null); setMisas(merged);
+        if (p.status === 'rejected' && !merged) setErr((p.reason as Error).message);
+      }).finally(() => live && setBusy(''));
       return () => { live = false; };
     }
     void Promise.allSettled([ador ? Promise.resolve([] as Place[]) : places(lat, lon, r), api<MisasResult>(`/api/misas?kind=${ador ? 'adorations' : 'masses'}&lat=${lat}&lon=${lon}&radius=${r * 1000}${day ? `&date=${day}` : ''}`)]).then(([p, m]) => {
@@ -102,8 +133,18 @@ export function RadarScreen({ initialMode }: { initialMode?: string | null }) {
 
   const items = useMemo<Item[]>(() => {
     if (!origin || !list) return [];
-    if (visit) return list.map((p) => { const w = parseOpening(p.opening.text); return { id: p.id, name: p.name, lat: p.lat, lon: p.lon, d: km(origin, p), p, m: null, week: null, slots: [], visit: w ? openingStatus(w, now) : null }; })
-      .filter((x) => x.d <= radius + 0.01 && (!onlyOpen || openNow(x))).sort((a, b) => a.d - b.d);
+    if (visit) {
+      const hours = (p: Place | null) => { const w = p && parseOpening(p.opening.text); return w ? openingStatus(w, now) : null; };
+      const used = new Set<string>(), out: Item[] = [];
+      for (const m of misas ?? []) {
+        const p = list.filter((x) => !used.has(x.id) && km(m, x) < SAME_PLACE_KM).sort((a, b) => km(m, a) - km(m, b))[0] ?? null;
+        if (p) used.add(p.id);
+        const h = hours(p), w = h ? null : worshipStatus(m, now); // manda el horario de apertura; si no hay, misas.org
+        out.push({ id: `m${m.id}`, name: m.name, lat: m.lat, lon: m.lon, d: km(origin, m), p, m, week: null, slots: [], visit: h ?? w?.status ?? null, why: w?.why });
+      }
+      for (const p of list) if (!used.has(p.id)) out.push({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, d: km(origin, p), p, m: null, week: null, slots: [], visit: hours(p) });
+      return out.filter((x) => x.d <= radius + 0.01 && (!onlyOpen || openNow(x))).sort((a, b) => a.d - b.d);
+    }
     const used = new Set<string>(), out: Item[] = [];
     for (const m of misas ?? []) {
       const p = list.filter((x) => !used.has(x.id) && km(m, x) < SAME_PLACE_KM).sort((a, b) => km(m, a) - km(m, b))[0] ?? null;
@@ -215,7 +256,7 @@ function RadarView({ origin, items, radius, now, selected, onSelect, scanning, m
         const first = it.slots[0], mins = first ? Math.min(...it.slots.map((s) => minsTo(s, now))) : Infinity;
         const tone = mode === 'visita' ? (openNow(it) ? 'soon' : it.visit ? 'known' : 'none') : mins <= SOON ? 'soon' : it.slots.length ? 'known' : 'none';
         const on = selected === it.id;
-        const desc = mode === 'visita' ? (!it.visit ? ', sin horario de apertura' : it.visit.state === 'always' ? ', abierto siempre' : `, ${openNow(it) ? 'abierto. ' : ''}${statusLabel(it.visit, now)}`)
+        const desc = mode === 'visita' ? (!it.visit ? ', sin horario de apertura' : it.why ? `, ${visitSmall(it, now).toLowerCase()}` : it.visit.state === 'always' ? ', abierto siempre' : `, ${openNow(it) ? 'abierto. ' : ''}${statusLabel(it.visit, now)}`)
           : !first ? ', sin horario' : first.perpetual ? ', adoración perpetua' : isOpen(first, now) ? ', adoración ahora' : `, próxima ${mode === 'misa' ? 'misa' : 'adoración'} a las ${hhmm(first.minutes)}`;
         return <g key={it.id} role="button" tabIndex={0} aria-label={`${it.name}, a ${fmtKm(it.d)}${desc}`} onClick={() => onSelect(it.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(it.id); }} className="cursor-pointer outline-none">
           <circle cx={x} cy={y} r="14" fill="transparent" />
@@ -243,9 +284,14 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
       <div><h3 className="text-[1.25rem] font-semibold leading-tight tracking-[-.015em]">{m.name}</h3><p className="mt-1 text-[13.5px] text-muted">{[m.address, m.town].filter(Boolean).join(', ')}. A {fmtKm(it.d)}.</p></div>
       <button onClick={onClose} aria-label="Cerrar" className="press hoverable -mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full"><Icon name="close" size={20} /></button>
     </div>
-    {mode === 'misa' ? (masses.length ? masses.map(([day, times]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
+    {mode === 'visita' && <p className="mt-3 rounded-xl bg-surface p-3 text-[14px] leading-snug">No tenemos su horario de apertura. Está abierto al menos durante la misa y la adoración. Para visitarlo fuera de ese horario, consúltalo en <a href={googleMapsUrl(m.name, m.lat, m.lon)} target="_blank" rel="noopener" className="font-medium text-gold underline">Google Maps</a> o llama a la parroquia.</p>}
+    {mode === 'visita' && <h4 className="mt-4 text-[13px] font-bold">Misas</h4>}
+    {mode === 'misa' || mode === 'visita' ? (masses.length ? masses.map(([day, times]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">{times.map((t) => <span key={t} className={`tabular rounded-lg px-2.5 py-1 text-[15px] font-semibold ${past(day, t) ? 'bg-surface text-muted line-through' : 'bg-pop-soft text-gold'}`}>{t}</span>)}</div></div>)
-      : <p className="mt-4 text-[15px]">Según misas.org no hay misa en esos días.</p>)
+      : <p className={`${mode === 'visita' ? 'mt-2' : 'mt-4'} text-[15px]`}>{mode === 'visita' ? 'Según misas.org no hay misa hoy ni mañana.' : 'Según misas.org no hay misa en esos días.'}</p>)
+      : null}
+    {mode === 'visita' && adorations.length > 0 && <h4 className="mt-5 text-[13px] font-bold">Adoración del Santísimo</h4>}
+    {mode === 'misa' || (mode === 'visita' && !adorations.length) ? null
       : adorations.some(([, l]) => l.some((a) => a.type === 'perpetua')) ? <p className="mt-4 rounded-xl bg-surface p-3 text-[14.5px]"><b className="font-semibold">Adoración perpetua.</b> El Santísimo está expuesto día y noche. Conviene confirmar el horario de acceso a la capilla.</p>
       : adorations.map(([day, list]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
         <ul className="mt-1.5 space-y-1.5">{list.map((a) => <li key={a.begin + a.end + a.note} className={`rounded-xl px-3 py-2 text-[14.5px] ${past(day, a.end === '00:00' ? '23:59' : a.end) ? 'bg-surface text-muted line-through' : 'bg-pop-soft'}`}><b className="tabular font-semibold">{a.begin}–{a.end}</b> {ADOR_LABEL[a.type]}{a.note ? `, ${a.note}` : ''}</li>)}</ul></div>)}
@@ -262,12 +308,13 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
 /** Modo Visitar: templos abiertos ahora, los que abren más tarde y los que no tienen horario. */
 function VisitList({ items, now, sel, onSelect, origin, radius, onlyOpen }: { items: Item[]; now: Date; sel: string | null; onSelect: (id: string | null) => void; origin: Geo; radius: number; onlyOpen: boolean }) {
   const open = items.filter(openNow), later = items.filter((x) => x.visit && !openNow(x));
-  const toCheck = items.filter((x) => !x.visit && x.p && x.p.opening.status !== 'unavailable'), unknown = items.filter((x) => !x.visit && x.p?.opening.status === 'unavailable');
+  const readable = (x: Item) => !!x.p && x.p.opening.status !== 'unavailable';
+  const toCheck = items.filter((x) => !x.visit && readable(x)), unknown = items.filter((x) => !x.visit && !readable(x));
   const selected = items.find((x) => x.id === sel);
   const place = origin.name !== 'Tu ubicación' ? ` de ${origin.name.split(',')[0]}` : '';
   return <>
     <p className="mt-4 text-[14.5px] leading-snug text-muted">{onlyOpen ? `${items.length} ${items.length === 1 ? 'templo abierto' : 'templos abiertos'} ahora a menos de ${radius} km${place}.` : <>{items.length} {items.length === 1 ? 'templo' : 'templos'} a menos de {radius} km{place}. {open.length ? <b className="font-semibold text-ink">{open.length === 1 ? '1 abierto ahora.' : `${open.length} abiertos ahora.`}</b> : ''}</>}</p>
-    {selected?.p && <PlaceCard place={selected.p} distance={selected.d} onClose={() => onSelect(null)} visit />}
+    {selected && (selected.m && (selected.why || !selected.p) ? <MisasCard it={selected} now={now} mode="visita" onClose={() => onSelect(null)} /> : selected.p && <PlaceCard place={selected.p} distance={selected.d} onClose={() => onSelect(null)} visit />)}
 
     <h2 className="mt-8 text-[1.3rem] font-semibold leading-tight tracking-[-.015em]">Abiertos ahora</h2>
     {open.length ? <ul className="mt-3 overflow-hidden rounded-2xl border border-line">{open.map((it) => <VisitRow key={it.id} it={it} now={now} on={sel === it.id} onClick={() => onSelect(it.id)} />)}</ul>
@@ -279,18 +326,29 @@ function VisitList({ items, now, sel, onSelect, origin, radius, onlyOpen }: { it
       <ul className="mt-1">{toCheck.map((x) => <NoHoursRow key={x.id} it={x} onClick={() => onSelect(x.id)} />)}</ul></>}
     {unknown.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">Sin horario de apertura</h2><p className="mt-1 text-[13.5px] text-muted">No tenemos su horario. Muchos lo tienen en Google Maps: pulsa «Horario» para verlo allí.</p>
       <ul className="mt-1">{unknown.map((x) => <NoHoursRow key={x.id} it={x} onClick={() => onSelect(x.id)} google />)}</ul></>}
-    <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de apertura de OpenStreetMap (sin confirmar) o comprobados por nuestro equipo (confirmados). No mostramos horarios inventados. Durante la misa y otras celebraciones conviene visitar el templo en silencio o esperar a que terminen. Los horarios pueden cambiar en fiestas o en verano. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
+    <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de apertura de OpenStreetMap (sin confirmar) o comprobados por nuestro equipo (confirmados). Si un templo no tiene horario de apertura, usamos sus misas y su adoración de <a href="https://misas.org" target="_blank" rel="noopener" className="underline">misas.org</a>: al menos durante ellas está abierto (contamos unos {MASS_MIN} minutos por misa). No mostramos horarios inventados. Durante la misa y otras celebraciones conviene visitar el templo en silencio o esperar a que terminen. Los horarios pueden cambiar en fiestas o en verano. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
   </>;
+}
+
+/** Texto pequeño de la fila: "Cierra a las 13:00", "Misa en 40 min", "Adoración, hasta las 20:00". */
+function visitSmall(it: Item, now: Date): string {
+  const s = it.visit!, t = (d: Date) => hhmm(d.getHours() * 60 + d.getMinutes());
+  if (it.why) {
+    if (s.state === 'always') return it.why;
+    if (s.state === 'open') return it.why === 'Misa' ? 'Misa ahora' : `${it.why}, hasta las ${t(s.until)}`;
+    if (s.state === 'later') return `${it.why} ${untilLabel(s.at, now).toLowerCase()}`;
+  }
+  return s.state === 'always' ? 'Siempre abierto' : s.state === 'later' ? `Abre ${untilLabel(s.at, now).toLowerCase()}` : statusLabel(s, now);
 }
 
 function VisitRow({ it, now, on, onClick }: { it: Item; now: Date; on: boolean; onClick: () => void }) {
   const s = it.visit!, isOpen = openNow(it);
   const closing = s.state === 'open' && (s.until.getTime() - now.getTime()) / 60000 <= CLOSING_SOON;
   const big = s.state === 'always' ? '24 h' : s.state === 'open' ? 'Abierto' : s.state === 'later' ? hhmm(s.at.getHours() * 60 + s.at.getMinutes()) : 'Cerrado';
-  const small = s.state === 'always' ? 'Siempre abierto' : s.state === 'later' ? `Abre ${untilLabel(s.at, now).toLowerCase()}` : statusLabel(s, now);
+  const small = visitSmall(it, now);
   return <li className="border-b border-line last:border-0"><button onClick={onClick} aria-pressed={on} className={`press flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${on ? 'bg-surface' : 'hoverable'}`}>
     <span className="w-[5.4rem] shrink-0"><span className={`tabular block text-[1.35rem] font-semibold leading-none tracking-[-.03em] ${isOpen ? 'text-gold' : ''}`}>{big}</span><span className={`mt-1 block text-[12px] font-medium leading-tight ${closing ? 'text-warn' : isOpen ? 'text-gold' : 'text-muted'}`}>{closing ? `¡${small}!` : small}</span></span>
-    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{it.name}</span><span className="mt-0.5 block text-[13px] text-muted">{fmtKm(it.d)}. {it.p?.opening.status === 'verified' ? 'Horario confirmado' : 'Horario sin confirmar'}</span></span>
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{it.name}</span><span className="mt-0.5 block text-[13px] text-muted">{fmtKm(it.d)}. {it.why ? 'Horario de misas.org' : it.p?.opening.status === 'verified' ? 'Horario confirmado' : 'Horario sin confirmar'}</span></span>
     <Icon name="chevron" size={16} className="text-muted/70" /></button></li>;
 }
 

@@ -130,6 +130,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.getByRole('tab', { name: 'Misas' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
   await p.getByRole('tab', { name: 'Visitar' }).click(); await p.getByRole('heading', { name: 'Abiertos ahora' }).waitFor(); await p.getByRole('heading', { name: 'Radar de templos' }).waitFor();
   await p.getByText('Capilla siempre abierta').first().waitFor(); await p.getByText('Sin horario de apertura').waitFor();
+  await p.getByText('Parroquia con adoración').first().waitFor(); ok(await p.getByText('Horario de misas.org').count() > 0, 'visitar usa misas.org si no hay horario de apertura');
+  ok(await p.getByText(/^Misa en \d+ min$/).count() > 0, 'próxima misa como apertura'); ok(await p.getByText(/^Adoración, hasta las/).count() > 0, 'abierto durante la adoración');
+  await p.getByRole('button', { name: /Parroquia con adoración/ }).last().click(); await p.getByText(/No tenemos su horario de apertura/).waitFor(); await p.getByRole('heading', { name: 'Adoración del Santísimo' }).waitFor();
+  await p.waitForTimeout(700); await shot('19k-radar-visitar-misas'); await p.getByRole('button', { name: 'Cerrar' }).first().click();
   ok((await p.getByRole('link', { name: /Ver el horario de .* en Google Maps/ }).first().getAttribute('href')).startsWith('https://www.google.com/maps/search/'), 'enlace a Google Maps en templos sin horario');
   await p.waitForTimeout(700); await shot('19h-radar-visitar'); await p.screenshot({ path: OUT + '/19i-radar-visitar-entero.png', fullPage: true });
   await p.getByRole('button', { name: /Capilla siempre abierta/ }).last().click(); await p.getByRole('article').getByText('Abierto ahora').waitFor(); ok(true, 'ficha con horario de apertura');
