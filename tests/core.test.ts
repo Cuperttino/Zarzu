@@ -241,3 +241,16 @@ test('abierto ahora, abre más tarde y siempre abierto', () => {
   const late = openingStatus(parseOpening('Mo 20:00-02:00')!, new Date(2026, 11, 7, 23, 0));
   assert.equal(late.state, 'open'); assert.equal(statusLabel(late, new Date(2026, 11, 7, 23, 0)), 'Cierra mañana a las 2:00');
 });
+
+import { isCatholic } from '../server/places.ts';
+test('solo templos católicos', () => {
+  const c = (name: string, more: Record<string, string> = {}) => isCatholic({ name, religion: 'christian', ...more });
+  for (const n of ['Iglesia Evangélica Filadelfia', 'Salón del Reino de los Testigos de Jehová', 'Iglesia de Jesucristo de los Santos de los Últimos Días', 'Iglesia Ortodoxa Rumana', 'Centro Cristiano Nueva Vida', 'Iglesia Bautista', 'Asamblea de Dios', 'Iglesia Adventista del Séptimo Día', "St Andrew's Church"])
+    assert.equal(c(n), false, n);
+  for (const n of ['Parroquia de la Encarnación', 'Iglesia de la Victoria', 'Ermita de San Antonio', 'Santuario de Nuestra Señora de la Cabeza', 'Convento de las Clarisas', 'Iglesia Mayor'])
+    assert.equal(c(n), true, n);
+  assert.equal(c('Iglesia de San Pedro', { denomination: 'baptist' }), false);
+  assert.equal(c('Chapel of Saint Mary', { denomination: 'catholic' }), true);
+  assert.equal(c('Iglesia de San Juan', { operator: 'Iglesia Evangélica Española' }), false);
+  assert.equal(isCatholic({ name: 'Templo budista', religion: 'buddhist' }), false);
+});
