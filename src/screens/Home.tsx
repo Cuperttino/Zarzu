@@ -108,7 +108,7 @@ export function Home() {
     <section className="reveal mt-12">
       <div className="mb-3 flex items-baseline justify-between"><h2 className="text-[1.6rem]">Noticias de la Iglesia</h2><Link to="/descubrir/noticias" className="shrink-0 pl-2 text-[14px] font-bold text-gold">Ver todas</Link></div>
       {news.stale && <p className="mb-2 text-sm text-warn">Sin conexión: pueden no ser las más recientes.</p>}
-      {news.data ? <div className="no-bar -mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 md:-mx-8 md:px-8">{news.data.items.slice(0, 6).map((n) => <div key={n.id} className="snap-card w-[78%] max-w-80 shrink-0 snap-start"><NewsCard item={n} /></div>)}</div>
+      {news.data ? <div className="no-bar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 md:-mx-8 md:scroll-px-8 md:px-8">{news.data.items.slice(0, 6).map((n) => <div key={n.id} className="snap-card w-[78%] max-w-80 shrink-0 snap-start"><NewsCard item={n} /></div>)}</div>
         : news.loading ? <p className="pulse-soft h-56 rounded-2xl" /> : <p className="text-[15px] text-muted">Las noticias no están disponibles ahora. {news.error}</p>}
     </section>
 

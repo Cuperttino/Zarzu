@@ -77,6 +77,13 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok(await p.getByText(/Tiempo Ordinario|Adviento|Navidad|Cuaresma|Pascua|Semana Santa/).first().isVisible(), 'día litúrgico visible');
   const verseText = await p.locator('blockquote').first().innerText(); ok(verseText.length > 20, 'versículo con texto real');
   await p.waitForTimeout(500); await shot('01-inicio');
+  { // El carrusel de noticias encaja con el margen, no pegado al borde
+    const sc = p.locator('.snap-x').first(); await sc.scrollIntoViewIfNeeded();
+    await sc.evaluate((el) => el.scrollBy({ left: 400 })); await p.waitForTimeout(900);
+    const lefts = await sc.evaluate((el) => [...el.children].map((c) => Math.round(c.offsetLeft - el.scrollLeft + el.getBoundingClientRect().left - el.offsetLeft + (el.offsetParent === c.offsetParent ? 0 : 0))));
+    ok(lefts.some((x) => x >= 16 && x <= 24) && !lefts.some((x) => x >= -2 && x < 12), `noticias: las tarjetas encajan con el margen (${lefts.join(',')})`);
+    await sc.evaluate((el) => el.scrollTo({ left: 0 })); await p.waitForTimeout(600);
+  }
   { const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Compartir como imagen' }).first().click()]); await dl.saveAs(`${OUT}/share.png`); ok(true, 'imagen para compartir'); }
   await p.getByRole('button', { name: /Empieza tu día/ }).click(); await p.waitForTimeout(800); await shot('01c-historia'); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.waitForTimeout(500); await shot('01d-historia-evangelio'); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.waitForTimeout(700); await shot('01e-historia-racha'); ok(await p.getByRole('dialog').getByText('Rezar un Padre nuestro').isVisible(), 'historias completas'); await p.getByRole('button', { name: 'Terminar', exact: true }).click();
   await p.screenshot({ path: `${OUT}/01b-inicio-entero.png`, fullPage: true });
