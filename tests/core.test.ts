@@ -235,3 +235,12 @@ test('sincronización: une dos dispositivos sin perder nada', () => {
   assert.deepEqual(vuelto.favorites.map((f) => f.id), ['b']);
   assert.deepEqual(mergeDocs(m, m), m);
 });
+
+test('recordatorios en el calendario (.ics)', async () => {
+  const { remindersIcs } = await import('../src/lib/reminders.ts');
+  const ics = remindersIcs([{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: true }, { id: 'evening', time: '22:00', enabled: false }], 'Santi', 'https://zarzu.test');
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 2);
+  assert.match(ics, /SUMMARY:Buenos días Santi: tu oración de la mañana/); assert.match(ics, /DTSTART:\d{8}T083000\r\n/); assert.match(ics, /RRULE:FREQ=DAILY/);
+  assert.match(ics, /TRIGGER:PT0M/); assert.match(ics, /URL:https:\/\/zarzu.test\/liturgia/); assert.ok(!ics.includes('noche'));
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
+});

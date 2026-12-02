@@ -251,6 +251,11 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   }
 
   // Color de la app
+  // Recordatorios en el calendario
+  await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('checkbox', { name: /Evangelio diario/ }).check();
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Añadir al calendario' }).click()]);
+  const icsText = require('fs').readFileSync(await dl.path(), 'utf8'); ok(dl.suggestedFilename() === 'recordatorios-zarzu.ics' && (icsText.match(/BEGIN:VEVENT/g) || []).length === 2 && icsText.includes('RRULE:FREQ=DAILY'), 'recordatorios: archivo de calendario');
+  await p.getByText('Ábrelo y pulsa «Añadir todo».').waitFor(); await p.getByText('Ábrelo y pulsa «Añadir todo».').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await shot('25-recordatorios-calendario');
   await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
   ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');
   await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el color se recuerda');

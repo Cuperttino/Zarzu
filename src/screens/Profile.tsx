@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccentPicker, Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemeToggle } from '../components/ui.tsx';
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
 import { pull, saveProfile, useStore, type Reminder } from '../lib/store.ts';
-import { disablePush, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
+import { disablePush, downloadReminders, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
 import { addDays, fullDate, parse, shortDate, today } from '../lib/dates.ts';
 import { OfflineCard } from './Bible.tsx';
 import { connectPuter, disconnectPuter, loadPuter, syncNow, useCloud } from '../lib/puter.ts';
@@ -115,6 +115,17 @@ export function PasswordScreen() {
 }
 
 const LABEL: Record<Reminder['id'], [string, string]> = { morning: ['Oración de la mañana', 'Para empezar el día'], gospel: ['Evangelio diario', 'Con la cita de hoy'], evening: ['Oración de la noche', 'Antes de descansar'] };
+/** Recordatorios sin servidor: un evento diario con aviso en el calendario del móvil o del ordenador. */
+function CalendarReminders({ reminders, name }: { reminders: Reminder[]; name: string }) {
+  const [done, setDone] = useState(false), on = reminders.filter((r) => r.enabled);
+  const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches;
+  return <div className="mt-4">
+    <Button className="w-full" disabled={!on.length} onClick={() => { downloadReminders(reminders, name); setDone(true); }}><Icon name="bell" size={18} />{on.length ? 'Añadir al calendario' : 'Marca al menos uno'}</Button>
+    {done && <div className="mt-3"><Notice><b>Ábrelo y pulsa «Añadir todo».</b> Cada recordatorio se repite todos los días a su hora. Si luego cambias la hora, borra el anterior en el calendario y vuelve a añadirlo.</Notice></div>}
+    {ios && standalone && <p className="mt-2 text-[13px] text-muted">Si en el iPhone no se abre nada, abre Zarzu en Safari y pulsa el botón desde allí.</p>}
+  </div>;
+}
+
 export function SettingsScreen() {
   const settings = useStore((s) => s.settings), name = useStore((s) => s.name), n = useStore((s) => s.notifications), place = useStore((s) => s.place), [msg, setMsg] = useState(''), session = useSession();
   const setReminder = (id: Reminder['id'], p: Partial<Reminder>) => saveProfile({ notifications: { ...n, reminders: n.reminders.map((r) => (r.id === id ? { ...r, ...p } : r)) } });
@@ -129,15 +140,18 @@ export function SettingsScreen() {
       <p className="reading mt-2 text-muted">Este es el tamaño con el que leerás.</p>
     </Section>
     <Section title="Recordatorios">
-      <p className="text-[15px] leading-relaxed text-muted">Como mucho uno por cada opción al día, a la hora que elijas. Nunca publicidad.</p>
-      {n.enabled ? <Button kind="ghost" className="mt-3" onClick={() => void disablePush()}>Desactivar recordatorios</Button> : <Button className="mt-3" onClick={async () => setMsg((await enablePush().catch((e: Error) => e.message)) ?? 'Recordatorios activados.')}><Icon name="bell" size={18} />Activar recordatorios</Button>}
-      {msg && <div className="mt-3"><Notice>{msg}</Notice></div>}
-      {!pushSupported() && /iPhone|iPad/.test(navigator.userAgent) && <p className="mt-2 text-sm text-muted">En iPhone funcionan al añadir Zarzu a la pantalla de inicio desde Safari.</p>}
+      {config().pushPublicKey ? <>
+        <p className="text-[15px] leading-relaxed text-muted">Como mucho uno por cada opción al día, a la hora que elijas. Nunca publicidad.</p>
+        {n.enabled ? <Button kind="ghost" className="mt-3" onClick={() => void disablePush()}>Desactivar recordatorios</Button> : <Button className="mt-3" onClick={async () => setMsg((await enablePush().catch((e: Error) => e.message)) ?? 'Recordatorios activados.')}><Icon name="bell" size={18} />Activar recordatorios</Button>}
+        {msg && <div className="mt-3"><Notice>{msg}</Notice></div>}
+        {!pushSupported() && /iPhone|iPad/.test(navigator.userAgent) && <p className="mt-2 text-sm text-muted">En iPhone funcionan al añadir Zarzu a la pantalla de inicio desde Safari.</p>}
+      </> : <p className="text-[15px] leading-relaxed text-muted">Marca los que quieras, elige la hora y añádelos a tu calendario. Te avisará cada día a esa hora, aunque no abras Zarzu.</p>}
       <ul className="list mt-4">{n.reminders.map((r) => <li key={r.id} className="flex items-center gap-3 px-4 py-3">
         <input id={`r-${r.id}`} type="checkbox" checked={r.enabled} onChange={(e) => setReminder(r.id, { enabled: e.target.checked })} className="size-5 accent-[var(--pop)]" />
         <label htmlFor={`r-${r.id}`} className="min-w-0 flex-1"><span className="block text-[15px] font-medium">{LABEL[r.id][0]}</span><span className="text-[13px] text-muted">{LABEL[r.id][1]}</span></label>
         <input type="time" aria-label={`Hora de ${LABEL[r.id][0]}`} value={r.time} onChange={(e) => setReminder(r.id, { time: e.target.value })} className="tabular rounded-lg border border-line bg-paper px-2 py-1.5 text-ink" />
       </li>)}</ul>
+      {!config().pushPublicKey && <CalendarReminders reminders={n.reminders} name={name} />}
     </Section>
     {place && <Section title="Localidad favorita"><div className="flex items-center justify-between gap-2"><span>{place.name}</span><Button kind="ghost" onClick={() => saveProfile({ place: null })}>Quitar</Button></div></Section>}
     <Section title="Tus datos">

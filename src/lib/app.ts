@@ -2,7 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { config } from './supabase.ts';
-import { getState, saveProfile } from './store.ts';
+import { getState, saveProfile, type Reminder } from './store.ts';
+import { remindersIcs } from './reminders.ts';
 import { token, getSession } from './supabase.ts';
 import { litDay } from './calendar.ts';
 import { today } from './dates.ts';
@@ -169,6 +170,11 @@ export async function disablePush() {
   try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { const { rest } = await import('./supabase.ts'); await rest(`push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, { method: 'DELETE' }); await sub.unsubscribe(); } } catch {}
 }
 export const authHeader = async (): Promise<Record<string, string>> => { const t = await token(); return t ? { authorization: `Bearer ${t}` } : {}; };
+
+export function downloadReminders(reminders: Reminder[], name: string) {
+  const blob = new Blob([remindersIcs(reminders, name)], { type: 'text/calendar' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'recordatorios-zarzu.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 // ---------- calendario .ics ----------
 export function downloadIcs(name: string, events: { date: string; title: string; note?: string }[]) {
