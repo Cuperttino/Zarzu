@@ -3,7 +3,7 @@ import { Button, Chip, Icon, Input, Link, Notice, Page, Spinner } from '../compo
 import { api, fmtKm, km } from '../lib/app.ts';
 import { useStore } from '../lib/store.ts';
 import { hhmm, nextMasses, parseSchedule, untilLabel, type Weekly } from '../lib/massTimes.ts';
-import { PlaceCard, geocode, places } from './Temples.tsx';
+import { geocode } from './Temples.tsx';
 import type { Place } from '../../server/places.ts';
 import type { Adoration, MisasChurch, MisasResult } from '../../server/misas.ts';
 import { ParishButton } from './Extras.tsx';
@@ -69,11 +69,12 @@ export function RadarScreen() {
     if (!origin) return;
     let live = true; setBusy(ador ? 'Buscando adoración…' : 'Buscando misas…'); setErr(''); setMisas(null);
     const lat = +origin.lat.toFixed(4), lon = +origin.lon.toFixed(4), r = Math.max(radius, 3);
-    void Promise.allSettled([ador ? Promise.resolve([] as Place[]) : places(lat, lon, r), api<MisasResult>(`/api/misas?kind=${ador ? 'adorations' : 'masses'}&lat=${lat}&lon=${lon}&radius=${r * 1000}${day ? `&date=${day}` : ''}`)]).then(([p, m]) => {
+    // Solo misas.org: así solo salen templos católicos.
+    void Promise.allSettled([api<MisasResult>(`/api/misas?kind=${ador ? 'adorations' : 'masses'}&lat=${lat}&lon=${lon}&radius=${r * 1000}${day ? `&date=${day}` : ''}`)]).then(([m]) => {
       if (!live) return;
-      setList(p.status === 'fulfilled' ? p.value : []);
+      setList([]);
       setMisas(m.status === 'fulfilled' ? m.value.churches : null);
-      if (m.status === 'rejected' && (ador || p.status === 'rejected')) { setErr(ador ? (m.reason as Error).message : (p.reason as Error).message); if (ador || p.status === 'rejected') setList(null); }
+      if (m.status === 'rejected') { setErr((m.reason as Error).message || 'Ahora mismo no se pueden consultar los horarios de misas.org.'); setList(null); }
     }).finally(() => live && setBusy(''));
     return () => { live = false; };
   }, [origin?.lat, origin?.lon, radius, ador, day]); // eslint-disable-line
@@ -102,12 +103,6 @@ export function RadarScreen() {
       if (mode === 'perpetua' && !slots.some((s) => s.perpetual)) continue;
       if (ador && !slots.length) continue;
       out.push({ id: `m${m.id}`, name: m.name, lat: m.lat, lon: m.lon, d: km(origin, m), p, m, week: null, slots });
-    }
-    if (mode === 'misa' && !day) for (const p of list) {
-      if (used.has(p.id)) continue;
-      const week = parseSchedule(p.mass.text);
-      const slots = week ? nextMasses(week, now).map((n) => ({ at: n.at, end: null, minutes: n.minutes, label: 'Misa', note: '', perpetual: false })) : [];
-      out.push({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, d: km(origin, p), p, m: null, week, slots });
     }
     return out.filter((x) => x.d <= radius + 0.01).sort((a, b) => a.d - b.d);
   }, [list, misas, origin, radius, now, mode, ador, day]);
@@ -152,8 +147,7 @@ export function RadarScreen() {
       <div className="no-bar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">{RADII[mode].map((r) => <Chip key={r} active={radius === r} onClick={() => setRadius(r)}>{r} km</Chip>)}</div>
       <p className="mt-4 text-[14.5px] leading-snug text-muted">{items.length} {items.length === 1 ? 'templo' : 'templos'} a menos de {radius} km{origin.name !== 'Tu ubicación' ? ` de ${origin.name.split(',')[0]}` : ''}. {mode !== 'perpetua' && soonCount ? <b className="font-semibold text-ink">{what(soonCount)} ahora o en las próximas 2 horas.</b> : ''}</p>
 
-      {selected && (selected.m ? <MisasCard it={selected} now={now} mode={mode} onClose={() => setSel(null)} /> : selected.p && <PlaceCard place={selected.p} distance={selected.d} onClose={() => setSel(null)} />)}
-      {misas === null && !__PREVIEW__ && mode === 'misa' && <div className="mt-3"><Notice tone="warn">Ahora mismo no se pueden consultar los horarios de misas.org. Mostramos los que tenemos de otras fuentes.</Notice></div>}
+      {selected?.m && <MisasCard it={selected} now={now} mode={mode} onClose={() => setSel(null)} />}
 
       <h2 className="mt-8 text-[1.3rem] font-semibold leading-tight tracking-[-.015em]">{heading}</h2>
       {upcoming.length ? <ul className="mt-3 overflow-hidden rounded-2xl border border-line">{(showAll ? upcoming : upcoming.slice(0, 8)).map(({ it, s }) => {
@@ -165,7 +159,7 @@ export function RadarScreen() {
           <span className="w-[5.4rem] shrink-0"><span className={`tabular block text-[1.6rem] font-semibold leading-none tracking-[-.03em] ${soon ? 'text-gold' : ''}`}>{big}</span><span className={`mt-1 block text-[12px] font-medium leading-tight ${soon ? 'text-gold' : 'text-muted'}`}>{small}</span></span>
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{it.name}</span><span className="mt-0.5 block text-[13px] text-muted">{fmtKm(it.d)}. {ador ? `${s.label}${s.note ? ` (${s.note})` : ''}. misas.org` : sourceLabel(it)}</span></span>
           <Icon name="chevron" size={16} className="text-muted/70" /></button></li>;
-      })}</ul> : <p className="mt-2 text-[15px] leading-snug text-muted">{mode === 'misa' ? 'No conocemos el horario de ningún templo de esta zona. Abre uno de la lista para llamar, ver su web o enviarnos su horario.' : mode === 'adoracion' ? 'misas.org no tiene adoración del Santísimo hoy ni mañana en esta zona. Prueba con más distancia.' : 'misas.org no tiene ninguna capilla de adoración perpetua en esta zona. Prueba con 25 km.'}</p>}
+      })}</ul> : <p className="mt-2 text-[15px] leading-snug text-muted">{mode === 'misa' ? 'misas.org no tiene misas en esta zona para estos días. Prueba con más distancia.' : mode === 'adoracion' ? 'misas.org no tiene adoración del Santísimo hoy ni mañana en esta zona. Prueba con más distancia.' : 'misas.org no tiene ninguna capilla de adoración perpetua en esta zona. Prueba con 25 km.'}</p>}
       {upcoming.length > 8 && !showAll && <button className="mt-2 min-h-11 text-[14.5px] font-medium text-gold" onClick={() => setShowAll(true)}>Ver todo ({upcoming.length})</button>}
 
       {withText.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">Con horario por revisar</h2><p className="mt-1 text-[13.5px] text-muted">Tienen un horario escrito que no sabemos leer con seguridad. Ábrelos para verlo.</p>
@@ -174,7 +168,7 @@ export function RadarScreen() {
         <ul className="mt-1">{unknown.map((x) => <PlaceRow key={x.id} it={x} onClick={() => setSel(x.id)} />)}</ul></>}
       {noMassToday.length > 0 && <><h2 className="mt-10 text-[1.05rem] font-semibold leading-tight">{day ? 'Sin misa ese día' : 'Sin misa hoy ni mañana'}</h2><p className="text-sm text-muted">{day ? 'Según misas.org, estos templos no tienen misa ese día.' : 'Según misas.org, estos templos no tienen misa en los próximos dos días.'}</p>
         <ul className="mt-1">{noMassToday.map((x) => <PlaceRow key={x.id} it={x} onClick={() => setSel(x.id)} />)}</ul></>}
-      <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de <a href="https://misas.org" target="_blank" rel="noopener" className="underline">misas.org</a>, de la Asociación Eucharistia.{mode === 'misa' ? ' Donde no los tiene, salen de OpenStreetMap (sin confirmar) o los ha comprobado nuestro equipo (confirmados).' : ' Algunos ratos de adoración cambian en verano o en invierno: lo indica entre paréntesis.'} No mostramos horarios inventados. Si es importante, confírmalo con la parroquia. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
+      <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Horarios de <a href="https://misas.org" target="_blank" rel="noopener" className="underline">misas.org</a>, de la Asociación Eucharistia. Solo mostramos templos católicos que están en misas.org.{mode === 'misa' ? '' : ' Algunos ratos de adoración cambian en verano o en invierno: lo indica entre paréntesis.'} No mostramos horarios inventados. Si es importante, confírmalo con la parroquia. <Link to="/descubrir/templos" className="underline">Ver los templos en el mapa</Link></p>
     </>}
   </Page>;
 }
@@ -243,4 +237,10 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
     </div>
     <p className="mt-4 border-t border-line pt-3 text-xs text-muted">Horario de misas.org. Puede cambiar en fiestas o en verano: si es importante, confírmalo con la parroquia.</p>
   </article>;
+}
+
+/** Ficha de un templo de misas.org con sus próximas misas (para el mapa de templos). */
+export function ChurchCard({ m, distance, onClose }: { m: MisasChurch; distance: number; onClose: () => void }) {
+  const now = new Date();
+  return <MisasCard it={{ id: `m${m.id}`, name: m.name, lat: m.lat, lon: m.lon, d: distance, p: null, m, week: null, slots: massSlots(m, now) }} now={now} mode="misa" onClose={onClose} />;
 }

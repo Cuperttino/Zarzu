@@ -7,10 +7,12 @@ import { parseSchedule, weeklyRows } from '../lib/massTimes.ts';
 import { saveProfile, useStore } from '../lib/store.ts';
 import { overpassQuery, toPlace, type Place, type PlaceKind, type ScheduleInfo } from '../../server/places.ts';
 import { fullDate } from '../lib/dates.ts';
+import type { MisasChurch, MisasResult } from '../../server/misas.ts';
+import { ChurchCard } from './Radar.tsx';
 
 const KIND: Record<PlaceKind, string> = { catedral: 'Catedral', basilica: 'Basílica', santuario: 'Santuario', monasterio: 'Monasterio', convento: 'Convento', parroquia: 'Parroquia', ermita: 'Ermita o capilla', iglesia: 'Iglesia' };
 type Geo = { lat: number; lon: number; name: string };
-const RADII = [2, 5, 10, 20];
+const RADII = [2, 5, 10, 15]; // misas.org busca hasta 15 km
 const PREVIEW_MAP = 'La vista previa no puede consultar los mapas desde aquí. Funcionará en la app publicada.';
 
 export async function geocode(q: string): Promise<Geo[]> {
@@ -35,14 +37,15 @@ export async function places(lat: number, lon: number, radiusKm: number): Promis
 export function TemplesScreen() {
   const fav = useStore((s) => s.place);
   const [origin, setOrigin] = useState<Geo | null>(fav ? { ...fav } : null), [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
-  const [radius, setRadius] = useState(5), [kind, setKind] = useState<PlaceKind | ''>(''), [q, setQ] = useState('');
-  const [list, setList] = useState<Place[] | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [sel, setSel] = useState<string | null>(null), [options, setOptions] = useState<Geo[]>([]);
+  const [radius, setRadius] = useState(5), [q, setQ] = useState('');
+  const [list, setList] = useState<MisasChurch[] | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [sel, setSel] = useState<string | null>(null), [options, setOptions] = useState<Geo[]>([]);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lon: number } | null>(null);
 
   useEffect(() => {
     if (!origin) return;
     let live = true; setBusy('Buscando templos…'); setErr('');
-    places(+origin.lat.toFixed(4), +origin.lon.toFixed(4), radius).then((p) => { if (live) { setList(p); setSel(null); } }).catch((e: Error) => { if (live) { setErr(e.message); setList(null); } }).finally(() => live && setBusy(''));
+    // Solo templos de misas.org: así solo salen templos católicos.
+    api<MisasResult>(`/api/misas?kind=masses&lat=${+origin.lat.toFixed(4)}&lon=${+origin.lon.toFixed(4)}&radius=${radius * 1000}`).then((r) => { if (live) { setList(r.churches); setSel(null); } }).catch((e: Error) => { if (live) { setErr(e.message); setList(null); } }).finally(() => live && setBusy(''));
     return () => { live = false; };
   }, [origin?.lat, origin?.lon, radius]); // eslint-disable-line
 
@@ -62,9 +65,8 @@ export function TemplesScreen() {
     } catch (e) { setErr((e as Error).message); }
     setBusy('');
   };
-  const sorted = useMemo(() => (list ?? []).filter((p) => !kind || p.kind === kind).map((p) => ({ p, d: origin ? km(origin, p) : 0 })).filter((x) => x.d <= radius + 0.01).sort((a, b) => a.d - b.d), [list, kind, origin, radius]);
-  const kinds = useMemo(() => [...new Set((list ?? []).map((p) => p.kind))], [list]);
-  const selected = sorted.find((x) => x.p.id === sel);
+  const sorted = useMemo(() => (list ?? []).map((p) => ({ p, id: `m${p.id}`, d: origin ? km(origin, p) : 0 })).filter((x) => x.d <= radius + 0.01).sort((a, b) => a.d - b.d), [list, origin, radius]);
+  const selected = sorted.find((x) => x.id === sel);
 
   return <Page title="Templos cerca de ti" back="/descubrir">
     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void search(); }}>
@@ -78,15 +80,14 @@ export function TemplesScreen() {
     {!origin && !busy && !err && <div className="rise mt-8"><h2 className="text-[1.6rem] font-semibold leading-tight tracking-[-.025em]">Encuentra dónde ir a misa o rezar</h2><p className="mt-2 text-[15px] leading-snug text-muted">Solo pedimos tu ubicación si pulsas el botón, y no la guardamos. También puedes buscar por localidad o código postal.</p><Button className="mt-4" onClick={locate}><Icon name="target" size={18} />Usar mi ubicación</Button></div>}
     {origin && <>
       <div className="no-bar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">{RADII.map((r) => <Chip key={r} active={radius === r} onClick={() => setRadius(r)}>{r} km</Chip>)}</div>
-      {kinds.length > 1 && <div className="no-bar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5"><Chip active={!kind} onClick={() => setKind('')}>Todos</Chip>{kinds.map((k) => <Chip key={k} active={kind === k} onClick={() => setKind(k)}>{KIND[k]}</Chip>)}</div>}
-      <div className="mt-3 h-[42dvh] min-h-64 overflow-hidden rounded-2xl border border-line"><MapView tileUrl={config().tileUrl} center={mapCenter ?? origin} zoom={radius <= 2 ? 14.5 : radius <= 5 ? 13 : radius <= 10 ? 12 : 11} me={me} selected={sel} onSelect={setSel} markers={sorted.map(({ p }) => ({ id: p.id, lat: p.lat, lon: p.lon, label: p.name }))} /></div>
+      <div className="mt-3 h-[42dvh] min-h-64 overflow-hidden rounded-2xl border border-line"><MapView tileUrl={config().tileUrl} center={mapCenter ?? origin} zoom={radius <= 2 ? 14.5 : radius <= 5 ? 13 : radius <= 10 ? 12 : 11} me={me} selected={sel} onSelect={setSel} markers={sorted.map(({ p, id }) => ({ id, lat: p.lat, lon: p.lon, label: p.name }))} /></div>
       <div className="mt-3 flex items-center justify-between gap-2 text-[13.5px] text-muted"><span className="min-w-0 truncate">{list ? `${sorted.length} ${sorted.length === 1 ? 'templo' : 'templos'} ${origin.name === 'Tu ubicación' ? 'cerca de ti' : `cerca de ${origin.name.split(',')[0]}`}` : ''}</span>
         <button className="min-h-10 shrink-0 font-medium text-gold" onClick={() => saveProfile({ place: fav && fav.lat === origin.lat ? null : { name: origin.name.split(',').slice(0, 2).join(','), lat: origin.lat, lon: origin.lon } })}>{fav && fav.lat === origin.lat ? 'Localidad favorita' : 'Guardar localidad'}</button></div>
-      {selected && <PlaceCard place={selected.p} distance={selected.d} onClose={() => setSel(null)} />}
-      <ul className="mt-2">{sorted.map(({ p, d }) => <li key={p.id}><button onClick={() => { setSel(p.id); setMapCenter({ lat: p.lat, lon: p.lon }); }} className={`-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-lg border-b border-line px-2 py-3 text-left transition-colors ${sel === p.id ? 'bg-surface' : 'hoverable'}`}>
-        <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{p.name}</span><span className="text-[13px] text-muted">{KIND[p.kind]}. {fmtKm(d)}</span>{p.mass.status !== 'unavailable' && <StatusDot s={p.mass} />}</span><Icon name="chevron" size={16} className="mt-1 text-muted/70" /></button></li>)}</ul>
-      {list && !sorted.length && !busy && <p className="mt-4 text-sm text-muted">Ningún templo con estos filtros. Prueba a aumentar la distancia.</p>}
-      <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Datos de OpenStreetMap, un mapa colaborativo: puede faltar algún templo o algún dato estar desactualizado.</p>
+      {selected && <ChurchCard key={selected.id} m={selected.p} distance={selected.d} onClose={() => setSel(null)} />}
+      <ul className="mt-2">{sorted.map(({ p, d, id }) => <li key={id}><button onClick={() => { setSel(id); setMapCenter({ lat: p.lat, lon: p.lon }); }} className={`-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-lg border-b border-line px-2 py-3 text-left transition-colors ${sel === id ? 'bg-surface' : 'hoverable'}`}>
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium leading-snug">{p.name}</span><span className="text-[13px] text-muted">{p.town ? `${p.town}. ` : ''}{fmtKm(d)}</span></span><Icon name="chevron" size={16} className="mt-1 text-muted/70" /></button></li>)}</ul>
+      {list && !sorted.length && !busy && <p className="mt-4 text-sm text-muted">misas.org no tiene templos a esta distancia. Prueba a aumentarla.</p>}
+      <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">Templos y horarios de misas.org, de la Asociación Eucharistia. Solo mostramos templos católicos que están en misas.org: si falta alguno, se puede añadir allí.</p>
     </>}
   </Page>;
 }

@@ -127,10 +127,11 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/descubrir/santos/${encodeURIComponent('Santa Teresa de Jesús')}`); await p.getByText(/Carmelita de Ávila/).waitFor(); ok(true, 'biografía sin red externa');
 
   // Templos
-  await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Parroquia de la Encarnación').first().waitFor();
+  await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor();
+  ok(!(await p.getByText(/Santuario de prueba|Ermita de prueba|Parroquia de la Encarnación/).count()), 'templos: solo los de misas.org');
   await p.waitForTimeout(700); await shot('12-templos');
   await p.goto(`${BASE}/descubrir/misas`); await p.getByRole('button', { name: 'Activar el radar' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
-  await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor(); ok(await p.getByText('Horario de misas.org').count() > 0, 'horarios de misas.org en el radar'); await p.getByText('Sin misa hoy ni mañana').waitFor(); await p.getByText('Con horario por revisar').waitFor(); await p.getByText('Sin horario todavía').waitFor();
+  await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor(); ok(await p.getByText('Horario de misas.org').count() > 0, 'horarios de misas.org en el radar'); await p.getByText('Sin misa hoy ni mañana').waitFor(); ok(!(await p.getByText(/Santuario de prueba|Ermita de prueba|Parroquia de la Encarnación|Con horario por revisar|Sin horario todavía/).count()), 'radar: solo misas.org');
   await p.waitForTimeout(700); await shot('19-radar'); await p.screenshot({ path: '.e2e/shots/19c-radar-entero.png', fullPage: true });
   await p.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click(); await p.getByRole('button', { name: 'Ver en misas.org' }).waitFor(); await p.getByRole('article').getByText('Mañana', { exact: true }).waitFor();
   await p.getByRole('button', { name: 'Fijar como mi parroquia' }).click(); await p.getByRole('button', { name: 'Es tu parroquia' }).waitFor();
@@ -138,7 +139,6 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   { const f3 = new Date(Date.now() + 3 * 86400000), ds = `${f3.getFullYear()}-${String(f3.getMonth() + 1).padStart(2, '0')}-${String(f3.getDate()).padStart(2, '0')}`;
     await p.getByLabel('Elegir día').fill(ds); await p.getByRole('heading', { name: /^Misas del / }).waitFor(); await p.getByText('12:00').first().waitFor(); ok(true, 'radar en otro día');
     await p.waitForTimeout(700); await shot('19g-radar-otro-dia'); await p.getByRole('button', { name: 'Hoy y mañana' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor(); }
-  await p.getByRole('button', { name: /Ermita de prueba/ }).last().click(); await p.getByText('¿El horario está mal?').first().waitFor();
   await p.getByRole('tab', { name: 'Adoración', exact: true }).click(); await p.getByRole('heading', { name: 'Adoración hoy y mañana' }).waitFor(); await p.getByText(/Ahora, hasta las/).first().waitFor(); ok(await p.getByText('Parroquia con adoración').count() > 0, 'adoración en el radar');
   await p.waitForTimeout(700); await shot('19e-radar-adoracion');
   await p.getByRole('tab', { name: 'Adoración perpetua' }).click(); await p.getByText('Día y noche').first().waitFor(); ok(!(await p.getByText('Parroquia con adoración').count()), 'perpetua solo muestra perpetuas');
@@ -146,11 +146,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.waitForTimeout(700); await shot('19f-radar-perpetua');
   await p.getByRole('tab', { name: 'Misas' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
   await p.waitForTimeout(700); await shot('19b-radar-ficha');
-  await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Parroquia de la Encarnación').first().waitFor();
-  await p.getByRole('button', { name: /Santuario de prueba/ }).last().click(); await p.getByRole('cell', { name: '12:00' }).first().waitFor(); await p.getByRole('cell', { name: '12:00' }).first().scrollIntoViewIfNeeded(); await shot('12b-ficha-confirmada');
-  ok(await p.getByText('Confirmado').first().isVisible() && await p.getByText('Sin confirmar').first().isVisible(), 'distingue horarios confirmados y sin confirmar');
-  await p.getByRole('button', { name: /Parroquia de la Encarnación/ }).last().click(); await p.getByText(/No mostramos horarios sin una fuente/).first().waitFor(); ok(true, 'sin horario: no inventa');
-  await p.getByRole('application').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollTo(0, 0)); const pin = p.getByRole('button', { name: 'Parroquia de la Encarnación' }).first(); const before = await pin.boundingBox(); const map = await p.getByRole('application').boundingBox();
+  await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor();
+  await p.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\)/ }).last().click(); await p.getByRole('button', { name: 'Ver en misas.org' }).waitFor(); ok(true, 'templos: ficha con las misas de misas.org');
+  await p.waitForTimeout(600); await shot('12b-templos-ficha');
+  await p.getByRole('application').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollTo(0, 0)); const pin = p.getByRole('button', { name: 'Capilla solo en misas.org' }).first(); const before = await pin.boundingBox(); const map = await p.getByRole('application').boundingBox();
   await p.mouse.move(map.x + 150, map.y + 100); await p.mouse.down(); await p.mouse.move(map.x + 60, map.y + 60, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(100);
   const after = await pin.boundingBox(); ok(before && after && (before.x !== after.x || before.y !== after.y), 'el mapa se arrastra');
 
@@ -212,7 +211,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok((await p2.locator('blockquote').first().innerText()) === vA, 'mismo versículo en otro dispositivo');
   await p2.screenshot({ path: `${OUT}/15-escritorio.png` });
   await p2.goto(`${BASE}/perfil/favoritos`); ok(await p2.getByText(vA.slice(0, 30)).count() > 0, 'favoritos en otro dispositivo');
-  await p2.goto(`${BASE}/descubrir/templos`); await p2.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p2.getByText('Parroquia de la Encarnación').first().waitFor(); await p2.waitForTimeout(300); await p2.screenshot({ path: `${OUT}/16-templos-escritorio.png` });
+  await p2.goto(`${BASE}/descubrir/templos`); await p2.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p2.getByText('Iglesia de la Victoria (misas.org)').first().waitFor(); await p2.waitForTimeout(300); await p2.screenshot({ path: `${OUT}/16-templos-escritorio.png` });
 
   // Carrera de dos dispositivos en día nuevo: gana uno y ambos adoptan
   const h2 = await p.evaluate(async () => { const s = JSON.parse(localStorage.getItem('zarzu.session')); return s.user.id; });
