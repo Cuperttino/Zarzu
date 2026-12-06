@@ -247,3 +247,10 @@ test('recordatorios en el calendario (.ics)', async () => {
   assert.match(ics, /TRIGGER:PT0M/); assert.match(ics, /URL:https:\/\/zarzu.test\/liturgia/); assert.ok(!ics.includes('noche'));
   assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
 });
+
+test('narrador: lee por frases, sin cortar en las comas, con respiro en los puntos', async () => {
+  const { clauses } = await import('../src/lib/narrator.ts');
+  const c = clauses('Evangelio.\nHabía un hombre, llamado Nicodemo. ¿Quién eres?\nPalabra del Señor');
+  assert.deepEqual(c.map((x) => x.text), ['Evangelio.', 'Había un hombre, llamado Nicodemo.', '¿Quién eres?', 'Palabra del Señor.']);
+  assert.deepEqual(c.map((x) => x.pause), [380, 200, 380, 200]);
+});

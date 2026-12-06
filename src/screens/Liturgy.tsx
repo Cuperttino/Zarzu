@@ -5,6 +5,7 @@ import { addDays, fullDate, relativeTime, today } from '../lib/dates.ts';
 import { navigate, useCached } from '../lib/app.ts';
 import { logActivity } from '../lib/store.ts';
 import { saintOfDay } from './Home.tsx';
+import { ListenButton } from '../components/Narrator.tsx';
 
 interface Reading { key: 'FR' | 'PS' | 'SR' | 'GSP'; label: string; reference: string; text: string }
 interface Liturgy { date: string; title: string; readings: Reading[]; saints: string[]; commentary: { title: string; author: string; source: string; text: string } | null; source: { name: string; url: string }; fetchedAt: string }
@@ -55,6 +56,7 @@ export function LiturgyScreen({ date }: { date?: string }) {
     {q.data?.readings.map((r) => <article key={r.key} className="reveal mt-12">
       <h3 className="text-[13px] font-medium tracking-normal text-gold">{r.label}</h3>
       <p className="mt-1 text-[1.3rem] font-semibold leading-snug tracking-[-.015em]">{r.reference}</p>
+      <ListenButton className="mt-3" id={`lit.${d}.${r.key}`} title={`${r.label}. ${r.reference}`} text={`${r.label}.\n${r.text}\n${r.key === 'GSP' ? 'Palabra del Señor.' : r.key === 'PS' ? '' : 'Palabra de Dios.'}`} />
       <div className={`reading mt-4 ${r.key === 'PS' ? 'whitespace-pre-line' : ''}`}><Paragraphs text={r.text} /></div>
       {r.key !== 'PS' && <p className="scripture mt-4 text-[1.1rem] italic text-muted">{r.key === 'GSP' ? 'Palabra del Señor.' : 'Palabra de Dios.'}</p>}
     </article>)}

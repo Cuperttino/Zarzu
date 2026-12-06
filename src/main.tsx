@@ -5,6 +5,7 @@ import { usePath, navigate, navDir } from './lib/app.ts';
 import { consumeAuthRedirect, loadConfig } from './lib/supabase.ts';
 import { initSync, pull } from './lib/store.ts';
 import { initPuterSync } from './lib/puter.ts';
+import { NarratorBar } from './components/Narrator.tsx';
 import { Home, Onboarding } from './screens/Home.tsx';
 import { LiturgyScreen } from './screens/Liturgy.tsx';
 import { BibleHome, BibleBook, BibleReader, BibleSearch, VerseHistory } from './screens/Bible.tsx';
@@ -104,6 +105,7 @@ function App() {
       {__PREVIEW__ && <p className="border-b border-line px-4 py-2 text-center text-xs leading-snug text-muted">Vista previa sin servidor. Lecturas, noticias y cuentas se activan al publicar la app.</p>}
       <Router path={path} />
     </Screen>
+    <NarratorBar />
     <Onboarding />
     <BadgeCelebration />
   </div>;

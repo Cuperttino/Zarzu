@@ -6,6 +6,8 @@ import { logActivity, saveProfile, setState, useStore, getState } from '../lib/s
 import { loadCatalog } from '../lib/verses.ts';
 import { reflectionFor } from './Home.tsx';
 import { fullDate } from '../lib/dates.ts';
+import { ListenButton } from '../components/Narrator.tsx';
+import { useNarrator } from '../lib/narrator.ts';
 
 export function BibleHome() {
   const idx = usePromise(loadIndex, []), last = useStore((s) => s.lastRead), [q, setQ] = useState('');
@@ -44,19 +46,21 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
   const meta = idx.data?.books.find((b) => b.code === code), vs = book.data?.chapters[String(chapter)];
   const [zen, setZen] = useState(false), [sel, setSel] = useState<number | null>(verse ?? null), scale = useStore((s) => s.settings.readingScale), settings = useStore((s) => s.settings);
   const target = useRef<HTMLElement | null>(null);
+  const narr = useNarrator(); // con el narrador abierto, la barra del versículo va encima de la suya
   useEffect(() => { setSel(verse ?? null); }, [verse, chapter]);
   useEffect(() => { if (vs && meta) { setState({ lastRead: { book: code, c: chapter } }); logActivity({ kind: 'reading', ref: `${code}.${chapter}`, label: `${meta.name} ${chapter}` }); } }, [vs, meta, code, chapter]);
   useEffect(() => { if (verse && target.current) target.current.scrollIntoView({ block: 'center' }); }, [verse, vs]);
   const ref = (v: number) => `${code === 'PSA' ? 'Salmo' : meta?.name} ${chapter},${v}`;
   const body = vs ? <>
     {meta?.partial?.includes(chapter) && <div className="mb-4"><Notice>Este capítulo procede de una transcripción parcial y puede tener versículos sin revisar.</Notice></div>}
+    <ListenButton className="mb-5" id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
     <div className="reading max-w-[34em]">{Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([n, t]) => <span key={n} ref={+n === verse ? (e) => { target.current = e; } : undefined} onClick={() => setSel(sel === +n ? null : +n)} className={`cursor-pointer rounded transition-colors ${sel === +n ? 'bg-pop-soft' : ''}`}><sup className="mr-0.5 font-sans text-[.58em] font-semibold text-gold">{n}</sup>{t} </span>)}</div>
   </> : book.loading ? <Spinner /> : <Notice tone="warn">{book.error ? 'No se ha podido abrir el capítulo. Comprueba tu conexión.' : 'Ese capítulo no existe.'}</Notice>;
   const nav = <nav className="mt-10 flex items-center justify-between gap-2 border-t border-line pt-4 text-[14.5px] font-medium">
     {chapter > 1 ? <Link to={`/biblia/${code}/${chapter - 1}`} className="flex min-h-11 items-center gap-1 text-gold"><Icon name="back" size={16} />Capítulo {chapter - 1}</Link> : <span />}
     {meta && chapter < meta.chapters ? <Link to={`/biblia/${code}/${chapter + 1}`} className="flex min-h-11 items-center gap-1 text-gold">Capítulo {chapter + 1}<Icon name="chevron" size={16} /></Link> : <span />}
   </nav>;
-  const bar = sel && vs?.[sel] && <div className="sheet fixed inset-x-3 bottom-[4.8rem] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-ink py-1 pl-4 pr-1 text-paper shadow-[var(--shadow-float)] md:bottom-6">
+  const bar = sel && vs?.[sel] && <div className={`sheet fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-ink py-1 pl-4 pr-1 text-paper shadow-[var(--shadow-float)] ${narr.status !== 'idle' ? 'bottom-[9.4rem] md:bottom-[6.6rem]' : 'bottom-[4.8rem] md:bottom-6'}`}>
     <span className="flex-1 truncate text-[14px] font-medium">{ref(sel)}</span>
     <FavoriteButton fav={{ kind: 'verse', id: `${code}.${chapter}.${sel}`, title: ref(sel), body: vs[sel], link: `/biblia/${code}/${chapter}?v=${sel}` }} />
     <ShareButton text={vs[sel]} reference={ref(sel)} />
