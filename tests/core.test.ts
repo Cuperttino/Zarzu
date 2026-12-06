@@ -254,3 +254,14 @@ test('narrador: lee por frases, sin cortar en las comas, con respiro en los punt
   assert.deepEqual(c.map((x) => x.text), ['Evangelio.', 'Había un hombre, llamado Nicodemo.', '¿Quién eres?', 'Palabra del Señor.']);
   assert.deepEqual(c.map((x) => x.pause), [380, 200, 380, 200]);
 });
+
+test('narrador: prepara el texto para pronunciarlo bien', async () => {
+  const { forSpeech } = await import('../src/lib/narrator.ts');
+  assert.equal(forSpeech('no haberlo guarda-do, el maes-tro'), 'no haberlo guardado, el maestro');
+  assert.equal(forSpeech('ELOI, ELOI, LAMMA SABACTANI. Este es JESUS, el REY de los JUDIOS.'), 'Eloí, Eloí, lamá sabactaní. Este es Jesús, el Rey de los judíos.');
+  assert.equal(forSpeech('Y fué á Jerusalén, y dió gracias ó cantó.'), 'Y fue a Jerusalén, y dio gracias o cantó.');
+  assert.equal(forSpeech('Hebrón (ciudad de refugio) y Lobna.'), 'Hebrón, ciudad de refugio, y Lobna.');
+  assert.equal(forSpeech('R/. El Señor es mi pastor.'), 'El Señor es mi pastor.');
+  assert.equal(forSpeech('Domingo II de Adviento, semana XXXI'), 'Domingo segundo de Adviento, semana 31');
+  assert.equal(forSpeech('Bet-Horón'), 'Bet-Horón');
+});

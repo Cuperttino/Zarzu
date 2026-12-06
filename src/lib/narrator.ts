@@ -18,9 +18,36 @@ const subs = new Set<() => void>();
 const set = (p: Partial<NarratorState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const useNarrator = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
 
+// Palabras en mayúsculas que en el texto vienen sin tilde (la voz las acentuaría mal).
+const CAPS_FIX: Record<string, string> = { JESUS: 'Jesús', JUDA: 'Judá', JUDIOS: 'judíos', SERA: 'será', SERAN: 'serán', NACERA: 'nacerá', EXALTACION: 'exaltación', ELI: 'Elí', ELOI: 'Eloí', LAMMA: 'lamá', SABACTANI: 'sabactaní', ADONAI: 'Adonái' };
+// Tildes de la ortografía antigua (Torres Amat, 1825) que hoy no se escriben y despistan a la voz.
+const OLD: Record<string, string> = { fué: 'fue', dió: 'dio', vió: 'vio', fuí: 'fui', pié: 'pie', vé: 've', á: 'a', ó: 'o', é: 'e', ú: 'u' };
+
+const ORD = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo'];
+/** «II» → «segundo», «XXXI» → «31» (la voz lee bien los números). Devuelve null si no es un número romano. */
+function roman(w: string): string | null {
+  if (!/^(X{0,3})(IX|IV|V?I{0,3})$/.test(w)) return null;
+  const v: Record<string, number> = { I: 1, V: 5, X: 10 };
+  let n = 0; for (let i = 0; i < w.length; i++) { const a = v[w[i]], b = v[w[i + 1]] ?? 0; n += a < b ? -a : a; }
+  return n <= 10 ? ORD[n] : String(n);
+}
+
+/** Prepara el texto para que la voz lo pronuncie bien. No cambia lo que se ve en pantalla. */
+export function forSpeech(text: string): string {
+  return text.normalize('NFC')
+    .replace(/^\s*[RV]\s*\/?\s*\.\s*/gm, '') // marcas «R.» y «V/.» del salmo responsorial
+    .replace(/(\p{L})-(\p{Ll})/gu, '$1$2') // palabras partidas con guion por el escaneo: «justi-cia» → «justicia»
+    .replace(/\b\p{Lu}{2,}\b/gu, (w) => CAPS_FIX[w] ?? roman(w) ?? w.charAt(0) + w.slice(1).toLowerCase()) // «SEÑOR» → «Señor» (si no, la deletrea)
+    .replace(/(^|[^\p{L}])(fué|dió|vió|fuí|pié|vé|á|ó|é|ú)(?=[^\p{L}]|$)/giu, (_, pre: string, w: string) => pre + (OLD[w.toLowerCase()] ?? w))
+    .replace(/\s*[([]\s*/g, ', ').replace(/\s*[)\]]\s*/g, ', ') // paréntesis: se leen como un inciso
+    .replace(/\s*[—–]\s*/g, ', ') // rayas de diálogo
+    .replace(/\.{3}/g, '…').replace(/[*_#<>]/g, '')
+    .replace(/,\s*([,;:.?!…])/g, '$1').replace(/^\s*,\s*/gm, '').replace(/[ \t]{2,}/g, ' ');
+}
+
 /** Frases con el respiro que va detrás. No se corta en las comas. */
 export function clauses(text: string): { text: string; pause: number }[] {
-  const clean = text.normalize('NFC').replace(/[«»“”"]/g, '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  const clean = forSpeech(text).replace(/[«»“”"]/g, '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
   const out: { text: string; pause: number }[] = [];
   for (const m of clean.matchAll(/[^;:.?!…\n]+(?:[;:.?!…]+|\n|$)|\n/g)) {
     if (m[0] === '\n') { const l = out[out.length - 1]; if (l) l.pause = Math.max(l.pause, PAUSE['\n']); continue; } // cambio de párrafo
