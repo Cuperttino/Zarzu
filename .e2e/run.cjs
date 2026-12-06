@@ -112,6 +112,9 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.getByRole('button', { name: 'Pausar' }).first().waitFor({ timeout: 15000 }); await p.waitForTimeout(1500);
   { const asked = await p.evaluate(() => window.__piper || []); ok(asked.length >= 2 && asked.every((x) => x.voiceId === 'es_ES-sharvard-medium') && /^Juan, capítulo 3\.$/.test(asked[0].text), `narrador: lee por frases con la voz Sharvard (${asked.slice(0, 3).map((x) => x.text).join(' | ')})`); }
   await p.waitForTimeout(300); await shot('27-narrador-biblia');
+  await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Pausar' }).click();
+  ok(await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Reproducir' }).locator('svg path').count() > 0, 'narrador: en pausa se ve el botón de reproducir');
+  await p.waitForTimeout(200); await shot('27b-narrador-pausa'); await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Reproducir' }).click();
   await p.getByRole('button', { name: 'Cerrar el narrador' }).click(); await p.waitForTimeout(200); ok(!(await p.getByRole('region', { name: 'Narrador' }).count()), 'narrador: se cierra');
   await p.goto(`${BASE}/liturgia`); await p.getByRole('button', { name: 'Escuchar' }).last().click(); await p.getByRole('region', { name: 'Narrador' }).getByText(/^Evangelio/).waitFor(); await p.waitForTimeout(150); await shot('28-narrador-evangelio');
   { const asked = await p.evaluate(() => (window.__piper || []).map((x) => x.text)); ok(asked.includes('Evangelio.') && asked.includes('Palabra del Señor.'), 'narrador: el Evangelio empieza con su título y acaba con «Palabra del Señor»'); }
