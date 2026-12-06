@@ -61,13 +61,63 @@ export function clauses(text: string): { text: string; pause: number }[] {
   return out;
 }
 
-interface Piper { predict(c: { text: string; voiceId: string }, cb?: (p: { loaded: number; total: number }) => void): Promise<Blob>; TtsSession?: { _instance: unknown } }
-let lib: Promise<Piper> | null = null;
-function loadLib(): Promise<Piper> {
-  return (lib ??= (async () => {
-    for (const u of LIBS) { try { const m = (await import(/* @vite-ignore */ u)) as Piper; if (m.TtsSession) m.TtsSession._instance = null; return m; } catch (e) { console.warn('Narrador', e); } }
-    lib = null; throw new Error('No se ha podido cargar la voz. Revisa la conexión.');
-  })());
+// ---------- Generación de la voz en segundo plano ----------
+// La librería vuelve a cargar su conversor de texto (18 MB) en cada frase y calcula la voz en el hilo
+// que dibuja la página. Por eso se hace en un worker (hilo aparte), una frase cada vez, y el worker se
+// reinicia cada cierto número de frases para liberar memoria.
+const WORKER_SRC = `let lib = null;
+self.onmessage = async (e) => {
+  const { id, text, voiceId, urls } = e.data;
+  try {
+    if (!lib) {
+      for (const u of urls) { try { lib = await import(u); break; } catch (err) { lib = null; } }
+      if (!lib) throw new Error('No se ha podido cargar la voz. Revisa la conexión.');
+      if (lib.TtsSession) lib.TtsSession._instance = null;
+    }
+    const wav = await lib.predict({ text, voiceId }, (p) => { if (p && p.total) self.postMessage({ id, progress: p.loaded / p.total }); });
+    const buf = await wav.arrayBuffer();
+    self.postMessage({ id, buf }, [buf]);
+  } catch (err) { self.postMessage({ id, error: String((err && err.message) || err) }); }
+};`;
+const RECYCLE_EVERY = 20; // frases por worker antes de reiniciarlo
+
+interface Job { text: string; onProgress: (f: number) => void; resolve: (b: ArrayBuffer) => void; reject: (e: Error) => void }
+let worker: Worker | null = null, workerUses = 0, busy = false, seq = 0;
+const queue: Job[] = [];
+const pending = new Map<number, Job>();
+
+function newWorker(): Worker | null {
+  try {
+    const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+    const w = new Worker(url, { type: 'module' });
+    w.onmessage = (e: MessageEvent<{ id: number; progress?: number; buf?: ArrayBuffer; error?: string }>) => {
+      const job = pending.get(e.data.id); if (!job) return;
+      if (e.data.progress != null) { job.onProgress(e.data.progress); return; }
+      pending.delete(e.data.id); busy = false;
+      if (e.data.buf) job.resolve(e.data.buf); else job.reject(new Error(e.data.error || 'No se ha podido leer el texto.'));
+      pump();
+    };
+    w.onerror = () => { for (const j of pending.values()) j.reject(new Error('Se ha reiniciado la voz. Vuelve a pulsar Escuchar.')); pending.clear(); busy = false; w.terminate(); if (worker === w) worker = null; pump(); };
+    workerUses = 0;
+    return w;
+  } catch { return null; }
+}
+
+/** Una frase cada vez: la siguiente no empieza hasta que acaba la anterior. */
+function pump() {
+  if (busy || !queue.length) return;
+  if (worker && workerUses >= RECYCLE_EVERY) { worker.terminate(); worker = null; } // libera la memoria acumulada
+  worker ??= newWorker();
+  const job = queue.shift()!;
+  if (!worker) { job.reject(new Error('Este navegador no puede generar la voz.')); return; }
+  busy = true; workerUses++;
+  const id = ++seq; pending.set(id, job);
+  if (location.hostname === 'localhost') ((window as unknown as { __narratorSent?: object[] }).__narratorSent ??= []).push({ text: job.text, voiceId: VOICE }); // para las pruebas
+  worker.postMessage({ id, text: job.text, voiceId: VOICE, urls: LIBS });
+}
+
+function synth(text: string, onProgress: (f: number) => void): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => { queue.push({ text, onProgress, resolve, reject }); pump(); });
 }
 
 let actx: AudioContext | null = null;
@@ -85,11 +135,11 @@ function trim(buf: AudioBuffer): AudioBuffer {
 }
 
 function gen(i: number, token: number): Promise<AudioBuffer> {
-  return (made[i] ??= loadLib()
-    .then((p) => p.predict({ text: parts[i].text, voiceId: VOICE }, (x) => { if (token === run && st.status === 'loading' && x?.total) set({ note: `Descargando la voz (solo la primera vez)… ${Math.round((x.loaded / x.total) * 100)} %` }); }))
-    .then((b) => b.arrayBuffer()).then((ab) => actx!.decodeAudioData(ab)).then(trim));
+  return (made[i] ??= synth(parts[i].text, (f) => { if (token === run && st.status === 'loading') set({ note: `Descargando la voz (solo la primera vez)… ${Math.round(f * 100)} %` }); })
+    .then((ab) => actx!.decodeAudioData(ab)).then(trim));
 }
 
+const dropQueue = () => { for (const j of queue.splice(0)) j.reject(new Error('cancelado')); };
 const clearPlan = () => { for (const x of plan) { try { x.src.onended = null; x.src.stop(); } catch {} } plan = []; };
 const currentIndex = () => { const t = actx?.currentTime ?? 0; let i = plan[0]?.i ?? 0; for (const x of plan) if (x.at <= t) i = x.i; return i; };
 
@@ -101,7 +151,7 @@ async function playFrom(from: number, token: number) {
     for (let i = from; i < parts.length; i++) {
       const buf = await gen(i, token);
       if (token !== run) return;
-      for (let k = 1; k <= 3 && i + k < parts.length; k++) void gen(i + k, token).catch(() => {}); // prepara las siguientes
+      if (i + 1 < parts.length) void gen(i + 1, token).catch(() => {}); // prepara solo la siguiente
       const src = actx!.createBufferSource(); src.buffer = buf; src.connect(actx!.destination);
       t = Math.max(t, actx!.currentTime + 0.04); src.start(t);
       plan.push({ i, at: t, src });
@@ -122,7 +172,7 @@ export function speak(id: string, title: string, text: string) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     actx ??= new AC(); void actx.resume(); // dentro del toque
   } catch { set({ id, title, status: 'error', note: 'Este navegador no puede reproducir el narrador.' }); return; }
-  parts = clauses(text); made = [];
+  dropQueue(); parts = clauses(text); made = [];
   set({ id, title, status: 'loading', note: 'Preparando la voz…', progress: 0 });
   clearInterval(tick);
   tick = setInterval(() => { if (st.status === 'playing' && parts.length) set({ progress: Math.min(1, (currentIndex() + 1) / parts.length) }); }, 500);
@@ -141,12 +191,12 @@ export function toggle() {
   else if (st.status === 'paused') { void actx.resume(); set({ status: 'playing' }); }
 }
 
-export function stop() { run++; clearPlan(); clearInterval(tick); parts = []; made = []; void actx?.resume(); set({ id: null, title: '', status: 'idle', note: '', progress: 0 }); }
+export function stop() { run++; dropQueue(); clearPlan(); clearInterval(tick); parts = []; made = []; void actx?.resume(); set({ id: null, title: '', status: 'idle', note: '', progress: 0 }); }
 
 /** Salta a la frase anterior o siguiente. */
 export function skip(n: number) {
   if (!parts.length || !actx) return;
   const to = Math.min(parts.length - 1, Math.max(0, currentIndex() + n));
-  run++; const token = run; void actx.resume();
+  run++; const token = run; void actx.resume(); dropQueue(); made = [];
   set({ status: 'loading', note: '' }); void playFrom(to, token);
 }

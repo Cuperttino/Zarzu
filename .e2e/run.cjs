@@ -22,7 +22,7 @@ const PUTER_STUB = `window.puter = { auth: { isSignedIn: () => localStorage.getI
 const PIPER_STUB = `const wav = (ms) => { const n = Math.round(8000 * ms / 1000), b = new ArrayBuffer(44 + n), v = new DataView(b); const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) v.setUint8(44 + i, 128); return new Blob([b], { type: 'audio/wav' }); };
 export const TtsSession = { _instance: null };
-export async function predict(c, cb) { (window.__piper ??= []).push(c); cb && cb({ loaded: 50, total: 100 }); await new Promise((r) => setTimeout(r, 60)); return wav(300); }`;
+export async function predict(c, cb) { (globalThis.__piper ??= []).push(c); cb && cb({ loaded: 50, total: 100 }); await new Promise((r) => setTimeout(r, 60)); return wav(300); }`;
 async function ctx(browser, opts = {}) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, geolocation: { latitude: 36.7445, longitude: -3.5205 }, permissions: ['geolocation'], ...opts });
   await c.route('**/*', (r) => {
@@ -110,14 +110,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   // Narrador
   await p.getByRole('button', { name: 'Escuchar' }).first().click(); await p.getByRole('region', { name: 'Narrador' }).waitFor();
   await p.getByRole('button', { name: 'Pausar' }).first().waitFor({ timeout: 15000 }); await p.waitForTimeout(1500);
-  { const asked = await p.evaluate(() => window.__piper || []); ok(asked.length >= 2 && asked.every((x) => x.voiceId === 'es_ES-sharvard-medium') && /^Juan, capítulo 3\.$/.test(asked[0].text), `narrador: lee por frases con la voz Sharvard (${asked.slice(0, 3).map((x) => x.text).join(' | ')})`); }
+  { const asked = await p.evaluate(() => window.__narratorSent || []); ok(asked.length >= 2 && asked.every((x) => x.voiceId === 'es_ES-sharvard-medium') && /^Juan, capítulo 3\.$/.test(asked[0].text), `narrador: lee por frases con la voz Sharvard (${asked.slice(0, 3).map((x) => x.text).join(' | ')})`); }
   await p.waitForTimeout(300); await shot('27-narrador-biblia');
   await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Pausar' }).click();
   ok(await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Reproducir' }).locator('svg path').count() > 0, 'narrador: en pausa se ve el botón de reproducir');
   await p.waitForTimeout(200); await shot('27b-narrador-pausa'); await p.getByRole('region', { name: 'Narrador' }).getByRole('button', { name: 'Reproducir' }).click();
   await p.getByRole('button', { name: 'Cerrar el narrador' }).click(); await p.waitForTimeout(200); ok(!(await p.getByRole('region', { name: 'Narrador' }).count()), 'narrador: se cierra');
   await p.goto(`${BASE}/liturgia`); await p.getByRole('button', { name: 'Escuchar' }).last().click(); await p.getByRole('region', { name: 'Narrador' }).getByText(/^Evangelio/).waitFor(); await p.waitForTimeout(150); await shot('28-narrador-evangelio');
-  { const asked = await p.evaluate(() => (window.__piper || []).map((x) => x.text)); ok(asked.includes('Evangelio.') && asked.includes('Palabra del Señor.'), 'narrador: el Evangelio empieza con su título y acaba con «Palabra del Señor»'); }
+  { const asked = await p.evaluate(() => (window.__narratorSent || []).map((x) => x.text)); ok(asked.includes('Evangelio.') && asked.includes('Palabra del Señor.'), 'narrador: el Evangelio empieza con su título y acaba con «Palabra del Señor»'); }
   await p.getByRole('region', { name: 'Narrador' }).waitFor({ state: 'detached', timeout: 15000 }); ok(true, 'narrador: al terminar se cierra solo');
   await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/amó tanto Dios/).waitFor();
   await p.getByRole('button', { name: 'Modo lectura' }).click(); await p.waitForTimeout(150); await shot('04b-modo-lectura'); await p.getByRole('button', { name: 'Salir del modo lectura' }).click();
