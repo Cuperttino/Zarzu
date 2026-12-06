@@ -39,10 +39,10 @@ export function forSpeech(text: string): string {
     .replace(/(\p{L})-(\p{Ll})/gu, '$1$2') // palabras partidas con guion por el escaneo: «justi-cia» → «justicia»
     .replace(/\b\p{Lu}{2,}\b/gu, (w) => CAPS_FIX[w] ?? roman(w) ?? w.charAt(0) + w.slice(1).toLowerCase()) // «SEÑOR» → «Señor» (si no, la deletrea)
     .replace(/(^|[^\p{L}])(fué|dió|vió|fuí|pié|vé|á|ó|é|ú)(?=[^\p{L}]|$)/giu, (_, pre: string, w: string) => pre + (OLD[w.toLowerCase()] ?? w))
-    .replace(/\s*[([]\s*/g, ', ').replace(/\s*[)\]]\s*/g, ', ') // paréntesis: se leen como un inciso
-    .replace(/\s*[—–]\s*/g, ', ') // rayas de diálogo
+    .replace(/[ \t]*[([][ \t]*/g, ', ').replace(/[ \t]*[)\]][ \t]*/g, ', ') // paréntesis: se leen como un inciso (sin tocar los saltos de párrafo)
+    .replace(/[ \t]*[—–][ \t]*/g, ', ') // rayas de diálogo
     .replace(/\.{3}/g, '…').replace(/[*_#<>]/g, '')
-    .replace(/,\s*([,;:.?!…])/g, '$1').replace(/^\s*,\s*/gm, '').replace(/[ \t]{2,}/g, ' ');
+    .replace(/,[ \t]*([,;:.?!…])/g, '$1').replace(/([;:.?!…])[ \t]*,[ \t]*/g, '$1 ').replace(/^[ \t]*,[ \t]*/gm, '').replace(/[ \t]*,[ \t]*$/gm, '').replace(/[ \t]{2,}/g, ' ');
 }
 
 /** Frases con el respiro que va detrás. No se corta en las comas. */

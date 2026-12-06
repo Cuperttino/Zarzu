@@ -265,3 +265,10 @@ test('narrador: prepara el texto para pronunciarlo bien', async () => {
   assert.equal(forSpeech('Domingo II de Adviento, semana XXXI'), 'Domingo segundo de Adviento, semana 31');
   assert.equal(forSpeech('Bet-Horón'), 'Bet-Horón');
 });
+
+test('narrador: los corchetes y paréntesis no dejan comas sueltas ni quitan la pausa de párrafo', async () => {
+  const { clauses } = await import('../src/lib/narrator.ts');
+  const c = clauses('Evangelio.\n[Texto entre corchetes, de prueba.]\nPalabra del Señor.');
+  assert.deepEqual(c.map((x) => x.text), ['Evangelio.', 'Texto entre corchetes, de prueba.', 'Palabra del Señor.']);
+  assert.deepEqual(c.map((x) => x.pause), [380, 380, 200]);
+});
