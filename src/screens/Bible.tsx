@@ -13,7 +13,7 @@ export function BibleHome() {
   const idx = usePromise(loadIndex, []), last = useStore((s) => s.lastRead), [q, setQ] = useState('');
   const groups = useMemo(() => { const m = new Map<string, BookMeta[]>(); for (const b of idx.data?.books ?? []) { const k = `${b.testament === 'AT' ? 'Antiguo Testamento' : 'Nuevo Testamento'}|${b.group}`; m.set(k, [...(m.get(k) ?? []), b]); } return [...m]; }, [idx.data]);
   const lastBook = idx.data?.books.find((b) => b.code === last?.book);
-  return <Page title="La Biblia" subtitle="Traducción de Félix Torres Amat">
+  return <Page wide title="La Biblia" subtitle="Traducción de Félix Torres Amat">
     <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) navigate(`/biblia/buscar?q=${encodeURIComponent(q.trim())}`); }} className="relative">
       <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 top-[15px] text-muted" />
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca una palabra o una cita, como Jn 3,16" aria-label="Buscar en la Biblia" className="pl-10" />
@@ -27,7 +27,7 @@ export function BibleHome() {
     {idx.error && <Notice tone="error">No se ha podido abrir la Biblia. Comprueba tu conexión.</Notice>}
     {groups.map(([k, books]) => { const [t, g] = k.split('|'); return <Section key={k} title={g}>
       <p className="-mt-2 mb-2 text-[13px] text-muted">{t}</p>
-      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">{books.map((b) => <Link key={b.code} to={`/biblia/${b.code}`} className="group flex min-h-12 items-center justify-between gap-2 border-b border-line py-2.5"><span className="text-[15px] font-medium leading-tight transition-colors group-hover:text-gold">{b.name}</span><span className="tabular text-[12px] text-muted">{b.chapters}</span></Link>)}</div>
+      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">{books.map((b) => <Link key={b.code} to={`/biblia/${b.code}`} className="group flex min-h-12 items-center justify-between gap-2 border-b border-line py-2.5"><span className="text-[15px] font-medium leading-tight transition-colors group-hover:text-gold">{b.name}</span><span className="tabular text-[12px] text-muted">{b.chapters}</span></Link>)}</div>
     </Section>; })}
     {idx.data && <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">{idx.data.edition}. {idx.data.totalVerses.toLocaleString('es-ES')} versículos. Los salmos siguen la numeración de la Vulgata, una menos que en muchas biblias actuales desde el salmo 10. Es una traducción del siglo XIX, con su lenguaje y su ortografía de época.</p>}
   </Page>;
@@ -36,7 +36,7 @@ export function BibleHome() {
 export function BibleBook({ code }: { code: string }) {
   const idx = usePromise(loadIndex, []), b = idx.data?.books.find((x) => x.code === code);
   if (idx.data && !b) return <Page title="Libro no encontrado" back="/biblia"><Notice>Ese libro no existe.</Notice></Page>;
-  return <Page title={b?.name ?? ''} back="/biblia" subtitle={b ? `${b.chapters} ${b.chapters === 1 ? 'capítulo' : 'capítulos'}` : ''}>
+  return <Page wide title={b?.name ?? ''} back="/biblia" subtitle={b ? `${b.chapters} ${b.chapters === 1 ? 'capítulo' : 'capítulos'}` : ''}>
     <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">{Array.from({ length: b?.chapters ?? 0 }, (_, i) => i + 1).map((c) => <Link key={c} to={`/biblia/${code}/${c}`} className="press cell-in tabular grid aspect-square place-items-center rounded-xl border border-line text-[1.1rem] font-medium transition-colors hover:border-pop hover:bg-pop-soft hover:text-gold" style={{ animationDelay: `${Math.min(c, 40) * 12}ms` }}>{c}</Link>)}</div>
   </Page>;
 }

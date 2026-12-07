@@ -118,7 +118,7 @@ export function RadarScreen() {
   const otherDay = !!day && day !== today() && day !== addDays(today(), 1);
   const heading = mode === 'perpetua' ? 'Adoración perpetua' : day ? `${mode === 'misa' ? 'Misas' : 'Adoración'} del ${longDate(day)}` : mode === 'misa' ? 'Próximas misas' : 'Adoración hoy y mañana';
 
-  return <Page title="Radar de misas" back="/" subtitle="Misas y adoración del Santísimo a tu alrededor">
+  return <Page wide title="Radar de misas" back="/" subtitle="Misas y adoración del Santísimo a tu alrededor">
     <div role="tablist" aria-label="Qué buscar" className="no-bar -mx-5 mb-2 flex gap-2 overflow-x-auto px-5">
       {MODES.map((m) => <Chip key={m.id} role="tab" aria-selected={mode === m.id} active={mode === m.id} onClick={() => changeMode(m.id)}>{m.label}</Chip>)}
     </div>

@@ -16,8 +16,8 @@ export function BadgesScreen() {
   const act = useStore((s) => s.activity);
   const p = useMemo(() => progressOf(act), [act]);
   const got = new Set(earned(p).map((b) => b.id));
-  return <Page title="Insignias" back="/perfil" subtitle={`${got.size} de ${BADGES.length} conseguidas`}>
-    <ul className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line sm:grid-cols-3 [&>li]:border-b [&>li]:border-r [&>li]:border-line">{BADGES.map((b) => {
+  return <Page wide title="Insignias" back="/perfil" subtitle={`${got.size} de ${BADGES.length} conseguidas`}>
+    <ul className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line sm:grid-cols-3 lg:grid-cols-5 [&>li]:border-b [&>li]:border-r [&>li]:border-line">{BADGES.map((b) => {
       const v = Math.min(b.value(p), b.goal), on = got.has(b.id);
       return <li key={b.id} className="reveal -mb-px -mr-px flex flex-col items-center p-5 text-center">
         <Medal badge={b} got={on} />

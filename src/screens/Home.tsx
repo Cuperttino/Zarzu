@@ -34,6 +34,9 @@ function useDaily(d: string) {
 /** La entrada animada de Inicio solo se ve la primera vez en cada sesión; al volver, la pantalla aparece quieta. */
 let introPlayed = false;
 
+/** Columna del Inicio en ordenador: el primer bloque de cada columna empieza arriba, sin su margen. */
+const COL = 'min-w-0 lg:[&>*:first-child]:!mt-0';
+
 export function Home() {
   const [intro] = useState(() => !introPlayed);
   useEffect(() => { introPlayed = true; }, []);
@@ -46,7 +49,7 @@ export function Home() {
   const streak = streakOf(new Set(activity.map((a) => a.day)));
   const done = activity.some((a) => a.ref === `dia-${d}`);
 
-  return <div className={`mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16 ${intro ? '' : 'calm'}`}>
+  return <div className={`mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16 lg:max-w-6xl lg:px-12 ${intro ? '' : 'calm'}`}>
     <header className="safe-t flex min-h-12 items-center justify-between">
       <Wordmark className="md:invisible" />
       <div className="flex items-center gap-2"><ThemeToggle />
@@ -55,12 +58,13 @@ export function Home() {
 
     <section className="mt-7 md:mt-10" aria-label="Hoy">
       <p className="rise condensed text-[15px] text-muted first-letter:uppercase">{longDate(d)}</p>
-      <h1 className="display rise mt-1 text-[4.1rem] md:text-[5.6rem]" style={{ animationDelay: '40ms' }}>{greeting()}{name ? <>,<br />{name}</> : ''}</h1>
+      <h1 className="display rise mt-1 text-[4.1rem] md:text-[5.6rem] lg:text-[6.6rem]" style={{ animationDelay: '40ms' }}>{greeting()}{name ? <>,<br className="lg:hidden" /><span className="hidden lg:inline"> </span>{name}</> : ''}</h1>
     </section>
 
-    <Link to="/liturgia" label={`${lit.title}. ${lit.seasonLabel}. Color ${COLOR_LABEL[lit.color].toLowerCase()}`} className="rise -mx-5 mt-5 block overflow-hidden py-3 md:-mx-8" style={{ animationDelay: '100ms' }}><span className="tape -mx-2 block -rotate-2">
+    <Link to="/liturgia" label={`${lit.title}. ${lit.seasonLabel}. Color ${COLOR_LABEL[lit.color].toLowerCase()}`} className="rise -mx-5 mt-5 block overflow-hidden py-3 md:-mx-8 lg:mx-[calc(50%-50vw+7.5rem)] lg:mt-8" style={{ animationDelay: '100ms' }}><span className="tape -mx-2 block -rotate-2">
       <span aria-hidden="true" className="tape-track condensed text-[15px] uppercase">{[0, 1].map((k) => <span key={k} className="flex items-center">{[lit.title, lit.seasonLabel, `Color ${COLOR_LABEL[lit.color].toLowerCase()}`, ...(saint ? [saint] : []), lit.title, lit.seasonLabel].map((t, i) => <span key={i} className="flex items-center gap-3 px-3"><Ribbon color={lit.color} />{t}</span>)}</span>)}</span></span>
     </Link>
+    <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-12"><div className={`${COL} lg:col-start-1 lg:row-start-1`}>
     {saint && <p className="rise mt-5 text-[14.5px] text-muted">Hoy recordamos a <Link to={`/descubrir/santos/${encodeURIComponent(saint)}`} className="font-bold text-ink underline decoration-pop decoration-2 underline-offset-[3px]">{saint}</Link>.</p>}
 
     <button disabled={!v} onClick={() => setStories(true)} className="brut press rise mt-5 flex min-h-[4rem] w-full items-center justify-between gap-3 rounded-2xl bg-pop pl-5 pr-2.5 text-[#111] disabled:opacity-60" style={{ animationDelay: '140ms' }}>
@@ -71,6 +75,7 @@ export function Home() {
 
     <SaintCongrats />
     {ann && <p className="mt-6 rounded-xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}
+    </div><div className={`${COL} lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
 
     <section aria-label="Versículo del día" className="reveal mt-12">
       <div className="flex items-baseline justify-between gap-2"><h2 className="text-[1.6rem]">Versículo de hoy</h2><Link to="/biblia/versiculos" className="text-[14px] font-bold text-gold">Anteriores</Link></div>
@@ -85,6 +90,7 @@ export function Home() {
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{reflectionFor(v)}</p>
       </>}
     </section>
+    </div><div className={`${COL} lg:col-start-1 lg:row-span-2 lg:row-start-2`}>
 
     <div className="mt-10 grid gap-3">
       <GospelTeaser date={d} />
@@ -96,6 +102,7 @@ export function Home() {
     </div>
 
     <MyParishCard />
+    </div><div className={`${COL} lg:col-start-2 lg:row-start-3`}>
 
     <section className="reveal mt-12">
       <h2 className="text-[1.6rem]">Para empezar hoy</h2>
@@ -104,11 +111,12 @@ export function Home() {
     </section>
 
     <PopeIntention />
+    </div></div>
 
     <section className="reveal mt-12">
       <div className="mb-3 flex items-baseline justify-between"><h2 className="text-[1.6rem]">Noticias de la Iglesia</h2><Link to="/descubrir/noticias" className="shrink-0 pl-2 text-[14px] font-bold text-gold">Ver todas</Link></div>
       {news.stale && <p className="mb-2 text-sm text-warn">Sin conexión: pueden no ser las más recientes.</p>}
-      {news.data ? <div className="no-bar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 md:-mx-8 md:scroll-px-8 md:px-8">{news.data.items.slice(0, 6).map((n) => <div key={n.id} className="snap-card w-[78%] max-w-80 shrink-0 snap-start"><NewsCard item={n} /></div>)}</div>
+      {news.data ? <div className="no-bar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0">{news.data.items.slice(0, 6).map((n) => <div key={n.id} className="snap-card w-[78%] max-w-80 shrink-0 snap-start lg:w-auto lg:max-w-none lg:!animate-none lg:[&:nth-child(n+4)]:hidden"><NewsCard item={n} /></div>)}</div>
         : news.loading ? <p className="pulse-soft h-56 rounded-2xl" /> : <p className="text-[15px] text-muted">Las noticias no están disponibles ahora. {news.error}</p>}
     </section>
 

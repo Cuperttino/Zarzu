@@ -9,7 +9,7 @@ import type { Examen } from '../lib/store.ts';
 
 export function PrayerHome() {
   const key = mysteriesOfDay(new Date().getDay()), m = MYSTERIES[key];
-  return <Page title="Oración">
+  return <Page wide title="Oración">
     <Link to="/oracion/rosario" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
       <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-6 -top-6 size-40 opacity-25" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return <circle key={i} cx={60 + 48 * Math.cos(a)} cy={60 + 48 * Math.sin(a)} r={i % 5 === 0 ? 4.5 : 3} fill="currentColor" />; })}</svg>
       <span className="relative"><span className="block text-[13px] font-bold opacity-80">Hoy, {m.name.toLowerCase()}</span><span className="display mt-1.5 block text-[2.3rem]">Rezar el rosario</span></span>
@@ -19,7 +19,7 @@ export function PrayerHome() {
       <Tile to="/oracion/coronilla" icon="sacred" title="Coronilla de la Misericordia" />
       <Tile to="/oracion/examen" icon="candle" title="Examen de conciencia" sub="Para prepararte a la confesión" />
     </div>
-    {CATEGORIES.map((c) => <List key={c} title={c} className="mt-9">{PRAYERS.filter((p) => p.category === c).map((p) => <Row key={p.id} to={`/oracion/${p.id}`} title={p.title} />)}</List>)}
+    <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">{CATEGORIES.map((c) => <List key={c} title={c} className="mt-9">{PRAYERS.filter((p) => p.category === c).map((p) => <Row key={p.id} to={`/oracion/${p.id}`} title={p.title} />)}</List>)}</div>
   </Page>;
 }
 

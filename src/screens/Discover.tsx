@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Chip, FavoriteButton, Icon, Input, LIT_SWATCH, Link, List, Notice, Page, Row, Section, ShareButton, Spinner, Tile } from '../components/ui.tsx';
+import { Button, Chip, FavoriteButton, Icon, Input, LIT_SWATCH, Link, List, Notice, Page, Row, Section, ShareButton, Spinner, Tile, useWide } from '../components/ui.tsx';
 import { COLOR_LABEL, keys, litDay, yearSpans, type LitDay } from '../lib/calendar.ts';
 import { fullDate, iso, monthName, relativeTime, shortDate, today } from '../lib/dates.ts';
 import { downloadIcs, navigate, useCached, usePromise } from '../lib/app.ts';
@@ -10,13 +10,13 @@ import { saintOfDay } from './Home.tsx';
 
 export function DiscoverHome() {
   const d = today(), saint = saintOfDay(d), q = QUOTES[hash(d) % QUOTES.length];
-  return <Page title="Descubrir">
+  return <Page wide title="Descubrir">
     <Link to="/descubrir/misas" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
       <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-10 -top-10 size-48 opacity-30" aria-hidden="true" fill="none" stroke="currentColor">{[18, 34, 50].map((r) => <circle key={r} cx="60" cy="60" r={r} strokeWidth=".8" />)}<circle cx="60" cy="60" r="3" fill="currentColor" /><circle cx="82" cy="44" r="2.5" fill="var(--sun)" stroke="none" /><circle cx="40" cy="78" r="2" fill="currentColor" stroke="none" /></svg>
       <span className="relative"><span className="block text-[13px] font-bold opacity-80">Misas y adoración cerca de ti</span><span className="display mt-1.5 block text-[2.3rem]">Radar de misas</span></span>
       <span className="relative grid size-11 shrink-0 place-items-center rounded-full feature-btn transition-transform duration-300 group-hover:translate-x-0.5"><Icon name="chevron" size={18} /></span>
     </Link>
-    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+    <div className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
       <Tile to="/descubrir/templos" icon="church" title="Templos en el mapa" sub="Parroquias, catedrales y santuarios" className="col-span-2 !min-h-0" />
       <Tile to="/descubrir/noticias" icon="news" title="Noticias" sub="Vaticano, España y diócesis" />
       <Tile to="/descubrir/calendario" icon="calendar" title="Calendario" sub="Todo el año litúrgico" />
@@ -44,12 +44,13 @@ export function NewsCard({ item: n, compact }: { item: NewsItem; compact?: boole
 export function NewsScreen() {
   const q = useCached<NewsResult>('news', '/api/news'), [cat, setCat] = useState('');
   const items = useMemo(() => (q.data?.items ?? []).filter((i) => !cat || i.categories.includes(cat)), [q.data, cat]);
-  return <Page title="Noticias de la Iglesia" back="/descubrir">
+  const wide = useWide(); // en ordenador, todas las tarjetas iguales en cuadrícula
+  return <Page wide title="Noticias de la Iglesia" back="/descubrir">
     <div className="no-bar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">{CATS.map(([k, l]) => <Chip key={k} active={cat === k} onClick={() => setCat(k)}>{l}</Chip>)}</div>
     {q.stale && q.savedAt && <div className="mt-4"><Notice tone="warn">Sin conexión. Estas noticias se guardaron {relativeTime(q.savedAt)} y pueden no ser las más actuales.</Notice></div>}
     {q.loading && !q.data && <Spinner label="Consultando las fuentes…" />}
     {!q.data && q.error && <div className="mt-4"><Notice tone="warn" action={<Button kind="ghost" onClick={q.reload}>Volver a intentar</Button>}>No se han podido cargar las noticias. {q.error}</Notice></div>}
-    <div className="mt-5 space-y-3">{items.map((n, i) => <NewsCard key={n.id} item={n} compact={i % 4 !== 0} />)}</div>
+    <div className="mt-5 space-y-3 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0">{items.map((n, i) => <NewsCard key={n.id} item={n} compact={!wide && i % 4 !== 0} />)}</div>
     {q.data && !items.length && <p className="mt-6 text-sm text-muted">Ninguna noticia reciente en esta categoría.</p>}
     {q.data && <p className="mt-8 text-xs leading-relaxed text-muted">Titulares y resúmenes de sus medios, con enlace al original. Fuentes: {q.data.sources.map((s) => `${s.name}${s.ok ? '' : ' (sin respuesta)'}`).join(', ')}. Actualizado {relativeTime(q.data.fetchedAt)}.</p>}
   </Page>;
@@ -63,7 +64,7 @@ export function CalendarScreen() {
   const l = litDay(sel), k = keys(y);
   const move = (dm: number) => { const dt = new Date(y, m + dm, 1); setY(dt.getFullYear()); setM(dt.getMonth()); };
   const exportYear = () => { const ev: { date: string; title: string; note?: string }[] = []; for (let dt = new Date(y, 0, 1, 12); dt.getFullYear() === y; dt.setDate(dt.getDate() + 1)) { const x = litDay(iso(dt)); if (x.rank === 1 || x.rank === 2 || x.rank === 3 || x.season === 'triduo' || x.title === 'Miércoles de Ceniza') ev.push({ date: x.date, title: x.title, note: x.rankLabel }); } downloadIcs(`calendario-liturgico-${y}.ics`, ev); };
-  return <Page title="Calendario litúrgico" back="/descubrir" right={<button aria-label="Añadir a mi calendario" title="Descargar .ics" className="hoverable grid size-11 place-items-center rounded-full" onClick={exportYear}><Icon name="down" /></button>}>
+  return <Page wide title="Calendario litúrgico" back="/descubrir" right={<button aria-label="Añadir a mi calendario" title="Descargar .ics" className="hoverable grid size-11 place-items-center rounded-full" onClick={exportYear}><Icon name="down" /></button>}>
     <div className="flex gap-2"><Chip active={view === 'mes'} onClick={() => setView('mes')}>Mes</Chip><Chip active={view === 'ano'} onClick={() => setView('ano')}>Año {y}</Chip></div>
     {view === 'mes' ? <>
       <div className="mt-4 flex items-center justify-between"><button aria-label="Mes anterior" className="hoverable grid size-11 place-items-center rounded-full" onClick={() => move(-1)}><Icon name="back" /></button><h2 key={`${y}-${m}`} className="rise text-[1.15rem] font-semibold first-letter:uppercase">{monthName(y, m)}</h2><button aria-label="Mes siguiente" className="hoverable grid size-11 place-items-center rounded-full" onClick={() => move(1)}><Icon name="chevron" /></button></div>
@@ -101,11 +102,11 @@ export function SaintsScreen() {
     MARTYROLOGY.forEach((days, m) => days.forEach((name, i) => { if (name && fold(name).includes(n) && !seen.has(name)) { seen.add(name); out.push({ name, when: `${i + 1} de ${MONTHS[m]}` }); } }));
     return out.slice(0, 40);
   }, [q]);
-  return <Page title="Santos" back="/descubrir">
+  return <Page wide title="Santos" back="/descubrir">
     <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o patronazgo: Teresa, enfermos, estudiantes…" aria-label="Buscar santos" />
     {q.trim().length >= 2 ? <ul className="list mt-3">{results.map((r) => <li key={r.name}><Row to={`/descubrir/santos/${encodeURIComponent(r.name)}`} title={r.name} detail={r.when} /></li>)}{!results.length && <li className="px-4 py-4 text-sm text-muted">Sin resultados en nuestro santoral. <button className="text-gold underline" onClick={() => navigate(`/descubrir/santos/${encodeURIComponent(q.trim())}`)}>Buscar «{q.trim()}» en Wikipedia</button></li>}</ul> : <>
       {s && <List title="Hoy" className="mt-8"><Row icon="saint" to={`/descubrir/santos/${encodeURIComponent(s)}`} title={s} /></List>}
-      <Section title="Biografías" action={<Link to="/descubrir/frases" className="text-[14px] font-medium text-gold">Frases de santos</Link>}><div className="grid gap-x-6 sm:grid-cols-2">{BIOS.map((b) => <Row key={b.name} to={`/descubrir/santos/${encodeURIComponent(b.name)}`} title={b.name} detail={b.feast} />)}</div></Section>
+      <Section title="Biografías" action={<Link to="/descubrir/frases" className="text-[14px] font-medium text-gold">Frases de santos</Link>}><div className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">{BIOS.map((b) => <Row key={b.name} to={`/descubrir/santos/${encodeURIComponent(b.name)}`} title={b.name} detail={b.feast} />)}</div></Section>
     </>}
   </Page>;
 }

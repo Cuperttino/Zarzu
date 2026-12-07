@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { goBack, navigate, shareImage } from '../lib/app.ts';
 import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Favorite } from '../lib/store.ts';
 
@@ -41,8 +41,15 @@ export function Tile({ to, icon, title, sub, className = '' }: { to: string; ico
     <span className="mt-4 block"><span className="condensed block text-[1.2rem] leading-[1.05]">{title}</span>{sub && <span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{sub}</span>}</span>
   </Link>;
 }
-export function Page({ title, back, right, children, subtitle }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-2xl">
+/** ¿Pantalla de ordenador (1024 px o más)? Cambia al girar o redimensionar. */
+export function useWide(): boolean {
+  const q = '(min-width: 1024px)';
+  return useSyncExternalStore((f) => { const m = matchMedia(q); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(q).matches, () => false);
+}
+
+/** En ordenador, las páginas de lectura y listas van en una columna centrada de ancho medio; las de cuadrículas, mapas o tarjetas («wide») ocupan todo el ancho. */
+export function Page({ title, back, right, children, subtitle, wide = false }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode; wide?: boolean }) {
+  return <div className={`mx-auto w-full max-w-2xl ${wide ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`}>
     <header className="page-bar safe-t sticky top-0 z-20 bg-paper/80 px-3 backdrop-blur-xl backdrop-saturate-150">
       <div className="relative flex min-h-11 items-center justify-between gap-1">
         <span aria-hidden="true" className="page-mini condensed pointer-events-none absolute inset-x-14 top-1/2 truncate text-center text-[17px]" data-title={title} />
@@ -50,8 +57,9 @@ export function Page({ title, back, right, children, subtitle }: { title: string
         {right && <div className="flex min-w-0 items-center">{right}</div>}
       </div>
     </header>
-    <main className="px-5 pb-32 md:px-8 md:pb-16">
-      <h1 className="display rise mt-2 text-[3rem] md:mt-6 md:text-[3.75rem]">{title}</h1>
+    {/* En ordenador la página es más ancha, pero los párrafos no pasan de un ancho cómodo de leer. */}
+    <main className="px-5 pb-32 md:px-8 md:pb-16 lg:px-12 lg:[&_p]:max-w-[70ch]">
+      <h1 className="display rise mt-2 text-[3rem] md:mt-6 md:text-[3.75rem] lg:mt-8 lg:text-[4.6rem]">{title}</h1>
       {subtitle && <p className="rise mt-1.5 text-[15px] text-muted">{subtitle}</p>}
       <div className="mt-6">{children}</div>
     </main>

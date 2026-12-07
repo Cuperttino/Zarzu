@@ -68,7 +68,7 @@ export function TemplesScreen() {
   const sorted = useMemo(() => (list ?? []).map((p) => ({ p, id: `m${p.id}`, d: origin ? km(origin, p) : 0 })).filter((x) => x.d <= radius + 0.01).sort((a, b) => a.d - b.d), [list, origin, radius]);
   const selected = sorted.find((x) => x.id === sel);
 
-  return <Page title="Templos cerca de ti" back="/descubrir">
+  return <Page wide title="Templos cerca de ti" back="/descubrir">
     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void search(); }}>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Localidad o C.P." aria-label="Localidad o código postal" />
       <Button kind="ghost" aria-label="Buscar"><Icon name="search" size={18} /></Button>
