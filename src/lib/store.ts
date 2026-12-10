@@ -48,6 +48,8 @@ export interface State {
   examenes: Record<string, Examen>;
   /** Novena de Navidad: días rezados (1 a 9) por año. */
   novena: Record<string, number[]>;
+  /** Corona de Adviento: semanas (1 a 4) cuya vela se ha encendido, por año. */
+  corona: Record<string, number[]>;
   rev: Record<string, number>;
   /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
   favGone: Record<string, number>;
@@ -55,13 +57,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;

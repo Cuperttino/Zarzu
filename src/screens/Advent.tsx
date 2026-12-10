@@ -10,8 +10,32 @@ import { novenaIcs } from '../lib/reminders.ts';
 import { CARD_DESIGNS, drawCard, shareCard, type CardDesign } from '../lib/christmasCard.ts';
 
 // Vela de esta semana encendida por el usuario (las de semanas anteriores ya lo están).
-const litKey = (s: Season) => (s && s.mode === 'adviento' ? `zarzu.corona.${s.year}.${s.week}` : '');
-const isLitNow = (s: Season) => { try { return !!litKey(s) && localStorage.getItem(litKey(s)) === '1'; } catch { return false; } };
+// Se guarda en el estado (sincronizado con Puter): semanas encendidas por año.
+const NO_WEEKS: number[] = [];
+const useLitWeeks = (s: Season) => useStore((st) => (s ? st.corona?.[String(s.year)] : undefined)) ?? NO_WEEKS;
+const isLitNow = (s: Season, weeks: number[]) => !!s && s.mode === 'adviento' && weeks.includes(s.week);
+function lightCandle(s: Season) {
+  if (!s || s.mode !== 'adviento') return;
+  const all = { ...(getState().corona ?? {}) }, y = String(s.year);
+  if ((all[y] ?? []).includes(s.week)) return;
+  all[y] = [...(all[y] ?? []), s.week].sort(); setState({ corona: all });
+}
+// Las velas encendidas antes de este cambio se guardaban solo en el dispositivo: se pasan al estado una vez.
+let migrated = false;
+function migrateLocalCandles() {
+  if (migrated) return; migrated = true;
+  try {
+    const all = { ...(getState().corona ?? {}) }; let changed = false;
+    for (const k of Object.keys(localStorage)) {
+      const m = /^zarzu\.corona\.(\d{4})\.([1-4])$/.exec(k);
+      if (!m || localStorage.getItem(k) !== '1') continue;
+      const w = +m[2], list = all[m[1]] ?? [];
+      if (!list.includes(w)) { all[m[1]] = [...list, w].sort(); changed = true; }
+      localStorage.removeItem(k);
+    }
+    if (changed) setState({ corona: all });
+  } catch {}
+}
 
 // ---------- La corona ----------
 const PURPLE = '#6b2fb3', PINK = '#ff7ab3';
@@ -49,10 +73,11 @@ export function Wreath({ lit, christ = false, size = 280, glowing }: { lit: numb
 
 /** Tarjeta del Inicio durante el Adviento y la Navidad. */
 export function AdventCard() {
-  const s = adventSeason();
+  const s = adventSeason(), weeks = useLitWeeks(s);
+  useEffect(migrateLocalCandles, []);
   if (!s) return null;
   const c = s.mode === 'adviento' ? CANDLES[s.week - 1] : null;
-  const week = s.mode === 'adviento' ? s.week : 5, lit = s.mode === 'adviento' ? week - 1 + (isLitNow(s) ? 1 : 0) : 4;
+  const week = s.mode === 'adviento' ? s.week : 5, lit = s.mode === 'adviento' ? week - 1 + (isLitNow(s, weeks) ? 1 : 0) : 4;
   return <section className="rise mt-4" style={{ animationDelay: '200ms' }}>
     <Link to="/adviento" className="brut press flex items-center gap-3 overflow-hidden rounded-2xl bg-paper py-2 pl-5 pr-2">
       <span className="min-w-0 flex-1">
@@ -104,12 +129,13 @@ export function NovenaCard({ className = 'mt-4', compact = false }: { className?
 
 // ---------- Pantalla de la corona ----------
 export function AdventScreen() {
-  const s = adventSeason(), [litNow, setLitNow] = useState(() => isLitNow(s)), [pop, setPop] = useState<number | undefined>();
+  const s = adventSeason(), weeks = useLitWeeks(s), litNow = isLitNow(s, weeks), [pop, setPop] = useState<number | undefined>();
+  useEffect(migrateLocalCandles, []);
   const done = useStore((st) => st.novena?.[String(new Date().getFullYear())]) ?? NONE;
   const christ = s?.mode === 'navidad';
   const current: Candle | null = s?.mode === 'adviento' ? CANDLES[s.week - 1] : null;
   const lit = s?.mode === 'adviento' ? s.week - 1 + (litNow ? 1 : 0) : s ? 4 : 0;
-  const light = () => { if (!s || s.mode !== 'adviento') return; try { localStorage.setItem(litKey(s), '1'); } catch {} setLitNow(true); setPop(s.week - 1); };
+  const light = () => { if (!s || s.mode !== 'adviento') return; lightCandle(s); setPop(s.week - 1); };
   const info = current ?? (christ ? { ...CHRISTMAS_CANDLE, week: 0 } : null);
   return <Page title={christ ? 'Navidad' : 'Corona de Adviento'} back="/" subtitle={s ? (christ ? 'Del 25 de diciembre a la Epifanía' : `${s.week}.ª semana de Adviento`) : 'El Adviento empieza cuatro domingos antes de Navidad'}>
     <div className="grid place-items-center py-4"><Wreath lit={lit} christ={christ} size={300} glowing={pop} /></div>

@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -310,4 +310,10 @@ test('tema navideño: del 8 de diciembre al 6 de enero, y se quita el 7 a las 00
   assert.equal(daysToEpiphany(new Date(2027, 0, 6, 20)), 0);
   assert.equal(babyInManger(new Date(2026, 11, 24, 23)), false);
   assert.equal(babyInManger(new Date(2026, 11, 25, 0, 1)), true);
+});
+
+test('corona de Adviento: las velas encendidas se sincronizan (gana la más reciente)', () => {
+  const a = doc({ corona: { '2026': [1, 2] }, rev: { corona: 200 } }), b = doc({ corona: { '2026': [1] }, rev: { corona: 100 } });
+  assert.deepEqual(mergeDocs(a, b).corona, { '2026': [1, 2] });
+  assert.deepEqual(mergeDocs(b, a).corona, { '2026': [1, 2] });
 });
