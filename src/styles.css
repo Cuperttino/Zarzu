@@ -116,14 +116,16 @@ button { cursor: pointer; }
 .fade-in { animation: fade-in .25s var(--ease-out) both; }
 .vt .nav-anim { animation: none; }
 .tabbar { view-transition-name: tabbar; }
-::view-transition-group(root) { animation-duration: .3s; animation-timing-function: var(--ease-out); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: var(--ease-out); }
-html[data-nav="right"]::view-transition-old(root), html[data-nav="forward"]::view-transition-old(root) { animation-name: out-left; }
-html[data-nav="right"]::view-transition-new(root), html[data-nav="forward"]::view-transition-new(root) { animation-name: in-right; }
-html[data-nav="left"]::view-transition-old(root), html[data-nav="back"]::view-transition-old(root) { animation-name: out-right; }
-html[data-nav="left"]::view-transition-new(root), html[data-nav="back"]::view-transition-new(root) { animation-name: in-left; }
-@keyframes out-left { to { opacity: 0; transform: translateX(-32px); } }
-@keyframes out-right { to { opacity: 0; transform: translateX(32px); } }
+/* La pantalla nueva entra deslizándose y opaca sobre la anterior, que desaparece al momento:
+   así nunca se ven las dos medio transparentes a la vez (eso parecía un recargo de la página). */
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root) { animation: none; opacity: 0; }
+::view-transition-new(root) { animation: vt-fade .16s var(--ease-out) both; }
+html[data-nav="right"]::view-transition-new(root), html[data-nav="forward"]::view-transition-new(root) { animation: vt-in-right .22s var(--ease-out) both; }
+html[data-nav="left"]::view-transition-new(root), html[data-nav="back"]::view-transition-new(root) { animation: vt-in-left .22s var(--ease-out) both; }
+@keyframes vt-fade { from { opacity: .8; } }
+@keyframes vt-in-right { from { transform: translateX(18px); opacity: .8; } }
+@keyframes vt-in-left { from { transform: translateX(-18px); opacity: .8; } }
 html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* Barra de pestañas: una píldora que se desliza hasta la pestaña activa. */

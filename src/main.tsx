@@ -76,11 +76,12 @@ const TABS = [
   { to: '/perfil', icon: 'user', label: 'Perfil', match: (s: string) => s === 'perfil' || s === 'privacidad' },
 ];
 
-/** Pantallas ya vistas en esta sesión: al volver a ellas no se repiten las animaciones de entrada (evita el parpadeo). */
-const visited = new Set<string>();
+/** Las animaciones de entrada escalonadas solo se ven en la primera pantalla al abrir la app.
+ *  Al cambiar de apartado la pantalla aparece entera de golpe (con el deslizamiento), sin huecos que se rellenan después. */
+let booted = false;
 function Screen({ path, children }: { path: string; children: ReactNode }) {
-  const [first] = useState(() => !visited.has(path));
-  useEffect(() => { visited.add(path); }, [path]);
+  const [first] = useState(() => !booted);
+  useEffect(() => { booted = true; }, [path]);
   return <div className={`nav-anim nav-${navDir} min-w-0 flex-1 ${first ? '' : 'calm'}`}>{children}</div>;
 }
 
