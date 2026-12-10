@@ -20,3 +20,15 @@ export function remindersIcs(reminders: Reminder[], name: string, origin = locat
   });
   return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Zarzu//Recordatorios//ES\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:Zarzu\r\n${events.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
 }
+
+/** Novena de Navidad: un evento con aviso cada día del 16 al 24 de diciembre, a la hora elegida. */
+export function novenaIcs(year: number, time = '21:00', origin = location.origin): string {
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), hm = /^\d{2}:\d{2}$/.test(time) ? time.replace(':', '') : '2100';
+  const events = Array.from({ length: 9 }, (_, i) => {
+    const n = i + 1, url = `${origin}/adviento/novena/${n}`, title = `Novena de Navidad: día ${n} de 9`;
+    return ['BEGIN:VEVENT', `UID:zarzu-novena-${year}-${n}@zarzu.app`, `DTSTAMP:${stamp}`, `DTSTART:${year}12${16 + i}T${hm}00`, 'DURATION:PT15M',
+      `SUMMARY:${title}`, `DESCRIPTION:Reza el día ${n} de la novena en Zarzu. ${url}`, `URL:${url}`, 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Zarzu//Novena//ES\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:Novena de Navidad\r\n${events.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
+}

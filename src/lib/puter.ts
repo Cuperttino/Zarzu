@@ -41,7 +41,7 @@ export function loadPuter(): Promise<PuterSDK | null> {
 export const puterReady = () => !!window.puter?.kv;
 
 const obj = <T,>(v: unknown): T | null => { if (typeof v !== 'string') return (v as T) ?? null; try { return JSON.parse(v) as T; } catch { return null; } };
-type Main = Pick<Doc, 'rev' | 'name' | 'settings' | 'place' | 'lastRead' | 'rosary' | 'parish' | 'mySaint' | 'verses' | 'godSpeaks' | 'badgesSeen'> & { schema: 1; jIdx: Record<string, string>; xIdx?: Record<string, string>; aYears: Record<string, number> };
+type Main = Pick<Doc, 'rev' | 'name' | 'settings' | 'place' | 'lastRead' | 'rosary' | 'parish' | 'mySaint' | 'verses' | 'godSpeaks' | 'badgesSeen'> & { novena?: Doc['novena'] } & { schema: 1; jIdx: Record<string, string>; xIdx?: Record<string, string>; aYears: Record<string, number> };
 type Fav = Pick<Doc, 'favorites' | 'favGone'>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -74,7 +74,7 @@ async function runSync(p: PuterSDK) {
   const nextFav: Fav = { favorites: merged.favorites, favGone: merged.favGone };
   if (!same(nextFav, fav ?? {})) writes.push(kv.set('zarzu:fav', nextFav, OPT));
   await Promise.all(writes); // el índice se sube después, cuando ya están las piezas
-  const nextMain: Main = { schema: 1, rev: merged.rev, name: merged.name, settings: merged.settings, place: merged.place, lastRead: merged.lastRead, rosary: merged.rosary, parish: merged.parish, mySaint: merged.mySaint, verses: merged.verses, godSpeaks: merged.godSpeaks, badgesSeen: merged.badgesSeen, jIdx, xIdx, aYears: Object.fromEntries(Object.entries(mYears).map(([y, l]) => [y, l.length])) };
+  const nextMain: Main = { schema: 1, rev: merged.rev, name: merged.name, settings: merged.settings, place: merged.place, lastRead: merged.lastRead, rosary: merged.rosary, parish: merged.parish, mySaint: merged.mySaint, novena: merged.novena, verses: merged.verses, godSpeaks: merged.godSpeaks, badgesSeen: merged.badgesSeen, jIdx, xIdx, aYears: Object.fromEntries(Object.entries(mYears).map(([y, l]) => [y, l.length])) };
   if (!same(nextMain, main)) await kv.set('zarzu:main', nextMain, OPT);
 }
 

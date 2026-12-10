@@ -59,6 +59,7 @@ export function Page({ title, back, right, children, subtitle, wide = false }: {
     </header>
     {/* En ordenador la página es más ancha, pero los párrafos no pasan de un ancho cómodo de leer. */}
     <main className="px-5 pb-32 md:px-8 md:pb-16 lg:px-12 lg:[&_p]:max-w-[70ch]">
+      <StarGarland />
       <h1 className="display rise mt-2 text-[3rem] md:mt-6 md:text-[3.75rem] lg:mt-8 lg:text-[4.6rem]">{title}</h1>
       {subtitle && <p className="rise mt-1.5 text-[15px] text-muted">{subtitle}</p>}
       <div className="mt-6">{children}</div>
@@ -66,7 +67,17 @@ export function Page({ title, back, right, children, subtitle, wide = false }: {
   </div>;
 }
 /** Logo de Zarzu: la llama de la zarza ardiente. */
-export const Mark = ({ className = '' }: { className?: string }) => <svg viewBox="100 66 312 374" fill="currentColor" aria-hidden="true" className={className}><path d="M262 76c14 66 -30 92 -58 130 -12 -14 -18 -32 -18 -50 -40 36 -66 84 -66 138 0 86 62 142 136 142s136-58 136-142c0-92-72-150-130-218Z" /></svg>;
+export const Mark = ({ className = '' }: { className?: string }) => <svg viewBox="100 66 312 374" fill="currentColor" aria-hidden="true" className={className}><path className="mark-flame" d="M262 76c14 66 -30 92 -58 130 -12 -14 -18 -32 -18 -50 -40 36 -66 84 -66 138 0 86 62 142 136 142s136-58 136-142c0-92-72-150-130-218Z" />
+  {/* En Navidad, la llama se convierte en la estrella de Belén */}
+  <path className="mark-star" d="M256 70 L282 226 L400 253 L282 280 L256 436 L230 280 L112 253 L230 226 Z M256 160 L268 241 L330 253 L268 265 L256 346 L244 265 L182 253 L244 241 Z" fillRule="evenodd" /></svg>;
+/** Guirnalda de estrellas colgantes sobre el título de cada apartado (solo con el tema navideño). */
+const HANGING = [{ x: 6, h: 14, s: 11 }, { x: 19, h: 26, s: 15 }, { x: 33, h: 9, s: 9 }, { x: 47, h: 20, s: 13 }, { x: 61, h: 11, s: 10 }, { x: 75, h: 28, s: 16 }, { x: 90, h: 15, s: 11 }];
+export const StarGarland = () => <div aria-hidden="true" className="xmas-only star-garland">
+  {HANGING.map((t, i) => <span key={i} style={{ left: `${t.x}%`, height: t.h + t.s + 4, animationDelay: `${i * -.7}s` }}>
+    <i style={{ height: t.h }} />
+    <svg viewBox="0 0 24 24" width={t.s} height={t.s}><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
+  </span>)}
+</div>;
 export const Wordmark = ({ className = '' }: { className?: string }) => <Link to="/" label="Zarzu, inicio" className={`display flex items-center gap-1.5 text-[1.7rem] ${className}`}><Mark className="h-[1.35rem] w-auto text-pop" />Zarzu</Link>;
 export const LIT_SWATCH: Record<string, string> = { blanco: '#d6d3cb', rojo: '#d92d20', verde: '#1f8a4c', morado: '#6c3fc4', rosa: '#e1719c' };
 export const LitDot = ({ color, className = 'size-2.5' }: { color: string; className?: string }) => <span className={`inline-block shrink-0 rounded-full ${className}`} style={{ background: LIT_SWATCH[color] }} />;

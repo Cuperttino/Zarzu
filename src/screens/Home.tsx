@@ -1,6 +1,8 @@
 import { CountdownStrip, MyParishCard, PopeIntention, SaintCongrats } from './Extras.tsx';
 import { useEffect, useState } from 'react';
 import { GodSpeaksEntry } from './GodSpeaks.tsx';
+import { AdventCard } from './Advent.tsx';
+import { BelenBanner } from '../components/Belen.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, shortDate, today } from '../lib/dates.ts';
@@ -61,6 +63,8 @@ export function Home() {
       <h1 className="display rise mt-1 text-[4.1rem] md:text-[5.6rem] lg:text-[6.6rem]" style={{ animationDelay: '40ms' }}>{greeting()}{name ? <>,<br className="lg:hidden" /><span className="hidden lg:inline"> </span>{name}</> : ''}</h1>
     </section>
 
+    <BelenBanner />
+
     <Link to="/liturgia" label={`${lit.title}. ${lit.seasonLabel}. Color ${COLOR_LABEL[lit.color].toLowerCase()}`} className="rise -mx-5 mt-5 block overflow-hidden py-3 md:-mx-8 lg:mx-[calc(50%-50vw+7.5rem)] lg:mt-8" style={{ animationDelay: '100ms' }}><span className="tape -mx-2 block -rotate-2">
       <span aria-hidden="true" className="tape-track condensed text-[15px] uppercase">{[0, 1].map((k) => <span key={k} className="flex items-center">{[lit.title, lit.seasonLabel, `Color ${COLOR_LABEL[lit.color].toLowerCase()}`, ...(saint ? [saint] : []), lit.title, lit.seasonLabel].map((t, i) => <span key={i} className="flex items-center gap-3 px-3"><Ribbon color={lit.color} />{t}</span>)}</span>)}</span></span>
     </Link>
@@ -72,6 +76,7 @@ export function Home() {
     </button>
 
     <GodSpeaksEntry />
+    <AdventCard />
 
     <SaintCongrats />
     {ann && <p className="mt-6 rounded-xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}

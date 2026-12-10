@@ -5,7 +5,7 @@
 // - Diario: por día gana la versión editada más tarde; una entrada borrada queda con texto vacío.
 import type { State } from './store.ts';
 
-export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint'] as const;
+export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena'] as const;
 export type Scalar = (typeof SCALARS)[number];
 export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'rev'>;
 

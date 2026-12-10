@@ -246,3 +246,36 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @media (prefers-reduced-motion: reduce) { .gs-flip { transition: none; } .gs-card { transition: opacity .2s; } }
 .gs-text { min-height: 0; padding-bottom: 1.5rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); }
 .calm .rise, .calm .slap, .calm .cell-in, .calm .grow-x, .calm .tile.reveal { animation: none; }
+
+/* Corona de Adviento: llamas que tiemblan y la que se acaba de encender */
+.flame { animation: flicker 2.4s ease-in-out infinite; }
+.flame-pop { animation: flame-on .7s var(--ease-out) both, flicker 2.4s ease-in-out .7s infinite; }
+@keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.04, .96) rotate(-2deg); } 60% { transform: scale(.97, 1.04) rotate(2deg); } }
+@keyframes flame-on { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } }
+
+/* Tema navideño (8 de diciembre – 6 de enero): dorado de Navidad y azul de la noche de Belén.
+   Tiene prioridad sobre el color elegido mientras dura; el 7 de enero vuelve el de siempre. */
+html[data-navidad][data-accent] { --pop: #ffc83d; --gold: #a35a00; --pop-soft: #fff1cc; --blue: #1b2a7a; --tile-sol: #fff6d6; --lit: #a35a00; }
+html.dark[data-navidad][data-accent] { --pop: #ffc83d; --gold: #ffd36b; --pop-soft: #33260a; --blue: #3346c9; --tile-sol: #2c2410; --lit: #ffd36b; }
+.belen { background: linear-gradient(#0b1240, #2a2f86 70%, #1a1238 87%); }
+.twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+.portal-glow { animation: portal 4s ease-in-out infinite; transform-origin: 240px 168px; }
+@keyframes portal { 0%, 100% { opacity: 1; } 50% { opacity: .8; } }
+
+/* Tema navideño en toda la app: fondo crema (claro) o azul noche de Belén (oscuro), estrella en el logo,
+   guirnalda de estrellas en cada apartado y estrella sobre la pestaña activa. */
+html[data-navidad]:not(.dark) { --paper: #fdf8ec; --surface: #f5ecd8; --sand: #ebdfc6; --line: #e6dac0; --muted: #6e6555; }
+html.dark[data-navidad] { --paper: #0b0e22; --surface: #151a36; --sand: #20264a; --line: #262c52; --muted: #9a9cb8; }
+.mark-star, .xmas-only { display: none; }
+html[data-navidad] .mark-flame { display: none; }
+html[data-navidad] .mark-star { display: inline; }
+html[data-navidad] .xmas-only { display: block; }
+.star-garland { position: relative; height: 48px; margin: -2px 0 -14px; border-top: 1.5px solid color-mix(in srgb, var(--gold) 45%, transparent); }
+.star-garland span { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: top center; animation: swing 5s ease-in-out infinite; }
+.star-garland i { display: block; width: 1px; background: color-mix(in srgb, var(--gold) 55%, transparent); }
+.star-garland svg { display: block; margin-top: -1px; fill: var(--pop); stroke: var(--gold); stroke-width: 1.2; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--pop) 70%, transparent)); }
+@keyframes swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+html[data-navidad] .tab-pill span { position: relative; }
+html[data-navidad] .tab-pill span::after { content: '✦'; position: absolute; top: -9px; right: -4px; font-size: 13px; color: #a35a00; text-shadow: 0 0 4px #fff6c2; }
+html[data-navidad] .mark-star { fill: var(--gold); }

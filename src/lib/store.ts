@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { authAvailable, getSession, onAuth, rest } from './supabase.ts';
 import { today, type ISODate } from './dates.ts';
 import { litDay } from './calendar.ts';
+import { christmasThemeOn } from './advent.ts';
 import { loadCatalog, pickVerse, type HistoryEntry, type Verse } from './verses.ts';
 
 export interface Reminder { id: 'morning' | 'gospel' | 'evening'; time: string; enabled: boolean }
@@ -27,7 +28,7 @@ export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
 
 export interface State {
   name: string; onboarded: boolean;
-  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent };
+  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent; /** Tema navideño: automático (8 dic – 6 ene) o desactivado. */ navidad?: 'auto' | 'off' };
   place: FavPlace | null;
   notifications: { enabled: boolean; reminders: Reminder[] };
   verses: HistoryEntry[]; favorites: Favorite[]; activity: Activity[];
@@ -45,6 +46,8 @@ export interface State {
   /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
   /** Exámenes de conciencia que el usuario ha decidido guardar, por id. */
   examenes: Record<string, Examen>;
+  /** Novena de Navidad: días rezados (1 a 9) por año. */
+  novena: Record<string, number[]>;
   rev: Record<string, number>;
   /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
   favGone: Record<string, number>;
@@ -52,13 +55,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;
@@ -78,6 +81,14 @@ export const getState = () => state;
 export const setState = commit;
 export function useStore<T>(sel: (s: State) => T): T { return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sel(state)); }
 
+// A medianoche se vuelve a mirar el tema (así el navideño se quita solo el 7 de enero a las 00:00).
+let midnight: ReturnType<typeof setTimeout> | undefined, visHooked = false;
+function scheduleMidnight() {
+  if (midnight !== undefined || typeof window === 'undefined') return;
+  const n = new Date(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1);
+  if (!visHooked) { visHooked = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { applyTheme(); subs.forEach((f) => f()); } }); }
+  midnight = setTimeout(() => { midnight = undefined; applyTheme(); subs.forEach((f) => f()); }, next.getTime() - n.getTime());
+}
 export function applyTheme() {
   const t = state.settings.theme;
   const host = document.documentElement.dataset.theme;
@@ -85,7 +96,10 @@ export function applyTheme() {
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.style.setProperty('--reading-scale', String(state.settings.readingScale));
   document.documentElement.dataset.accent = ACCENTS.some((a) => a.id === state.settings.accent) ? state.settings.accent! : 'rosa';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0d0d0e' : '#ffffff');
+  const xmas = state.settings.navidad !== 'off' && christmasThemeOn();
+  document.documentElement.toggleAttribute('data-navidad', xmas);
+  scheduleMidnight();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', xmas ? (dark ? '#0b0e22' : '#fdf8ec') : dark ? '#0d0d0e' : '#ffffff');
 }
 
 // ---------- cola de operaciones pendientes con Supabase ----------
@@ -209,3 +223,6 @@ export function initSync() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   applyTheme();
 }
+
+/** ¿Está puesto el tema navideño ahora mismo? Cambia solo a medianoche. */
+export const useChristmas = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-navidad'));

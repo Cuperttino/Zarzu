@@ -11,6 +11,7 @@ import { LiturgyScreen } from './screens/Liturgy.tsx';
 import { BibleHome, BibleBook, BibleReader, BibleSearch, VerseHistory } from './screens/Bible.tsx';
 import { PrayerHome, PrayerDetail, RosaryScreen, ChapletScreen, ExamenScreen, ExamenHistoryScreen } from './screens/Prayer.tsx';
 import { DiscoverHome, NewsScreen, CalendarScreen, SaintsScreen, SaintDetail, QuotesScreen, ThemedList, ThemedDetail } from './screens/Discover.tsx';
+import { AdventScreen, NovenaScreen, NovenaDayScreen, GreetingScreen } from './screens/Advent.tsx';
 import { TemplesScreen } from './screens/Temples.tsx';
 import { RadarScreen } from './screens/Radar.tsx';
 import { BadgesScreen, BadgeCelebration } from './screens/Badges.tsx';
@@ -59,6 +60,11 @@ function Router({ path }: { path: string }): ReactNode {
       if (seg[1] === 'admin') return <AdminScreen />;
       if (seg[1] === 'clave') return <PasswordScreen />;
       return <ProfileHome />;
+    case 'adviento':
+      if (seg[1] === 'novena' && seg[2]) return <NovenaDayScreen n={+seg[2]} />;
+      if (seg[1] === 'novena') return <NovenaScreen />;
+      if (seg[1] === 'felicitar') return <GreetingScreen />;
+      return <AdventScreen />;
     case 'privacidad': return <PrivacyScreen />;
     default: return <div className="mx-auto max-w-md px-6 py-24 text-center"><p className="text-sm font-medium text-muted">Error 404</p><h1 className="mt-2 text-[2rem]">Esta página no existe</h1><p className="mt-6"><Link to="/" className="font-semibold text-gold">Volver al inicio</Link></p></div>;
   }

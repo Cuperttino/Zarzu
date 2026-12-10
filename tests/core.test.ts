@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -271,4 +271,43 @@ test('narrador: los corchetes y paréntesis no dejan comas sueltas ni quitan la 
   const c = clauses('Evangelio.\n[Texto entre corchetes, de prueba.]\nPalabra del Señor.');
   assert.deepEqual(c.map((x) => x.text), ['Evangelio.', 'Texto entre corchetes, de prueba.', 'Palabra del Señor.']);
   assert.deepEqual(c.map((x) => x.pause), [380, 380, 200]);
+});
+
+import { adventSeason, novenaDay } from '../src/lib/advent.ts';
+import { novenaIcs } from '../src/lib/reminders.ts';
+import { CANDLES, NOVENA } from '../src/data/navidad.ts';
+test('Adviento: semana de la corona, Navidad y novena', () => {
+  // 2026: primer domingo de Adviento el 29 de noviembre
+  assert.equal(adventSeason('2026-11-28'), null);
+  assert.deepEqual(adventSeason('2026-11-29'), { mode: 'adviento', week: 1, year: 2026 });
+  assert.deepEqual(adventSeason('2026-12-10'), { mode: 'adviento', week: 2, year: 2026 });
+  assert.deepEqual(adventSeason('2026-12-13'), { mode: 'adviento', week: 3, year: 2026 });
+  assert.deepEqual(adventSeason('2026-12-24'), { mode: 'adviento', week: 4, year: 2026 });
+  assert.deepEqual(adventSeason('2026-12-25'), { mode: 'navidad', year: 2026 });
+  assert.deepEqual(adventSeason('2027-01-06'), { mode: 'navidad', year: 2026 });
+  assert.equal(adventSeason('2027-01-07'), null);
+  assert.equal(novenaDay('2026-12-15'), null);
+  assert.equal(novenaDay('2026-12-16'), 1);
+  assert.equal(novenaDay('2026-12-24'), 9);
+  assert.equal(novenaDay('2026-12-25'), null);
+  assert.equal(CANDLES[2].color, 'rosa');
+  assert.equal(NOVENA.length, 9);
+  const ics = novenaIcs(2026, '20:30', 'https://zarzu.app');
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 9);
+  assert.ok(ics.includes('DTSTART:20261216T203000') && ics.includes('DTSTART:20261224T203000'));
+  assert.ok(ics.includes('https://zarzu.app/adviento/novena/9'));
+});
+
+import { christmasThemeOn, magiProgress, daysToEpiphany, babyInManger } from '../src/lib/advent.ts';
+test('tema navideño: del 8 de diciembre al 6 de enero, y se quita el 7 a las 00:00', () => {
+  assert.equal(christmasThemeOn(new Date(2026, 11, 7, 23, 59)), false);
+  assert.equal(christmasThemeOn(new Date(2026, 11, 8, 0, 0)), true);
+  assert.equal(christmasThemeOn(new Date(2027, 0, 6, 23, 59, 59)), true);
+  assert.equal(christmasThemeOn(new Date(2027, 0, 7, 0, 0, 0)), false);
+  assert.equal(magiProgress(new Date(2026, 11, 8)), 0);
+  assert.equal(magiProgress(new Date(2027, 0, 6)), 1);
+  assert.equal(daysToEpiphany(new Date(2026, 11, 10, 9)), 27);
+  assert.equal(daysToEpiphany(new Date(2027, 0, 6, 20)), 0);
+  assert.equal(babyInManger(new Date(2026, 11, 24, 23)), false);
+  assert.equal(babyInManger(new Date(2026, 11, 25, 0, 1)), true);
 });

@@ -135,6 +135,9 @@ export function SettingsScreen() {
       <div className="flex gap-2">{([['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Como el móvil']] as const).map(([k, l]) => <Chip key={k} active={settings.theme === k} onClick={() => saveProfile({ settings: { ...settings, theme: k } })}>{l}</Chip>)}</div>
       <p className="mt-5 text-[13px] font-medium text-muted">Color de la app</p>
       <AccentPicker className="mt-2" />
+      <p className="mt-5 text-[13px] font-medium text-muted">Tema navideño</p>
+      <div className="mt-2 flex flex-wrap gap-2">{([['auto', 'Automático'], ['off', 'Desactivado']] as const).map(([k, l]) => <Chip key={k} active={(settings.navidad ?? 'auto') === k} onClick={() => saveProfile({ settings: { ...settings, navidad: k } })}>{l}</Chip>)}</div>
+      <p className="mt-2 text-[13px] text-muted">Con el belén y los Reyes Magos, del 8 de diciembre al 6 de enero. El 7 de enero a las 00:00 se quita solo y vuelve tu color.</p>
       <p className="mt-5 text-[13px] font-medium text-muted">Tamaño de la letra de lectura</p>
       <div className="mt-2 flex items-center gap-3"><input aria-label="Tamaño de letra" type="range" min="0.9" max="1.4" step="0.05" value={settings.readingScale} onChange={(e) => saveProfile({ settings: { ...settings, readingScale: +e.target.value } })} className="flex-1 accent-[var(--pop)]" /><span className="tabular w-12 text-right text-[14px] font-medium">{Math.round(settings.readingScale * 100)} %</span></div>
       <p className="reading mt-2 text-muted">Este es el tamaño con el que leerás.</p>
