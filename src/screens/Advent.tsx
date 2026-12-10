@@ -4,6 +4,7 @@ import { Button, Chip, Icon, Input, Link, Notice, Page, Section } from '../compo
 import { ListenButton } from '../components/Narrator.tsx';
 import { CANDLES, CARD_VERSES, CHRISTMAS_CANDLE, NOVENA, NOVENA_PRAYER, type Candle } from '../data/navidad.ts';
 import { adventSeason, novenaDay, type Season } from '../lib/advent.ts';
+import { today } from '../lib/dates.ts';
 import { getState, setState, useStore } from '../lib/store.ts';
 import { novenaIcs } from '../lib/reminders.ts';
 import { CARD_DESIGNS, drawCard, shareCard, type CardDesign } from '../lib/christmasCard.ts';
@@ -48,8 +49,7 @@ export function Wreath({ lit, christ = false, size = 280, glowing }: { lit: numb
 
 /** Tarjeta del Inicio durante el Adviento y la Navidad. */
 export function AdventCard() {
-  const s = adventSeason(), nd = novenaDay();
-  useStore((st) => st.novena);
+  const s = adventSeason();
   if (!s) return null;
   const c = s.mode === 'adviento' ? CANDLES[s.week - 1] : null;
   const week = s.mode === 'adviento' ? s.week : 5, lit = s.mode === 'adviento' ? week - 1 + (isLitNow(s) ? 1 : 0) : 4;
@@ -61,11 +61,44 @@ export function AdventCard() {
       </span>
       <span className="shrink-0"><Wreath lit={lit} christ={s.mode === 'navidad'} size={132} /></span>
     </Link>
-    {nd && <Link to={`/adviento/novena/${nd}`} className="brut press mt-3 flex items-center gap-3 rounded-2xl bg-tile-sol px-4 py-3">
-      <Icon name="star" size={20} className="text-gold" />
-      <span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold">Novena de Navidad · día {nd} de 9</b><span className="text-[13px] text-muted">{NOVENA[nd - 1].title}</span></span>
-      <Icon name="chevron" size={16} className="text-muted/70" />
-    </Link>}
+  </section>;
+}
+
+
+// ---------- Tarjeta destacada de la novena (Inicio, Oración y Adviento) ----------
+/** Del 1 al 24 de diciembre: cuenta atrás hasta el 16 y, durante la novena, el día de hoy y el progreso. */
+export function NovenaCard({ className = 'mt-4', compact = false }: { className?: string; compact?: boolean }) {
+  const done = new Set(useStore((st) => st.novena?.[year()]) ?? NONE), [aviso, setAviso] = useState(false);
+  const d = today(), md = d.slice(5), nd = novenaDay(d);
+  if (md < '12-01' || md > '12-24') return null;
+  const before = !nd, left = 16 - +md.slice(3), todayDone = !!nd && done.has(nd), pending = nd ? NOVENA.slice(0, nd).filter((x) => !done.has(x.day)).length : 0;
+  if (compact) return <Link to={nd ? `/adviento/novena/${nd}` : '/adviento/novena'} className={`brut press rise flex items-center gap-3 rounded-2xl bg-blue py-3 pl-4 pr-3 text-white ${className}`} style={{ animationDelay: '220ms' }}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-7 shrink-0 text-sun"><path fill="currentColor" d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
+    <span className="min-w-0 flex-1"><b className="block text-[15.5px] font-bold">Novena de Navidad</b>
+      <span className="block truncate text-[13px] text-[#dfe3ff]">{before ? (left === 1 ? 'Empieza mañana' : `Empieza el 16 · faltan ${left} días`) : todayDone ? `Día ${nd} de 9 · rezado hoy` : `Día ${nd} de 9 · ${NOVENA[nd - 1].title}`}</span></span>
+    {nd ? <span className="shrink-0 rounded-full bg-sun px-2.5 py-1 text-[12.5px] font-extrabold text-[#111] tabular">{done.size}/9</span> : null}
+    <Icon name="chevron" size={16} className="shrink-0 text-[#dfe3ff]" />
+  </Link>;
+  return <section className={`rise ${className}`} style={{ animationDelay: '220ms' }} aria-label="Novena de Navidad">
+    <div className="brut relative overflow-hidden rounded-2xl bg-blue p-5 text-white">
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="star-glow pointer-events-none absolute right-4 top-4 size-16 text-sun lg:size-20"><path fill="currentColor" d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
+      <p className="relative text-[13px] font-bold uppercase tracking-wide text-sun">{before ? `Empieza el 16 de diciembre` : `Día ${nd} de 9 · ${+md.slice(3)} de diciembre`}</p>
+      <h2 className="display relative mt-1 pr-16 text-[2.2rem] leading-[.95] lg:text-[2.6rem]">Novena de Navidad</h2>
+      <p className="relative mt-2 max-w-[34ch] pr-14 text-[15px] sm:pr-0 leading-snug text-[#dfe3ff]">{before
+        ? `Nueve días para preparar el corazón antes de Nochebuena. ${left === 1 ? 'Empieza mañana.' : `Faltan ${left} días.`}`
+        : <>Hoy: <b className="font-bold text-white">{NOVENA[nd - 1].title}</b> ({NOVENA[nd - 1].reference})</>}</p>
+      <div className="relative mt-4 flex gap-1.5" aria-label={`${done.size} de 9 días rezados`}>{NOVENA.map((x) => <span key={x.day} className={`h-2 flex-1 rounded-full ${done.has(x.day) ? 'bg-sun' : x.day === nd ? 'bg-white/70' : 'bg-white/20'}`} />)}</div>
+      <div className="relative mt-4 flex flex-wrap items-center gap-2.5">
+        {before ? <>
+          <button onClick={() => { downloadNovena('21:00'); setAviso(true); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-sun px-4 text-[15.5px] font-extrabold text-[#111] shadow-[3px_3px_0_#111]"><Icon name="bell" size={18} />Avísame cada día</button>
+          <Link to="/adviento/novena" className="inline-flex min-h-12 items-center px-2 text-[15px] font-bold underline decoration-sun decoration-2 underline-offset-4">Ver la novena</Link>
+        </> : <>
+          <Link to={`/adviento/novena/${nd}`} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-sun px-4 text-[15.5px] font-extrabold text-[#111] shadow-[3px_3px_0_#111]">{todayDone ? <><Icon name="check" size={18} />Rezado hoy · volver a leer</> : <><Icon name="pray" size={18} />Rezar el día {nd}</>}</Link>
+          {pending > (todayDone ? 0 : 1) && <Link to="/adviento/novena" className="inline-flex min-h-12 items-center px-2 text-[14.5px] font-bold underline decoration-sun decoration-2 underline-offset-4">Te quedan días atrasados</Link>}
+        </>}
+      </div>
+      {aviso && <p className="relative mt-3 text-[13.5px] text-[#dfe3ff]" role="status">Abre el archivo y pulsa «Añadir todo»: te avisará cada día a las 21:00. Puedes cambiar la hora en la novena.</p>}
+    </div>
   </section>;
 }
 
@@ -90,6 +123,7 @@ export function AdventScreen() {
         <ListenButton className="mt-3" id={`adv.${s?.year}.${current?.week ?? 'nav'}`} title={christ ? 'Vela de Cristo' : `Vela de la ${info.name.toLowerCase()}`} text={`${info.reference}.\n${info.text}\n${info.prayer}`} />
       </Section>
     </section>}
+    <NovenaCard className="mt-10" />
     {!s && <Notice>La corona se enciende el primer domingo de Adviento. Mientras tanto, puedes preparar la novena y las felicitaciones.</Notice>}
 
     <Section title="Las velas">
@@ -117,6 +151,10 @@ export function AdventScreen() {
 // ---------- Novena ----------
 const NONE: number[] = [];
 const year = () => String(new Date().getFullYear());
+function downloadNovena(time: string) {
+  const blob = new Blob([novenaIcs(+year(), time)], { type: 'text/calendar' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'novena-de-navidad.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 const markDay = (n: number, on: boolean) => {
   const all = { ...(getState().novena ?? {}) }, y = year(), set = new Set(all[y] ?? []);
   if (on) set.add(n); else set.delete(n);
@@ -125,10 +163,7 @@ const markDay = (n: number, on: boolean) => {
 
 export function NovenaScreen() {
   const done = new Set(useStore((st) => st.novena?.[year()]) ?? NONE), nd = novenaDay(), [time, setTime] = useState('21:00'), [added, setAdded] = useState(false);
-  const addToCalendar = () => {
-    const blob = new Blob([novenaIcs(+year(), time)], { type: 'text/calendar' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'novena-de-navidad.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); setAdded(true);
-  };
+  const addToCalendar = () => { downloadNovena(time); setAdded(true); };
   return <Page title="Novena de Navidad" back="/adviento" subtitle="Nueve días para preparar el corazón, del 16 al 24 de diciembre">
     <div className="flex items-center gap-1.5" aria-label={`${done.size} de 9 días rezados`}>{NOVENA.map((d) => <span key={d.day} className={`h-2.5 flex-1 rounded-full ${done.has(d.day) ? 'bg-pop' : 'bg-surface'}`} />)}</div>
     <p className="mt-2 text-[14px] text-muted">{done.size === 9 ? '¡Has rezado la novena completa!' : `${done.size} de 9 días rezados.`}</p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { NovenaCard } from './Advent.tsx';
 import { Button, Chip, FavoriteButton, Icon, Link, List, Notice, Page, Paragraphs, Row, Section, ShareButton, Tile } from '../components/ui.tsx';
 import { CATEGORIES, MYSTERIES, PRAYERS, chapletSteps, mysteriesOfDay, rosarySteps, type Step } from '../data/prayers.ts';
 import { logActivity, setState, useStore, getState } from '../lib/store.ts';
@@ -10,6 +11,7 @@ import type { Examen } from '../lib/store.ts';
 export function PrayerHome() {
   const key = mysteriesOfDay(new Date().getDay()), m = MYSTERIES[key];
   return <Page wide title="Oración">
+    <NovenaCard className="mb-5" />
     <Link to="/oracion/rosario" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
       <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-6 -top-6 size-40 opacity-25" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return <circle key={i} cx={60 + 48 * Math.cos(a)} cy={60 + 48 * Math.sin(a)} r={i % 5 === 0 ? 4.5 : 3} fill="currentColor" />; })}</svg>
       <span className="relative"><span className="block text-[13px] font-bold opacity-80">Hoy, {m.name.toLowerCase()}</span><span className="display mt-1.5 block text-[2.3rem]">Rezar el rosario</span></span>

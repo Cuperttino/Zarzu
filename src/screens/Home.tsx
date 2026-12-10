@@ -1,7 +1,7 @@
 import { CountdownStrip, MyParishCard, PopeIntention, SaintCongrats } from './Extras.tsx';
 import { useEffect, useState } from 'react';
 import { GodSpeaksEntry } from './GodSpeaks.tsx';
-import { AdventCard } from './Advent.tsx';
+import { AdventCard, NovenaCard } from './Advent.tsx';
 import { BelenBanner } from '../components/Belen.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
@@ -76,6 +76,7 @@ export function Home() {
     </button>
 
     <GodSpeaksEntry />
+    <NovenaCard compact />
     <AdventCard />
 
     <SaintCongrats />
