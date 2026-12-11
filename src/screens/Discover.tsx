@@ -113,13 +113,13 @@ export function SaintsScreen() {
 }
 interface Wiki { title: string; extract: string; image: string | null; url: string }
 /** Fiestas de varios santos a la vez que tienen un artículo propio en Wikipedia. */
-const WIKI_TITLE: Record<string, string> = { 'Santos Miguel, Gabriel y Rafael': 'Miguel arcángel' };
+const WIKI_TITLES: Record<string, string[]> = { 'Santos Miguel, Gabriel y Rafael': ['Miguel arcángel', 'Gabriel arcángel', 'Rafael arcángel'] };
 /** Palabras que indican que el artículo trata de un santo (y no de una ciudad, un futbolista o una calle con su nombre). */
 const HOLY = /\b(santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(es)?|obispo|papa|presbitero|sacerdote|religios[oa]|monje|monja|fraile|apostol(es)?|evangelista|virgen|canoniza\w*|venerad[oa]|iglesia catolica|doctor de la iglesia|ermitan[oa]|abad(esa)?|misioner[oa]|angel(es)?)\b/;
 async function wikipedia(name: string): Promise<Wiki | null> {
   const group = / y /.test(name) && /^(santos|santas)\b/i.test(name);
   // «San Juan, apóstol» → «San Juan»; pero en «Santos Miguel, Gabriel y Rafael» la coma separa nombres y no se corta.
-  const clean = WIKI_TITLE[name] ?? (group ? name.replace(/,/g, '') : name.replace(/,.*$/, ''));
+  const clean = group ? name.replace(/,/g, '') : name.replace(/,.*$/, '');
   const url = `https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=5&gsrsearch=${encodeURIComponent(clean)}&prop=extracts|pageimages|info&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url`;
   const r = await fetch(url); if (!r.ok) throw new Error('wiki');
   const pages = Object.values((await r.json()).query?.pages ?? {}) as { index: number; title: string; extract?: string; thumbnail?: { source: string }; fullurl: string }[];
@@ -132,12 +132,16 @@ async function wikipedia(name: string): Promise<Wiki | null> {
   return p ? { title: p.title, extract: p.extract!, image: p.thumbnail?.source ?? null, url: p.fullurl } : null;
 }
 export function SaintDetail({ name }: { name: string }) {
-  const bio = findBio(name), wiki = usePromise(() => wikipedia(bio?.name ?? name), [name]);
+  const bio = findBio(name), key = bio?.name ?? name, queries = WIKI_TITLES[key] ?? [key];
+  const wikis = usePromise(() => Promise.all(queries.map((q) => wikipedia(q).catch(() => null))), [name]);
+  const found = (wikis.data ?? []).filter((w): w is Wiki => !!w), wiki = { data: found[0] ?? null, loading: wikis.loading };
   return <Page title={bio?.name ?? name} back="/descubrir/santos" right={<span><FavoriteButton fav={{ kind: 'saint', id: name, title: name, link: `/descubrir/santos/${encodeURIComponent(name)}` }} /></span>}>
     {wiki.data?.image && <img src={wiki.data.image} alt={wiki.data.title} className="rise mb-5 max-h-96 w-full rounded-2xl bg-surface object-cover object-top" />}
     {bio && <><p className="text-[13.5px] text-muted">{bio.dates}. Fiesta: {bio.feast}.{bio.patron ? ` Patrón de ${bio.patron}.` : ''}</p><p className="reading mt-3">{bio.bio}</p></>}
     {wiki.loading && !bio && <Spinner label="Buscando la biografía…" />}
-    {wiki.data && <Section title={bio ? 'En Wikipedia' : undefined}><p className="reading whitespace-pre-line">{wiki.data.extract}</p><p className="mt-3 text-xs text-muted">Texto de <a className="underline" target="_blank" rel="noreferrer" href={wiki.data.url}>Wikipedia: {wiki.data.title}</a>, bajo licencia CC BY-SA.</p></Section>}
+    {found.map((w, k) => <Section key={w.url} title={found.length > 1 ? w.title : bio ? 'En Wikipedia' : undefined}>
+      {k > 0 && w.image && <img src={w.image} alt={w.title} className="mb-4 max-h-80 w-full rounded-2xl bg-surface object-cover object-top" />}
+      <p className="reading whitespace-pre-line">{w.extract}</p><p className="mt-3 text-xs text-muted">Texto de <a className="underline" target="_blank" rel="noreferrer" href={w.url}>Wikipedia: {w.title}</a>, bajo licencia CC BY-SA.</p></Section>)}
     {!bio && !wiki.loading && !wiki.data && <Notice>No tenemos una biografía contrastada de {name}. <a className="text-gold underline" target="_blank" rel="noreferrer" href={`https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`}>Buscar en Wikipedia</a></Notice>}
     {QUOTES.filter((q) => bio && q.author.includes(bio.name)).map((q) => <figure key={q.text} className="mt-6 border-l-2 border-gold pl-4"><blockquote className="scripture text-[1.2rem] leading-[1.3]">{q.text}</blockquote><figcaption className="mt-1 text-sm text-muted">{q.source}</figcaption></figure>)}
   </Page>;
