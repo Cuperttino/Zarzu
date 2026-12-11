@@ -112,13 +112,23 @@ export function SaintsScreen() {
   </Page>;
 }
 interface Wiki { title: string; extract: string; image: string | null; url: string }
+/** Fiestas de varios santos a la vez que tienen un artículo propio en Wikipedia. */
+const WIKI_TITLE: Record<string, string> = { 'Santos Miguel, Gabriel y Rafael': 'Arcángel' };
+/** Palabras que indican que el artículo trata de un santo (y no de una ciudad, un futbolista o una calle con su nombre). */
+const HOLY = /\b(santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(es)?|obispo|papa|presbitero|sacerdote|religios[oa]|monje|monja|fraile|apostol(es)?|evangelista|virgen|canoniza\w*|venerad[oa]|iglesia catolica|doctor de la iglesia|ermitan[oa]|abad(esa)?|misioner[oa]|angel(es)?)\b/;
 async function wikipedia(name: string): Promise<Wiki | null> {
-  const clean = name.replace(/,.*$/, '');
-  const url = `https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=3&gsrsearch=${encodeURIComponent(clean)}&prop=extracts|pageimages|info&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url`;
+  const group = / y /.test(name) && /^(santos|santas)\b/i.test(name);
+  // «San Juan, apóstol» → «San Juan»; pero en «Santos Miguel, Gabriel y Rafael» la coma separa nombres y no se corta.
+  const clean = WIKI_TITLE[name] ?? (group ? name.replace(/,/g, '') : name.replace(/,.*$/, ''));
+  const url = `https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=5&gsrsearch=${encodeURIComponent(clean)}&prop=extracts|pageimages|info&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url`;
   const r = await fetch(url); if (!r.ok) throw new Error('wiki');
   const pages = Object.values((await r.json()).query?.pages ?? {}) as { index: number; title: string; extract?: string; thumbnail?: { source: string }; fullurl: string }[];
-  const words = fold(clean).split(/\s+/).filter((w) => w.length > 3 && !['santo', 'santa', 'beato', 'beata'].includes(w));
-  const p = pages.sort((a, b) => a.index - b.index).find((x) => x.extract && words.length && words.every((w) => fold(x.title + ' ' + x.extract!.slice(0, 200)).includes(w)));
+  const words = fold(clean).split(/\s+/).filter((w) => w.length > 3 && !['santo', 'santa', 'santos', 'santas', 'beato', 'beata'].includes(w));
+  const p = pages.sort((a, b) => a.index - b.index).find((x) => {
+    if (!x.extract) return false;
+    const head = fold(x.title + ' ' + x.extract.slice(0, 400));
+    return words.length > 0 && words.every((w) => head.includes(w)) && HOLY.test(head);
+  });
   return p ? { title: p.title, extract: p.extract!, image: p.thumbnail?.source ?? null, url: p.fullurl } : null;
 }
 export function SaintDetail({ name }: { name: string }) {
