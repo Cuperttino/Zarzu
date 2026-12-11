@@ -113,7 +113,7 @@ export function SaintsScreen() {
 }
 interface Wiki { title: string; extract: string; image: string | null; url: string }
 /** Fiestas de varios santos a la vez que tienen un artículo propio en Wikipedia. */
-const WIKI_TITLE: Record<string, string> = { 'Santos Miguel, Gabriel y Rafael': 'Arcángel' };
+const WIKI_TITLE: Record<string, string> = { 'Santos Miguel, Gabriel y Rafael': 'Miguel arcángel' };
 /** Palabras que indican que el artículo trata de un santo (y no de una ciudad, un futbolista o una calle con su nombre). */
 const HOLY = /\b(santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(es)?|obispo|papa|presbitero|sacerdote|religios[oa]|monje|monja|fraile|apostol(es)?|evangelista|virgen|canoniza\w*|venerad[oa]|iglesia catolica|doctor de la iglesia|ermitan[oa]|abad(esa)?|misioner[oa]|angel(es)?)\b/;
 async function wikipedia(name: string): Promise<Wiki | null> {
