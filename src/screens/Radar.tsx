@@ -7,6 +7,7 @@ import { geocode } from './Temples.tsx';
 import type { Place } from '../../server/places.ts';
 import type { Adoration, MisasChurch, MisasResult } from '../../server/misas.ts';
 import { ParishButton } from './Extras.tsx';
+import { SealButton } from './Pasaporte.tsx';
 import { addDays, longDate, today } from '../lib/dates.ts';
 
 type Geo = { lat: number; lon: number; name: string };
@@ -229,7 +230,7 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
       : adorations.some(([, l]) => l.some((a) => a.type === 'perpetua')) ? <p className="mt-4 rounded-xl bg-surface p-3 text-[14.5px]"><b className="font-semibold">Adoración perpetua.</b> El Santísimo está expuesto día y noche. Conviene confirmar el horario de acceso a la capilla.</p>
       : adorations.map(([day, list]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
         <ul className="mt-1.5 space-y-1.5">{list.map((a) => <li key={a.begin + a.end + a.note} className={`rounded-xl px-3 py-2 text-[14.5px] ${past(day, a.end === '00:00' ? '23:59' : a.end) ? 'bg-surface text-muted line-through' : 'bg-pop-soft'}`}><b className="tabular font-semibold">{a.begin}–{a.end}</b> {ADOR_LABEL[a.type]}{a.note ? `, ${a.note}` : ''}</li>)}</ul></div>)}
-    {mode === 'misa' && <ParishButton church={m} />}
+    {mode === 'misa' && <div className="flex flex-wrap items-center"><ParishButton church={m} /><SealButton church={{ id: `m${m.id}`, name: m.name, town: m.town, address: m.address, lat: m.lat, lon: m.lon }} /></div>}
     <div className="mt-5 flex flex-wrap gap-2">
       <a href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lon}`} target="_blank" rel="noopener"><Button><Icon name="route" size={18} />Cómo llegar</Button></a>
       {p?.phone && <a href={`tel:${p.phone.replace(/\s/g, '')}`}><Button kind="ghost"><Icon name="phone" size={18} />Llamar</Button></a>}

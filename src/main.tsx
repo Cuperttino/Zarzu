@@ -14,6 +14,10 @@ import { DiscoverHome, NewsScreen, CalendarScreen, SaintsScreen, SaintDetail, Qu
 import { AdventScreen, NovenaScreen, NovenaDayScreen, GreetingScreen } from './screens/Advent.tsx';
 import { TemplesScreen } from './screens/Temples.tsx';
 import { RadarScreen } from './screens/Radar.tsx';
+import { PassportScreen } from './screens/Pasaporte.tsx';
+import { WallpaperScreen } from './screens/Wallpaper.tsx';
+import { PlanScreen } from './screens/Plan.tsx';
+import { WelcomeLayer, NewsScreenList } from './components/Welcome.tsx';
 import { BadgesScreen, BadgeCelebration } from './screens/Badges.tsx';
 import { JournalScreen, MySaintScreen } from './screens/Extras.tsx';
 import { ProfileHome, AuthScreen, SettingsScreen, FavoritesScreen, StatsScreen, HistoryScreen, PrivacyScreen, AdminScreen, PasswordScreen } from './screens/Profile.tsx';
@@ -28,6 +32,8 @@ function Router({ path }: { path: string }): ReactNode {
     case 'biblia':
       if (seg[1] === 'buscar') return <BibleSearch initial={q.get('q') ?? ''} />;
       if (seg[1] === 'versiculos') return <VerseHistory />;
+      if (seg[1] === 'fondo') return <WallpaperScreen />;
+      if (seg[1] === 'plan') return <PlanScreen />;
       if (seg[1] && seg[2]) return <BibleReader code={seg[1]} chapter={+seg[2]} verse={q.get('v') ? +q.get('v')! : undefined} />;
       if (seg[1]) return <BibleBook code={seg[1]} />;
       return <BibleHome />;
@@ -51,6 +57,8 @@ function Router({ path }: { path: string }): ReactNode {
     case 'perfil':
       if (seg[1] === 'entrar') return <AuthScreen />;
       if (seg[1] === 'ajustes') return <SettingsScreen />;
+      if (seg[1] === 'pasaporte') return <PassportScreen />;
+      if (seg[1] === 'novedades') return <NewsScreenList />;
       if (seg[1] === 'favoritos') return <FavoritesScreen />;
       if (seg[1] === 'estadisticas') return <StatsScreen />;
       if (seg[1] === 'insignias') return <BadgesScreen />;
@@ -115,6 +123,7 @@ function App() {
     <NarratorBar />
     <Onboarding />
     <BadgeCelebration />
+    <WelcomeLayer />
   </div>;
 }
 

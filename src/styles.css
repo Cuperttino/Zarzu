@@ -281,3 +281,56 @@ html[data-navidad] .xmas-only { display: block; }
 html[data-navidad] .tab-pill span { position: relative; }
 html[data-navidad] .tab-pill span::after { content: '✦'; position: absolute; top: -9px; right: -4px; font-size: 13px; color: #a35a00; text-shadow: 0 0 4px #fff6c2; }
 html[data-navidad] .mark-star { fill: var(--gold); }
+
+/* ---------- Pasaporte de iglesias ---------- */
+.pp-book { perspective: 2200px; }
+.pp-cover { background: radial-gradient(120% 90% at 30% 20%, #6b1b2b 0%, #4a1020 55%, #2e0913 100%); box-shadow: inset 0 0 0 2px #2a0710, inset 7px 0 10px -4px rgba(0,0,0,.55), 0 18px 34px -14px rgba(0,0,0,.6);
+  background-blend-mode: multiply; }
+.pp-cover::after { content: ''; position: absolute; inset: 14px; border: 1.5px solid rgba(226,184,94,.55); border-radius: 8px; pointer-events: none; }
+.pp-cover::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: .35; mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.pp-foil { background: linear-gradient(100deg, #b8862c 0%, #f6dc8c 35%, #c99a3c 55%, #fbe7a6 75%, #b8862c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
+.pp-foil-fill { color: #e7c46e; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
+.pp-emblem { border: 2px solid rgba(226,184,94,.7); box-shadow: 0 0 0 6px rgba(0,0,0,.12), inset 0 0 0 5px rgba(226,184,94,.25); }
+.pp-paper { background-color: #fbf4e2;
+  background-image: repeating-radial-gradient(circle at 50% 120%, transparent 0 9px, rgba(160,130,70,.07) 9px 10px), repeating-linear-gradient(115deg, transparent 0 13px, rgba(160,130,70,.05) 13px 14px);
+  box-shadow: inset 10px 0 14px -10px rgba(70,50,20,.35), 0 18px 34px -16px rgba(0,0,0,.55); }
+.pp-paper-back { background: #f6edd6; box-shadow: inset -10px 0 14px -10px rgba(70,50,20,.35); border-radius: 14px 6px 6px 14px; }
+.pp-endpaper { background: #3a0d16 repeating-linear-gradient(45deg, rgba(226,184,94,.08) 0 2px, transparent 2px 9px); border-radius: 16px 10px 10px 16px; }
+.pp-stack { position: absolute; inset: 3px -5px -4px 3px; border-radius: 6px 14px 14px 6px; background: repeating-linear-gradient(90deg, #efe3c4 0 1px, #e2d3ae 1px 2px); box-shadow: 0 16px 30px -14px rgba(0,0,0,.5); }
+.pp-stack-closed { inset: 2px -3px -3px 2px; background: #2e0913; }
+.pp-leaf { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; z-index: 2; animation-timing-function: cubic-bezier(.42,.03,.25,1); animation-fill-mode: forwards; }
+.pp-turn-fwd { animation-name: pp-turn-fwd; }
+.pp-turn-back { animation-name: pp-turn-back; }
+@keyframes pp-turn-fwd { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
+@keyframes pp-turn-back { from { transform: rotateY(-180deg); } to { transform: rotateY(0deg); } }
+.pp-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pp-face-back { transform: rotateY(180deg); }
+.pp-shade { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); opacity: 0; }
+.pp-turn-fwd .pp-shade, .pp-turn-back .pp-shade { animation: pp-shade .7s ease-in-out both; }
+@keyframes pp-shade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.sello { overflow: visible; mix-blend-mode: multiply; }
+
+/* Animación del sello */
+.pp-ceremony-page { filter: drop-shadow(0 30px 40px rgba(0,0,0,.5)); }
+.pp-page-shake { animation: pp-shake .3s .92s ease-out both, pp-page-in .45s ease-out; }
+@keyframes pp-page-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes pp-shake { 0% { transform: translate(0,0); } 25% { transform: translate(0,3px) scale(.992); } 50% { transform: translate(-1.5px,-1px); } 75% { transform: translate(1px,1px); } 100% { transform: none; } }
+.pp-tool { z-index: 3; transform-origin: 50% 100%; animation: pp-tool 2.2s cubic-bezier(.3,.7,.3,1) both; filter: drop-shadow(0 14px 14px rgba(0,0,0,.35)); }
+@keyframes pp-tool {
+  0% { transform: translateY(-120%) rotate(-9deg); opacity: 0; }
+  12% { opacity: 1; }
+  24% { transform: translateY(-26%) rotate(2deg); }
+  34% { transform: translateY(-34%) rotate(0deg); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+  42% { transform: translateY(2%) scale(1.02, .93); }
+  46% { transform: translateY(1%) scale(1, .95); }
+  58% { transform: translateY(1%) scale(1, .95); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  70% { transform: translateY(-30%) scale(1); opacity: 1; }
+  100% { transform: translateY(-160%) rotate(7deg); opacity: 0; }
+}
+.pp-tool-shadow { z-index: 2; background: radial-gradient(closest-side, rgba(0,0,0,.45), rgba(0,0,0,0)); animation: pp-tool-shadow 2.2s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes pp-tool-shadow { 0% { opacity: 0; transform: scale(1.8); } 24% { opacity: .35; transform: scale(1.25); } 34% { opacity: .3; transform: scale(1.35); } 42%, 58% { opacity: .75; transform: scale(.95); } 70% { opacity: .35; transform: scale(1.3); } 100% { opacity: 0; transform: scale(1.9); } }
+.pp-mark { z-index: 1; opacity: 0; animation: pp-ink .5s .92s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pp-ink { 0% { opacity: 0; transform: scale(1.07); filter: blur(1.6px); } 30% { opacity: 1; } 100% { opacity: 1; transform: scale(1); filter: blur(0); } }
+.pp-speck { z-index: 1; opacity: 0; translate: -50% -50%; animation: pp-speck .55s .93s ease-out both; }
+@keyframes pp-speck { 0% { opacity: .9; transform: translate(0,0) scale(.4); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }

@@ -1,0 +1,14 @@
+// «Novedades de Zarzu»: cada vez que se publiquen funciones nuevas, se añade una entrada ARRIBA del todo con un id nuevo.
+// Los usuarios que ya usaban la app la verán una vez al abrirla; los nuevos no (a ellos se les enseña el tour).
+export interface NewsItem { icon: string; title: string; text: string; to: string }
+export interface Release { id: string; date: string; items: NewsItem[] }
+
+export const RELEASES: Release[] = [
+  { id: '2026-12-pasaporte', date: '2026-12-11', items: [
+    { icon: 'passport', title: 'Pasaporte de iglesias', text: 'Sella las iglesias en las que has estado y hojea tu pasaporte página a página.', to: '/perfil/pasaporte' },
+    { icon: 'calendar', title: 'Leer la Biblia entera', text: 'Un plan de 6 meses a 3 años, con la Biblia de Zarzu o con tu Biblia de papel.', to: '/biblia/plan' },
+    { icon: 'image', title: 'Fondo de pantalla', text: 'Un versículo del evangelio del domingo, o el que tú elijas, en tu pantalla de bloqueo.', to: '/biblia/fondo' },
+    { icon: 'compass', title: 'Tour por la app', text: 'Un repaso rápido de todo lo que tiene Zarzu. Está en Ajustes siempre que quieras.', to: '/perfil/ajustes?tour=1' },
+  ] },
+];
+export const LATEST = RELEASES[0].id;

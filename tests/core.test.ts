@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -316,4 +316,37 @@ test('corona de Adviento: las velas encendidas se sincronizan (gana la más reci
   const a = doc({ corona: { '2026': [1, 2] }, rev: { corona: 200 } }), b = doc({ corona: { '2026': [1] }, rev: { corona: 100 } });
   assert.deepEqual(mergeDocs(a, b).corona, { '2026': [1, 2] });
   assert.deepEqual(mergeDocs(b, a).corona, { '2026': [1, 2] });
+});
+
+import { chapters as planChapters, endFor, readingFor, progress as planProgress, ranges } from '../src/lib/readingPlan.ts';
+import { readFileSync } from 'node:fs';
+import { addDays as plusDays } from '../src/lib/dates.ts';
+import { shortName } from '../src/lib/pasaporte.ts';
+test('plan de lectura: leyendo lo de cada día se termina la Biblia justo a tiempo', () => {
+  const books = JSON.parse(readFileSync('public/data/books.json', 'utf8')).books, all = planChapters(books);
+  for (const order of ['biblia', 'mixto'] as const) for (const months of [6, 12, 36]) {
+    const start = '2027-01-01', plan = { start, end: endFor(start, months), order, mode: 'papel' as const, read: {} as Record<string, string> };
+    let day = start, guard = 0;
+    while (day <= plan.end && guard++ < 2000) { const list = readingFor(plan, all, day); assert.ok(list.length > 0 || planProgress(plan, all, day).finished, `día ${day} vacío`); for (const c of list) plan.read[c.key] = day; day = plusDays(day, 1); }
+    assert.equal(Object.keys(plan.read).length, all.length, `${order} ${months}: todos los capítulos`);
+  }
+  assert.equal(endFor('2027-01-01', 12), '2027-12-31');
+  assert.deepEqual(ranges(all.slice(0, 3)), ['Génesis 1–3']);
+});
+test('plan de lectura: si te retrasas, lo que falta se reparte y sigue acabando a tiempo', () => {
+  const books = JSON.parse(readFileSync('public/data/books.json', 'utf8')).books, all = planChapters(books);
+  const plan = { start: '2027-01-01', end: endFor('2027-01-01', 12), order: 'biblia' as const, mode: 'app' as const, read: {} as Record<string, string> };
+  const first = readingFor(plan, all, '2027-01-01').length, later = readingFor(plan, all, '2027-07-01').length;
+  assert.ok(later > first, 'a mitad de año sin leer nada, toca más cada día');
+  assert.ok(planProgress(plan, all, '2027-07-01').ahead < -150);
+});
+test('pasaporte: nombres cortos y sincronización de sellos', () => {
+  assert.equal(shortName('Parroquia de San Agustín'), 'San Agustín');
+  assert.equal(shortName('Iglesia de Nuestra Señora de las Angustias'), 'N.ª S.ª de las Angustias');
+  assert.equal(shortName('Iglesia Mayor de la Encarnación'), 'Iglesia Mayor de la Encarnación');
+  const ch = { id: 'm1', name: 'X', town: 'Motril', lat: 0, lon: 0 };
+  const a = doc({ pasaporte: { v1: { id: 'v1', date: '2026-12-01', updated: '2026-12-01T10:00:00Z', church: ch } } });
+  const b = doc({ pasaporte: { v1: { id: 'v1', date: '2026-12-01', updated: '2026-12-02T10:00:00Z', church: ch, removed: true }, v2: { id: 'v2', date: '2026-12-02', updated: '2026-12-02T10:00:00Z', church: ch } } });
+  const m = mergeDocs(a, b).pasaporte;
+  assert.equal(m.v1.removed, true); assert.ok(m.v2);
 });

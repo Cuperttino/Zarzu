@@ -5,9 +5,9 @@
 // - Diario: por día gana la versión editada más tarde; una entrada borrada queda con texto vacío.
 import type { State } from './store.ts';
 
-export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona'] as const;
+export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
 export type Scalar = (typeof SCALARS)[number];
-export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'rev'>;
+export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'pasaporte' | 'rev'>;
 
 export const favKey = (f: { kind: string; id: string }) => `${f.kind}:${f.id}`;
 const actKey = (a: { kind: string; ref: string; day: string }) => `${a.kind}:${a.ref}:${a.day}`;
@@ -15,7 +15,7 @@ const byDayDesc = (a: { day: string }, b: { day: string }) => b.day.localeCompar
 
 export function toDoc(s: State): Doc {
   const d = {} as Doc;
-  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
+  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'pasaporte', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
   return d;
 }
 
@@ -45,6 +45,13 @@ export function mergeDocs(local: Doc, remote: Partial<Doc>): Doc {
   const x = { ...(local.examenes ?? {}) };
   for (const [id, e] of Object.entries(remote.examenes ?? {})) if (!x[id] || e.updated > x[id].updated) x[id] = e;
   out.examenes = x;
+  // Pasaporte: por visita gana el cambio más reciente (un sello quitado queda marcado para que no vuelva).
+  const ps = { ...(local.pasaporte ?? {}) };
+  for (const [id, v] of Object.entries(remote.pasaporte ?? {})) if (!ps[id] || v.updated > ps[id].updated) ps[id] = v;
+  out.pasaporte = ps;
+  // Plan de lectura: si es el mismo plan en los dos lados, se juntan los capítulos leídos.
+  const lp = local.plan, rp = remote.plan;
+  if (lp && rp && lp.start === rp.start && out.plan) out.plan = { ...out.plan, read: { ...rp.read, ...lp.read } };
   out.badgesSeen = local.badgesSeen || remote.badgesSeen ? [...new Set([...(local.badgesSeen ?? []), ...(remote.badgesSeen ?? [])])] : null;
   return out;
 }

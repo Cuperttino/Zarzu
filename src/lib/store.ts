@@ -26,6 +26,14 @@ export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
   { id: 'naranja', label: 'Naranja', swatch: '#ff6a1f' }, { id: 'violeta', label: 'Violeta', swatch: '#9b6bff' },
 ];
 
+/** Pasaporte de iglesias: un sello por visita que el usuario declara (nunca automático). */
+export interface Visit {
+  id: string; date: ISODate; updated: string; removed?: boolean;
+  church: { id: string; name: string; town: string; address?: string; lat: number; lon: number };
+}
+/** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
+export interface ReadingPlan { start: ISODate; end: ISODate; order: 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
+
 export interface State {
   name: string; onboarded: boolean;
   settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent; /** Tema navideño: automático (8 dic – 6 ene) o desactivado. */ navidad?: 'auto' | 'off' };
@@ -50,6 +58,14 @@ export interface State {
   novena: Record<string, number[]>;
   /** Corona de Adviento: semanas (1 a 4) cuya vela se ha encendido, por año. */
   corona: Record<string, number[]>;
+  /** Pasaporte de iglesias: visitas por id. */
+  pasaporte: Record<string, Visit>;
+  /** Plan de lectura de la Biblia (o ninguno). */
+  plan: ReadingPlan | null;
+  /** Última versión de «Novedades de Zarzu» que ha visto el usuario (null: aún ninguna). */
+  newsSeen: string | null;
+  /** El tour por la app está pendiente de mostrarse (usuario recién llegado). Solo en este dispositivo. */
+  tourPending?: boolean;
   rev: Record<string, number>;
   /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
   favGone: Record<string, number>;
@@ -57,13 +73,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;

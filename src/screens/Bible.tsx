@@ -1,3 +1,4 @@
+import { PlanChapterEnd } from './Plan.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, FavoriteButton, Icon, Input, Link, Notice, Page, Row, Section, ShareButton, Spinner, Tile } from '../components/ui.tsx';
 import { downloadAll, loadBook, loadIndex, parseReference, searchBible, type BookMeta, type SearchHit } from '../lib/bible.ts';
@@ -22,6 +23,8 @@ export function BibleHome() {
       {lastBook && last ? <Tile to={`/biblia/${last.book}/${last.c}`} icon="book" title={`${lastBook.name} ${last.c}`} sub="Seguir leyendo" />
         : <Tile to="/biblia/MAT/1" icon="book" title="San Mateo" sub="Empieza por aquí" />}
       <Tile to="/biblia/versiculos" icon="pray" title="Versículos" sub="Tu historial" />
+      <Tile to="/biblia/plan" icon="calendar" title="Leer la Biblia entera" sub="Tu plan de lectura" />
+      <Tile to="/biblia/fondo" icon="image" title="Fondo de pantalla" sub="Con un versículo" />
     </div>
     {idx.loading && <Spinner />}
     {idx.error && <Notice tone="error">No se ha podido abrir la Biblia. Comprueba tu conexión.</Notice>}
@@ -56,14 +59,15 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
     <ListenButton className="mb-5" id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
     <div className="reading max-w-[34em]">{Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([n, t]) => <span key={n} ref={+n === verse ? (e) => { target.current = e; } : undefined} onClick={() => setSel(sel === +n ? null : +n)} className={`cursor-pointer rounded transition-colors ${sel === +n ? 'bg-pop-soft' : ''}`}><sup className="mr-0.5 font-sans text-[.58em] font-semibold text-gold">{n}</sup>{t} </span>)}</div>
   </> : book.loading ? <Spinner /> : <Notice tone="warn">{book.error ? 'No se ha podido abrir el capítulo. Comprueba tu conexión.' : 'Ese capítulo no existe.'}</Notice>;
-  const nav = <nav className="mt-10 flex items-center justify-between gap-2 border-t border-line pt-4 text-[14.5px] font-medium">
+  const nav = <><PlanChapterEnd code={code} chapter={chapter} /><nav className="mt-10 flex items-center justify-between gap-2 border-t border-line pt-4 text-[14.5px] font-medium">
     {chapter > 1 ? <Link to={`/biblia/${code}/${chapter - 1}`} className="flex min-h-11 items-center gap-1 text-gold"><Icon name="back" size={16} />Capítulo {chapter - 1}</Link> : <span />}
     {meta && chapter < meta.chapters ? <Link to={`/biblia/${code}/${chapter + 1}`} className="flex min-h-11 items-center gap-1 text-gold">Capítulo {chapter + 1}<Icon name="chevron" size={16} /></Link> : <span />}
-  </nav>;
+  </nav></>;
   const bar = sel && vs?.[sel] && <div className={`sheet fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-ink py-1 pl-4 pr-1 text-paper shadow-[var(--shadow-float)] ${narr.status !== 'idle' ? 'bottom-[9.4rem] md:bottom-[6.6rem]' : 'bottom-[4.8rem] md:bottom-6'}`}>
     <span className="flex-1 truncate text-[14px] font-medium">{ref(sel)}</span>
     <FavoriteButton fav={{ kind: 'verse', id: `${code}.${chapter}.${sel}`, title: ref(sel), body: vs[sel], link: `/biblia/${code}/${chapter}?v=${sel}` }} />
     <ShareButton text={vs[sel]} reference={ref(sel)} />
+    <Link to={`/biblia/fondo?text=${encodeURIComponent(vs[sel])}&ref=${encodeURIComponent(ref(sel))}`} label="Usar como fondo de pantalla" className="press hoverable grid size-10 place-items-center rounded-full"><Icon name="image" size={20} /></Link>
     <button aria-label="Cerrar" className="grid size-11 place-items-center" onClick={() => setSel(null)}><Icon name="close" size={18} /></button>
   </div>;
   if (zen) return <div className="fixed inset-0 z-40 overflow-y-auto bg-paper px-6 py-12"><button aria-label="Salir del modo lectura" className="fixed right-3 top-3 grid size-11 place-items-center rounded-full bg-surface" onClick={() => setZen(false)}><Icon name="close" /></button><div className="mx-auto max-w-[36em]"><h1 className="mb-6 text-[1.6rem] font-semibold tracking-[-.02em]">{meta?.name} {chapter}</h1>{body}{nav}</div></div>;

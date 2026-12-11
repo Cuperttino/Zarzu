@@ -2,7 +2,7 @@ import { BADGES, earned, progressOf } from '../lib/badges.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { AccentPicker, Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemeToggle } from '../components/ui.tsx';
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
-import { pull, saveProfile, useStore, type Reminder } from '../lib/store.ts';
+import { pull, saveProfile, setState, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, downloadReminders, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
 import { addDays, fullDate, parse, shortDate, today } from '../lib/dates.ts';
 import { OfflineCard } from './Bible.tsx';
@@ -37,6 +37,7 @@ export function ProfileHome() {
     <List className="mt-6">
       <Row icon="heart" to="/perfil/favoritos" title="Favoritos" detail={favs.length === 1 ? '1 guardado' : `${favs.length} guardados`} />
       <Row icon="pen" to="/perfil/diario" title="Mi diario" detail="Solo lo ves tú" />
+      <PassportRow />
       <Row icon="saint" to="/perfil/santo" title="Tu santo" detail={mySaint ? mySaint.name : 'Elige tu santo'} />
       <Row icon="star" to="/perfil/insignias" title="Insignias" detail={`${earned(progressOf(act)).length} de ${BADGES.length} conseguidas`} />
       <Row icon="flame" to="/perfil/estadisticas" title="Estadísticas" detail="Tu lectura y tu oración" />
@@ -129,7 +130,12 @@ function CalendarReminders({ reminders, name }: { reminders: Reminder[]; name: s
 export function SettingsScreen() {
   const settings = useStore((s) => s.settings), name = useStore((s) => s.name), n = useStore((s) => s.notifications), place = useStore((s) => s.place), [msg, setMsg] = useState(''), session = useSession();
   const setReminder = (id: Reminder['id'], p: Partial<Reminder>) => saveProfile({ notifications: { ...n, reminders: n.reminders.map((r) => (r.id === id ? { ...r, ...p } : r)) } });
+  useEffect(() => { if (new URLSearchParams(location.search).get('tour')) setState({ tourPending: true }); }, []);
   return <Page title="Ajustes" back="/perfil">
+    <div className="mb-6 grid gap-2.5 sm:grid-cols-2">
+      <button onClick={() => setState({ tourPending: true })} className="brut press flex items-center gap-3 rounded-2xl bg-pop-soft p-4 text-left"><Icon name="compass" size={24} className="text-gold" /><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Tour por la app</b><span className="text-[13px] text-muted">Todo lo que tiene Zarzu, en un minuto</span></span></button>
+      <Link to="/perfil/novedades" className="brut press flex items-center gap-3 rounded-2xl bg-paper p-4"><Icon name="star" size={24} className="text-gold" /><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Novedades</b><span className="text-[13px] text-muted">Lo último que hemos añadido</span></span><Icon name="chevron" size={16} /></Link>
+    </div>
     <label className="block"><span className="text-[13px] font-medium text-muted">Tu nombre, para el saludo</span><Input className="mt-1" value={name} maxLength={40} onChange={(e) => saveProfile({ name: e.target.value })} /></label>
     <Section title="Apariencia">
       <div className="flex gap-2">{([['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Como el móvil']] as const).map(([k, l]) => <Chip key={k} active={settings.theme === k} onClick={() => saveProfile({ settings: { ...settings, theme: k } })}>{l}</Chip>)}</div>
@@ -280,3 +286,8 @@ function Health() {
   return <ul className="mt-4">{rows.map(([l, ok]) => <li key={l} className="flex justify-between border-b border-line py-2.5 text-[15px]"><span>{l}</span><span className={ok ? 'text-ok' : 'text-danger'}>{ok ? 'Correcto' : 'Falla'}</span></li>)}</ul>;
 }
 void config;
+
+function PassportRow() {
+  const n = useStore((s) => Object.values(s.pasaporte ?? {}).filter((v) => !v.removed).length);
+  return <Row icon="passport" to="/perfil/pasaporte" title="Pasaporte de iglesias" detail={n ? `${n} ${n === 1 ? 'sello' : 'sellos'}` : 'Sella las iglesias que visitas'} />;
+}

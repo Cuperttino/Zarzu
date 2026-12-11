@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { welcomeBusy } from '../components/Welcome.tsx';
 import { Button, Icon, Page } from '../components/ui.tsx';
 import { navigate } from '../lib/app.ts';
 import { BADGES, earned, progressOf, type Badge } from '../lib/badges.ts';
@@ -36,7 +37,8 @@ export function BadgeCelebration() {
   const got = useMemo(() => earned(progressOf(act)).map((b) => b.id), [act]);
   useEffect(() => { if (seen === null) setState({ badgesSeen: got }); }, [seen, got]);
   const fresh = seen ? BADGES.filter((b) => got.includes(b.id) && !seen.includes(b.id)) : [];
-  if (!onboarded || !fresh.length) return null;
+  const busy = useStore((s) => welcomeBusy(s));
+  if (!onboarded || !fresh.length || busy) return null;
   const b = fresh[0];
   const close = () => setState({ badgesSeen: [...new Set([...(getState().badgesSeen ?? []), ...fresh.map((x) => x.id)])] });
   return <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-black/35 p-6 backdrop-blur-[6px]" role="dialog" aria-modal="true" aria-labelledby="badge-title" onClick={close}>

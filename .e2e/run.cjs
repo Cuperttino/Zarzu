@@ -70,7 +70,11 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   const browser = await chromium.launch();
   // Las insignias nuevas se celebran con un diálogo: se comprueba la primera y luego se cierran solas.
   let badgeShots = 0;
-  const badges = async (pg) => pg.addLocatorHandler(pg.getByText(/^Nuevas? insignias?$/), async () => { if (!badgeShots++) await pg.screenshot({ path: '.e2e/shots/20-insignia.png' }); await pg.getByRole('button', { name: '¡Gracias, Señor!' }).click(); });
+  const badges = async (pg) => {
+    await pg.addLocatorHandler(pg.getByText(/^Nuevas? insignias?$/), async () => { if (!badgeShots++) await pg.screenshot({ path: '.e2e/shots/20-insignia.png' }); await pg.getByRole('button', { name: '¡Gracias, Señor!' }).click(); });
+    await pg.addLocatorHandler(pg.getByRole('dialog', { name: 'Tour por la app' }), async () => { await pg.getByRole('dialog', { name: 'Tour por la app' }).getByRole('button', { name: 'Saltar' }).click(); });
+    await pg.addLocatorHandler(pg.getByRole('heading', { name: 'Lo nuevo de Zarzu' }), async () => { await pg.getByRole('button', { name: '¡Genial!' }).click(); });
+  };
   const c = await ctx(browser), p = await c.newPage(); await badges(p); const errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   const shot = (n) => p.screenshot({ path: `${OUT}/${n}.png` });
@@ -314,6 +318,24 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     await cA.close(); await cB.close();
   }
   ok(!errs.length, `sin errores de JavaScript ${errs.slice(0, 5).join(' | ')}`);
+  // Tour para el usuario nuevo, novedades para el de antes, pasaporte, plan de lectura y fondo de pantalla
+  { const cx = await ctx(browser), t = await cx.newPage();
+    await t.goto(BASE); await t.getByLabel('Tu nombre').fill('Ana'); await t.getByRole('button', { name: 'Empezar' }).click();
+    const tour = t.getByRole('dialog', { name: 'Tour por la app' }); await tour.waitFor(); ok(!(await t.getByRole('heading', { name: 'Lo nuevo de Zarzu' }).count()), 'usuario nuevo: tour y no novedades');
+    for (let k = 0; k < 8; k++) await tour.getByRole('button', { name: /Ver el tour|Siguiente|Empezar/ }).last().click();
+    await tour.waitFor({ state: 'detached' }); ok(true, 'tour completo');
+    await t.goto(`${BASE}/perfil/ajustes`); await t.getByRole('button', { name: /Tour por la app/ }).click(); await tour.waitFor(); await tour.getByRole('button', { name: 'Saltar' }).click(); await tour.waitFor({ state: 'detached' }); ok(true, 'tour desde ajustes');
+    await t.evaluate(() => { const s = JSON.parse(localStorage.getItem('zarzu.v2')); s.newsSeen = null; localStorage.setItem('zarzu.v2', JSON.stringify(s)); });
+    await t.goto(BASE); await t.getByRole('heading', { name: 'Lo nuevo de Zarzu' }).waitFor(); await t.getByRole('button', { name: '¡Genial!' }).click();
+    await t.reload(); await t.waitForTimeout(800); ok(!(await t.getByRole('heading', { name: 'Lo nuevo de Zarzu' }).count()), 'novedades: solo una vez');
+    await t.goto(`${BASE}/descubrir/misas`); await t.getByRole('button', { name: 'Activar el radar' }).click(); await t.getByRole('heading', { name: 'Próximas misas' }).waitFor(); await t.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click();
+    await t.getByRole('button', { name: 'Sellar pasaporte' }).click(); await t.getByRole('button', { name: /Sí, he estado/ }).click(); await t.getByText('¡Sellado!').waitFor(); await t.waitForTimeout(900);
+    await t.getByRole('button', { name: 'Ver mi pasaporte' }).click(); await t.getByRole('img', { name: /Sello de Iglesia de la Victoria/ }).waitFor(); ok(true, 'pasaporte: sello y página');
+    await t.goto(`${BASE}/descubrir/misas`); { const a = t.getByRole('button', { name: 'Activar el radar' }); await t.waitForTimeout(600); if (await a.count()) await a.click(); } await t.getByRole('heading', { name: 'Próximas misas' }).waitFor(); await t.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click(); await t.getByRole('button', { name: /Sellada hoy/ }).waitFor(); ok(true, 'pasaporte: no se sella dos veces el mismo día');
+    await t.goto(`${BASE}/biblia/plan`); await t.getByRole('button', { name: 'Mi Biblia de papel' }).click(); await t.getByRole('button', { name: 'Empezar el plan' }).click();
+    await t.getByRole('button', { name: 'Lo he leído todo' }).click(); await t.getByText('¡Hecho por hoy!').waitFor(); ok(true, 'plan de lectura: papel');
+    await t.goto(`${BASE}/biblia/fondo`); await t.getByRole('button', { name: 'Versículo de hoy' }).click(); await t.getByRole('button', { name: 'Tablet' }).click(); ok(await t.locator('canvas').evaluate((c) => c.width === 2048), 'fondo de pantalla: tablet');
+    await cx.close(); }
   await browser.close();
   console.log(fails.length ? `\nFALLOS: ${fails.length}` : '\nTODO OK');
   process.exit(fails.length ? 1 : 0);

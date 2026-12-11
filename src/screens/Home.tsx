@@ -2,6 +2,7 @@ import { CountdownStrip, MyParishCard, PopeIntention, SaintCongrats } from './Ex
 import { useEffect, useState } from 'react';
 import { GodSpeaksEntry } from './GodSpeaks.tsx';
 import { AdventCard, NovenaCard } from './Advent.tsx';
+import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
@@ -172,7 +173,7 @@ export function Onboarding() {
   const seen = useStore((s) => s.onboarded), [name, setName] = useState('');
   useEffect(() => { try { if (localStorage.getItem('zarzu.session')) setState({ onboarded: true }); } catch { /* sin almacenamiento */ } }, []);
   if (seen) return null;
-  const done = () => { if (name.trim()) saveProfile({ name: name.trim().slice(0, 40) }); setState({ onboarded: true }); };
+  const done = () => { if (name.trim()) saveProfile({ name: name.trim().slice(0, 40) }); setState({ onboarded: true, tourPending: true, newsSeen: LATEST }); };
   return <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-pop text-[#111] md:items-center md:justify-center" role="dialog" aria-modal="true" aria-labelledby="ob">
     <form className="safe-b mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-6 pt-[max(3.5rem,env(safe-area-inset-top))] md:flex-none md:pt-6" onSubmit={(e) => { e.preventDefault(); done(); }}>
       <span className="sticker slap self-start rounded-full bg-sun px-3 py-1 text-[14px] font-black">Zarzu</span>
