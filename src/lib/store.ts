@@ -32,7 +32,7 @@ export interface Visit {
   church: { id: string; name: string; town: string; address?: string; lat: number; lon: number };
 }
 /** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
-export interface ReadingPlan { start: ISODate; end: ISODate; order: 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
+export interface ReadingPlan { start: ISODate; end: ISODate; order: 'empezar' | 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
 
 export interface State {
   name: string; onboarded: boolean;

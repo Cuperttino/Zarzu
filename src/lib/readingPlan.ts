@@ -12,6 +12,23 @@ export const DURATIONS: { months: number; label: string }[] = [
 /** Segundos de lectura por versículo, para calcular los minutos al día. */
 const SECONDS_PER_VERSE = 5.5;
 
+/** Orden para quien empieza: no por Génesis, sino por el Evangelio (Marcos y Lucas) y los Hechos, como suele aconsejarse;
+ *  después la historia de la salvación, las cartas, la oración y la sabiduría, los profetas y, al final, el resto. */
+export const BEGINNER: string[] = [
+  'MRK', 'LUK', 'ACT', 'JHN', 'MAT',
+  'GEN', 'EXO', 'NUM', 'JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', 'EZR', 'NEH', 'TOB', 'JDT', 'EST', '1MA', '2MA',
+  'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD',
+  'PSA', 'PRO', 'JOB', 'ECC', 'SNG', 'WIS', 'SIR',
+  'ISA', 'JER', 'LAM', 'BAR', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL',
+  'LEV', 'DEU', '1CH', '2CH', 'REV',
+];
+/** Los capítulos en el orden del plan. */
+export function inOrder(all: Ch[], order: ReadingPlan['order']): Ch[] {
+  if (order !== 'empezar') return all;
+  const pos = new Map(BEGINNER.map((c, i) => [c, i]));
+  return [...all].sort((a, b) => (pos.get(a.book) ?? 99) - (pos.get(b.book) ?? 99) || a.c - b.c);
+}
+
 export function chapters(books: BookMeta[]): Ch[] {
   const out: Ch[] = [];
   for (const b of books) for (let c = 1; c <= b.chapters; c++) out.push({ key: `${b.code}.${c}`, book: b.code, name: b.name, c, w: b.verses[String(c)] ?? 20, nt: b.testament === 'NT' });
@@ -34,7 +51,7 @@ export function readingFor(plan: ReadingPlan, all: Ch[], day: ISODate = today())
   };
   const share = (list: Ch[]) => { const p = pending(list); return take(p, p.reduce((s, c) => s + c.w, 0) / daysLeft); };
   if (plan.order === 'mixto') return [...share(all.filter((c) => !c.nt)), ...share(all.filter((c) => c.nt))];
-  return share(all);
+  return share(inOrder(all, plan.order));
 }
 
 export const minutes = (list: Ch[]) => Math.max(1, Math.round(list.reduce((s, c) => s + c.w, 0) * SECONDS_PER_VERSE / 60));

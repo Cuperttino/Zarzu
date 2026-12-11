@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { bestSentence, sentencesOf } from '../lib/wallpaper.ts';
 import { Button, Chip, Icon, Link, LitDot, Notice, Page, Paragraphs, Ribbon, Section, ShareButton, Spinner } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay } from '../lib/calendar.ts';
 import { addDays, fullDate, relativeTime, today } from '../lib/dates.ts';
@@ -30,7 +31,8 @@ export function LiturgyScreen({ date }: { date?: string }) {
   useEffect(() => { if (q.data?.readings.length && d === t) logActivity({ kind: 'gospel', ref: d, label: q.data.title || lit.title }); }, [q.data, d, t, lit.title]);
   const gospel = q.data?.readings.find((r) => r.key === 'GSP');
 
-  return <Page title="Lecturas de hoy" back="/" right={gospel && <ShareButton text={firstSentences(gospel.text, 340)} reference={gospel.reference} kicker="Evangelio del día" />}>
+  const wall = gospel ? bestSentence(sentencesOf(gospel.text)) : '';
+  return <Page title="Lecturas de hoy" back="/" right={gospel && <span className="flex">{wall && <Link to={`/biblia/fondo?text=${encodeURIComponent(wall)}&ref=${encodeURIComponent(gospel.reference)}`} label="Hacer fondo de pantalla con el evangelio" className="press hoverable grid size-10 place-items-center rounded-full"><Icon name="image" size={20} /></Link>}<ShareButton text={firstSentences(gospel.text, 340)} reference={gospel.reference} kicker="Evangelio del día" /></span>}>
     <div className="no-bar -mx-5 flex gap-2 overflow-x-auto px-5">
       {[-1, 0, 1, 2].map((n) => { const x = addDays(t, n); return <Chip key={n} active={x === d} onClick={() => navigate(`/liturgia/${x}`, true)}>{n === -1 ? 'Ayer' : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'Pasado mañana'}</Chip>; })}
     </div>

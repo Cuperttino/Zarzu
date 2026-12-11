@@ -22,6 +22,7 @@ export function DiscoverHome() {
       <Tile to="/descubrir/calendario" icon="calendar" title="Calendario" sub="Todo el año litúrgico" />
       <Tile to="/descubrir/santos" icon="saint" title="Santos" sub="Busca y conoce sus vidas" />
       <Tile to="/descubrir/reflexiones" icon="flame" title="Reflexiones" sub="Para distintos momentos" />
+      <Tile to="/biblia/fondo" icon="image" title="Fondos de pantalla" sub="Con un versículo para tu móvil" />
     </div>
     {saint && <List title="Santo de hoy" className="mt-10"><Row icon="saint" to={`/descubrir/santos/${encodeURIComponent(saint)}`} title={saint} detail="Biografía y datos" /></List>}
     <Section title="Frase de hoy" action={<Link to="/descubrir/frases" className="text-[14px] font-medium text-gold">Más frases</Link>}>

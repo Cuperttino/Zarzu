@@ -299,16 +299,24 @@ html[data-navidad] .mark-star { fill: var(--gold); }
 .pp-endpaper { background: #3a0d16 repeating-linear-gradient(45deg, rgba(226,184,94,.08) 0 2px, transparent 2px 9px); border-radius: 16px 10px 10px 16px; }
 .pp-stack { position: absolute; inset: 3px -5px -4px 3px; border-radius: 6px 14px 14px 6px; background: repeating-linear-gradient(90deg, #efe3c4 0 1px, #e2d3ae 1px 2px); box-shadow: 0 16px 30px -14px rgba(0,0,0,.5); }
 .pp-stack-closed { inset: 2px -3px -3px 2px; background: #2e0913; }
-.pp-leaf { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; z-index: 2; animation-timing-function: cubic-bezier(.42,.03,.25,1); animation-fill-mode: forwards; }
+/* La hoja que se pasa: gira en perspectiva sin «preserve-3d» ni caras ocultas (Safari en iPhone las pinta mal).
+   La cara de delante se ve hasta la mitad del giro (90°) y a partir de ahí la de detrás. */
+.pp-leaf { position: absolute; inset: 0; transform-origin: left center; z-index: 2; animation-timing-function: cubic-bezier(.45,0,.55,1); animation-fill-mode: both; will-change: transform; }
 .pp-turn-fwd { animation-name: pp-turn-fwd; }
 .pp-turn-back { animation-name: pp-turn-back; }
-@keyframes pp-turn-fwd { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
-@keyframes pp-turn-back { from { transform: rotateY(-180deg); } to { transform: rotateY(0deg); } }
-.pp-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.pp-face-back { transform: rotateY(180deg); }
+@keyframes pp-turn-fwd { from { transform: perspective(1800px) rotateY(0deg); } to { transform: perspective(1800px) rotateY(-180deg); } }
+@keyframes pp-turn-back { from { transform: perspective(1800px) rotateY(-180deg); } to { transform: perspective(1800px) rotateY(0deg); } }
+.pp-face { position: absolute; inset: 0; animation-duration: inherit; animation-timing-function: linear; animation-fill-mode: both; }
+.pp-face-back { transform: scaleX(-1); }
+.pp-turn-fwd .pp-face-front, .pp-turn-back .pp-face-back { animation-name: pp-first-half; }
+.pp-turn-fwd .pp-face-back, .pp-turn-back .pp-face-front { animation-name: pp-second-half; }
+@keyframes pp-first-half { 0%, 49.9% { visibility: visible; } 50%, 100% { visibility: hidden; } }
+@keyframes pp-second-half { 0%, 49.9% { visibility: hidden; } 50%, 100% { visibility: visible; } }
 .pp-shade { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); opacity: 0; }
-.pp-turn-fwd .pp-shade, .pp-turn-back .pp-shade { animation: pp-shade .7s ease-in-out both; }
+.pp-turn-fwd .pp-shade, .pp-turn-back .pp-shade { animation-name: pp-shade; animation-duration: inherit; animation-timing-function: ease-in-out; animation-fill-mode: both; }
 @keyframes pp-shade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+/* Mientras gira, sin mezclas de color (también fallan en Safari dentro de una transformación) */
+.pp-leaf .sello, .pp-leaf .pp-cover::before { mix-blend-mode: normal; }
 .sello { overflow: visible; mix-blend-mode: multiply; }
 
 /* Animación del sello */

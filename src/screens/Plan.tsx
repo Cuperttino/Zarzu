@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, Icon, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
 import { loadIndex } from '../lib/bible.ts';
 import { usePromise } from '../lib/app.ts';
-import { chapters, DURATIONS, endFor, minutes, minutesPerDay, progress, ranges, readingFor, type Ch } from '../lib/readingPlan.ts';
+import { chapters, DURATIONS, endFor, inOrder, minutes, minutesPerDay, progress, ranges, readingFor, type Ch } from '../lib/readingPlan.ts';
 import { getState, setState, useStore, type ReadingPlan } from '../lib/store.ts';
 import { longDate, today } from '../lib/dates.ts';
 const withYear = (d: string) => `${longDate(d)} de ${d.slice(0, 4)}`;
@@ -18,24 +18,25 @@ export function markRead(keys: string[], on = true) {
 }
 
 function Setup({ all }: { all: Ch[] }) {
-  const [months, setMonths] = useState(12), [mode, setMode] = useState<ReadingPlan['mode']>('app'), [order, setOrder] = useState<ReadingPlan['order']>('mixto');
+  const [months, setMonths] = useState(12), [mode, setMode] = useState<ReadingPlan['mode']>('app'), [order, setOrder] = useState<ReadingPlan['order']>('empezar');
   const end = endFor(today(), months);
   const card = (k: ReadingPlan['mode'], icon: string, title: string, text: string) => <button onClick={() => setMode(k)} aria-pressed={mode === k}
     className={`press flex w-full items-start gap-3 rounded-2xl border-2 p-4 text-left ${mode === k ? 'border-[var(--edge)] bg-pop-soft shadow-[3px_3px_0_var(--edge)]' : 'border-line'}`}>
     <Icon name={icon} size={26} className="mt-0.5 text-gold" /><span><b className="block text-[16.5px] font-bold">{title}</b><span className="mt-0.5 block text-[14px] leading-snug text-muted">{text}</span></span>
   </button>;
   return <>
-    <p className="text-[16px] leading-relaxed text-ink-2">Lee toda la Biblia, de Génesis al Apocalipsis, poco a poco. Tú eliges el tiempo y Zarzu te dice qué leer cada día.</p>
+    <p className="text-[16px] leading-relaxed text-ink-2">Lee toda la Biblia, sus 73 libros, poco a poco. Tú eliges el tiempo y Zarzu te dice qué leer cada día.</p>
     <Section title="¿En cuánto tiempo?"><div className="flex flex-wrap gap-2">{DURATIONS.map((d) => <Chip key={d.months} active={months === d.months} onClick={() => setMonths(d.months)}>{d.label}</Chip>)}</div>
       <p className="mt-3 text-[14.5px] text-ink-2">Unos <b className="font-semibold">{minutesPerDay(all, months)} minutos al día</b>. Terminarías el {withYear(end)}.</p></Section>
     <Section title="¿Con qué Biblia?"><div className="grid gap-2.5 sm:grid-cols-2">
       {card('app', 'book', 'La Biblia de Zarzu', 'Lees en la app. Cada capítulo se marca solo cuando llegas al final.')}
-      {card('papel', 'text', 'Mi Biblia de papel', 'Te decimos qué leer cada día (por ejemplo, «Génesis 1–3») y lo marcas tú al terminar.')}
+      {card('papel', 'text', 'Mi Biblia de papel', 'Te decimos qué leer cada día (por ejemplo, «Marcos 1–3») y lo marcas tú al terminar.')}
     </div></Section>
     <Section title="¿En qué orden?"><div className="flex flex-wrap gap-2">
+      <Chip active={order === 'empezar'} onClick={() => setOrder('empezar')}>Para empezar (recomendado)</Chip>
       <Chip active={order === 'mixto'} onClick={() => setOrder('mixto')}>Antiguo y Nuevo Testamento a la vez</Chip>
       <Chip active={order === 'biblia'} onClick={() => setOrder('biblia')}>De principio a fin</Chip>
-    </div><p className="mt-2 text-[13px] text-muted">{order === 'mixto' ? 'Cada día, un trozo del Antiguo y otro del Nuevo Testamento: así no pasas meses sin leer el Evangelio.' : 'En el orden de la Biblia: de Génesis al Apocalipsis.'}</p></Section>
+    </div><p className="mt-2 text-[13px] leading-relaxed text-muted">{order === 'empezar' ? 'Como se suele aconsejar a quien empieza: primero el Evangelio de Marcos, el de Lucas y los Hechos de los Apóstoles; luego Juan y Mateo, la historia del pueblo de Dios, las cartas, los Salmos y los libros sapienciales, los profetas y, al final, el resto y el Apocalipsis.' : order === 'mixto' ? 'Cada día, un trozo del Antiguo y otro del Nuevo Testamento: así no pasas meses sin leer el Evangelio.' : 'En el orden de la Biblia: de Génesis al Apocalipsis.'}</p></Section>
     <Button className="mt-8 w-full !min-h-14 text-[17px]" onClick={() => setState({ plan: { start: today(), end, order, mode, read: {} } })}><Icon name="play" size={20} />Empezar el plan</Button>
   </>;
 }
@@ -63,7 +64,7 @@ function Today({ plan, all }: { plan: ReadingPlan; all: Ch[] }) {
 }
 
 function Books({ plan, all }: { plan: ReadingPlan; all: Ch[] }) {
-  const books = useMemo(() => { const m = new Map<string, { name: string; n: number; r: number }>(); for (const c of all) { const b = m.get(c.book) ?? { name: c.name, n: 0, r: 0 }; b.n++; if (plan.read[c.key]) b.r++; m.set(c.book, b); } return [...m.entries()]; }, [all, plan.read]);
+  const books = useMemo(() => { const m = new Map<string, { name: string; n: number; r: number }>(); for (const c of inOrder(all, plan.order)) { const b = m.get(c.book) ?? { name: c.name, n: 0, r: 0 }; b.n++; if (plan.read[c.key]) b.r++; m.set(c.book, b); } return [...m.entries()]; }, [all, plan.read, plan.order]);
   const [open, setOpen] = useState(false);
   const shown = open ? books : books.filter(([, b]) => b.r > 0 && b.r < b.n).concat(books.filter(([, b]) => b.r === 0).slice(0, 2));
   return <Section title="Por libros" action={<button onClick={() => setOpen(!open)} className="text-[14px] font-semibold text-gold">{open ? 'Ver menos' : 'Ver los 73'}</button>}>

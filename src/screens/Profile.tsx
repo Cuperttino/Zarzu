@@ -38,6 +38,7 @@ export function ProfileHome() {
       <Row icon="heart" to="/perfil/favoritos" title="Favoritos" detail={favs.length === 1 ? '1 guardado' : `${favs.length} guardados`} />
       <Row icon="pen" to="/perfil/diario" title="Mi diario" detail="Solo lo ves tú" />
       <PassportRow />
+      <Row icon="image" to="/biblia/fondo" title="Fondo de pantalla" detail="Un versículo en tu pantalla de bloqueo" />
       <Row icon="saint" to="/perfil/santo" title="Tu santo" detail={mySaint ? mySaint.name : 'Elige tu santo'} />
       <Row icon="star" to="/perfil/insignias" title="Insignias" detail={`${earned(progressOf(act)).length} de ${BADGES.length} conseguidas`} />
       <Row icon="flame" to="/perfil/estadisticas" title="Estadísticas" detail="Tu lectura y tu oración" />

@@ -120,7 +120,7 @@ function Book({ pages, name, visits, onOpen, start = 0 }: { pages: PageDef[]; na
       <div className={`pp-stack ${pages[under]?.kind === 'cover' || pages[under]?.kind === 'back' ? 'pp-stack-closed' : ''}`} aria-hidden="true" />
       <div className="absolute inset-0">{render(under)}</div>
       {leaf !== null && <div className={`pp-leaf ${fwd ? 'pp-turn-fwd' : 'pp-turn-back'}`} style={{ animationDuration: `${TURN}ms` }}>
-        <div className="pp-face">{render(leaf)}<div className="pp-shade" /></div>
+        <div className="pp-face pp-face-front">{render(leaf)}<div className="pp-shade" /></div>
         <div className={`pp-face pp-face-back ${leafBack}`}><div className="pp-shade" /></div>
       </div>}
     </div>

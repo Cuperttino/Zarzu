@@ -318,19 +318,21 @@ test('corona de Adviento: las velas encendidas se sincronizan (gana la más reci
   assert.deepEqual(mergeDocs(b, a).corona, { '2026': [1, 2] });
 });
 
-import { chapters as planChapters, endFor, readingFor, progress as planProgress, ranges } from '../src/lib/readingPlan.ts';
+import { BEGINNER, chapters as planChapters, endFor, readingFor, progress as planProgress, ranges } from '../src/lib/readingPlan.ts';
 import { readFileSync } from 'node:fs';
 import { addDays as plusDays } from '../src/lib/dates.ts';
 import { shortName } from '../src/lib/pasaporte.ts';
 test('plan de lectura: leyendo lo de cada día se termina la Biblia justo a tiempo', () => {
   const books = JSON.parse(readFileSync('public/data/books.json', 'utf8')).books, all = planChapters(books);
-  for (const order of ['biblia', 'mixto'] as const) for (const months of [6, 12, 36]) {
+  for (const order of ['empezar', 'biblia', 'mixto'] as const) for (const months of [6, 12, 36]) {
     const start = '2027-01-01', plan = { start, end: endFor(start, months), order, mode: 'papel' as const, read: {} as Record<string, string> };
     let day = start, guard = 0;
     while (day <= plan.end && guard++ < 2000) { const list = readingFor(plan, all, day); assert.ok(list.length > 0 || planProgress(plan, all, day).finished, `día ${day} vacío`); for (const c of list) plan.read[c.key] = day; day = plusDays(day, 1); }
     assert.equal(Object.keys(plan.read).length, all.length, `${order} ${months}: todos los capítulos`);
   }
   assert.equal(endFor('2027-01-01', 12), '2027-12-31');
+  assert.equal(BEGINNER.length, 73); assert.equal(new Set(BEGINNER).size, 73);
+  assert.equal(readingFor({ start: '2027-01-01', end: '2027-12-31', order: 'empezar', mode: 'app', read: {} }, all, '2027-01-01')[0].key, 'MRK.1');
   assert.deepEqual(ranges(all.slice(0, 3)), ['Génesis 1–3']);
 });
 test('plan de lectura: si te retrasas, lo que falta se reparte y sigue acabando a tiempo', () => {

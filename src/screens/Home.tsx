@@ -94,6 +94,7 @@ export function Home() {
           <div className="mt-4 flex items-center justify-between"><Link to={`/biblia/${v.book}/${v.c}?v=${v.v}`} className="condensed text-[1.15rem] text-sun hover:underline">{v.ref}</Link>
             <span className="-mr-1 flex text-white"><FavoriteButton fav={{ kind: 'verse', id: v.id, title: v.ref, body: v.text, link: `/biblia/${v.book}/${v.c}?v=${v.v}` }} className="hover:!bg-white/15" /><ShareButton text={v.text} reference={v.ref} kicker="Versículo de hoy" className="hover:!bg-white/15" /></span></div>
         </div>
+        <Link to={`/biblia/fondo?text=${encodeURIComponent(v.text)}&ref=${encodeURIComponent(v.ref)}`} className="press mt-2.5 inline-flex min-h-10 items-center gap-2 rounded-full border-2 border-line px-3.5 text-[14px] font-bold hover:bg-surface"><Icon name="image" size={17} className="text-gold" />Ponlo de fondo de pantalla</Link>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{reflectionFor(v)}</p>
       </>}
     </section>
