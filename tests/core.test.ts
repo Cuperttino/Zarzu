@@ -352,3 +352,12 @@ test('pasaporte: nombres cortos y sincronización de sellos', () => {
   const m = mergeDocs(a, b).pasaporte;
   assert.equal(m.v1.removed, true); assert.ok(m.v2);
 });
+
+import { REZO_VERSES } from '../src/data/rezo.ts';
+test('«Rezo por ti»: los versículos son literales de la Biblia de la app', () => {
+  for (const v of REZO_VERSES) {
+    const ch = JSON.parse(readFileSync(`public/bible/${v.book}.json`, 'utf8')).chapters, c = Array.isArray(ch) ? ch[v.chapter - 1] : ch[String(v.chapter)];
+    const full = Array.from({ length: v.to - v.from + 1 }, (_, i) => (Array.isArray(c) ? c[v.from + i - 1] : c[String(v.from + i)])).join(' ');
+    assert.ok(full.includes(v.text.replace(/^…|…$/g, '')), `${v.reference}`);
+  }
+});

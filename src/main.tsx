@@ -17,6 +17,8 @@ import { RadarScreen } from './screens/Radar.tsx';
 import { PassportScreen } from './screens/Pasaporte.tsx';
 import { WallpaperScreen } from './screens/Wallpaper.tsx';
 import { PlanScreen } from './screens/Plan.tsx';
+import { RezoScreen } from './screens/Rezo.tsx';
+import { MusicScreen } from './screens/Music.tsx';
 import { WelcomeLayer, NewsScreenList } from './components/Welcome.tsx';
 import { BadgesScreen, BadgeCelebration } from './screens/Badges.tsx';
 import { JournalScreen, MySaintScreen } from './screens/Extras.tsx';
@@ -40,11 +42,13 @@ function Router({ path }: { path: string }): ReactNode {
     case 'oracion':
       if (seg[1] === 'rosario') return <RosaryScreen />;
       if (seg[1] === 'coronilla') return <ChapletScreen />;
+      if (seg[1] === 'rezo-por-ti') return <RezoScreen />;
       if (seg[1] === 'examen') return seg[2] === 'anteriores' ? <ExamenHistoryScreen /> : <ExamenScreen />;
       if (seg[1]) return <PrayerDetail id={seg[1]} />;
       return <PrayerHome />;
     case 'descubrir':
       if (seg[1] === 'noticias') return <NewsScreen />;
+      if (seg[1] === 'musica') return <MusicScreen />;
       if (seg[1] === 'templos') return <TemplesScreen />;
       if (seg[1] === 'misas') return <RadarScreen />;
       if (seg[1] === 'calendario') return <CalendarScreen />;

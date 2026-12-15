@@ -2,12 +2,12 @@
 // El texto va por debajo del reloj y por encima de los botones de abajo.
 import type { LitColor } from '../data/romanCalendar.ts';
 
-export type WallDevice = 'movil' | 'tablet';
+export type WallDevice = 'movil' | 'tablet' | 'historia';
 export type WallDesign = 'noche' | 'amanecer' | 'papel' | 'liturgico';
 export const WALL_DESIGNS: { id: WallDesign; label: string }[] = [
   { id: 'noche', label: 'Noche' }, { id: 'amanecer', label: 'Amanecer' }, { id: 'papel', label: 'Papel' }, { id: 'liturgico', label: 'Color litúrgico' },
 ];
-export const WALL_SIZE: Record<WallDevice, { w: number; h: number }> = { movil: { w: 1290, h: 2796 }, tablet: { w: 2048, h: 2732 } };
+export const WALL_SIZE: Record<WallDevice, { w: number; h: number }> = { movil: { w: 1290, h: 2796 }, tablet: { w: 2048, h: 2732 }, historia: { w: 1080, h: 1920 } };
 export interface WallOptions { device: WallDevice; design: WallDesign; text: string; reference: string; litColor: LitColor }
 
 const SERIF = 'Newsreader, Georgia, serif', SANS = 'Archivo, Arial, sans-serif';
@@ -66,11 +66,13 @@ function paint(x: CanvasRenderingContext2D, W: number, H: number, o: WallOptions
 export async function drawWallpaper(c: HTMLCanvasElement, o: WallOptions) {
   await Promise.all([document.fonts.load(`italic 400 80px ${SERIF}`), document.fonts.load(`900 40px ${SANS}`)]).catch(() => {});
   const { w: W, h: H } = WALL_SIZE[o.device]; c.width = W; c.height = H;
-  const x = c.getContext('2d')!, p = paint(x, W, H, o), u = W / 1290;
+  const x = c.getContext('2d')!, p = paint(x, W, H, o), u = W / (o.device === 'historia' ? 1080 : 1290);
   // Zona libre: debajo del reloj (que en el móvil llega a un tercio de la pantalla) y encima de los botones.
-  const top = H * (o.device === 'movil' ? .37 : .4), bottom = H * (o.device === 'movil' ? .83 : .86), maxW = W * (o.device === 'movil' ? .78 : .66);
+  // Historias (Instagram, TikTok): arriba y abajo están el nombre de la cuenta y la barra de respuesta.
+  const story = o.device === 'historia';
+  const top = H * (story ? .18 : o.device === 'movil' ? .37 : .4), bottom = H * (story ? .78 : o.device === 'movil' ? .83 : .86), maxW = W * (story ? .8 : o.device === 'movil' ? .78 : .66);
   const text = `«${o.text.trim().replace(/^[«"“]|[»"”]$/g, '')}»`;
-  let size = (o.device === 'movil' ? 92 : 104) * u, lines: string[] = [];
+  let size = (story ? 84 : o.device === 'movil' ? 92 : 104) * u, lines: string[] = [];
   for (; size > 44 * u; size -= 3 * u) { x.font = `italic 400 ${size}px ${SERIF}`; lines = wrap(x, text, maxW); if (lines.length * size * 1.28 + 160 * u <= bottom - top) break; }
   const block = lines.length * size * 1.28 + 150 * u;
   let y = top + (bottom - top - block) / 2 + size;
@@ -82,13 +84,14 @@ export async function drawWallpaper(c: HTMLCanvasElement, o: WallOptions) {
   x.shadowBlur = 0;
   x.fillStyle = p.accent; x.fillRect(W / 2 - 40 * u, y + 6 * u, 80 * u, 5 * u);
   x.font = `900 ${42 * u}px ${SANS}`; x.fillStyle = p.accent; x.fillText(o.reference.toUpperCase(), W / 2, y + 90 * u);
+  if (story) { x.font = `800 ${30 * u}px ${SANS}`; x.fillStyle = p.soft; x.globalAlpha = .8; x.fillText('ZARZU', W / 2, H * .8 + 40 * u); x.globalAlpha = 1; }
 }
 
 /** Crea la imagen y abre la hoja de compartir (para «Guardar imagen») o la descarga. */
 export async function shareWallpaper(o: WallOptions): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const c = document.createElement('canvas'); await drawWallpaper(c, o);
   const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/png'));
-  const file = new File([blob], `fondo-zarzu-${o.device}.png`, { type: 'image/png' });
+  const file = new File([blob], o.device === 'historia' ? 'historia-zarzu.png' : `fondo-zarzu-${o.device}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled'; }
   }

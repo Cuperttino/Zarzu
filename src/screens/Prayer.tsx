@@ -20,6 +20,8 @@ export function PrayerHome() {
     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
       <Tile to="/oracion/coronilla" icon="sacred" title="Coronilla de la Misericordia" />
       <Tile to="/oracion/examen" icon="candle" title="Examen de conciencia" sub="Para prepararte a la confesión" />
+      <Tile to="/oracion/rezo-por-ti" icon="heart" title="Rezo por ti" sub="Díselo a alguien por WhatsApp" />
+      <Tile to="/descubrir/musica" icon="headphones" title="Música católica" sub="Para escuchar y rezar cantando" />
     </div>
     <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">{CATEGORIES.map((c) => <List key={c} title={c} className="mt-9">{PRAYERS.filter((p) => p.category === c).map((p) => <Row key={p.id} to={`/oracion/${p.id}`} title={p.title} />)}</List>)}</div>
   </Page>;

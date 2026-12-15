@@ -334,7 +334,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     await t.goto(`${BASE}/descubrir/misas`); { const a = t.getByRole('button', { name: 'Activar el radar' }); await t.waitForTimeout(600); if (await a.count()) await a.click(); } await t.getByRole('heading', { name: 'Próximas misas' }).waitFor(); await t.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click(); await t.getByRole('button', { name: /Sellada hoy/ }).waitFor(); ok(true, 'pasaporte: no se sella dos veces el mismo día');
     await t.goto(`${BASE}/biblia/plan`); await t.getByRole('button', { name: 'Mi Biblia de papel' }).click(); await t.getByRole('button', { name: 'Empezar el plan' }).click();
     await t.getByRole('button', { name: 'Lo he leído todo' }).click(); await t.getByText('¡Hecho por hoy!').waitFor(); ok(true, 'plan de lectura: papel');
-    await t.goto(`${BASE}/biblia/fondo`); await t.getByRole('button', { name: 'Versículo de hoy' }).click(); await t.getByRole('button', { name: 'Tablet' }).click(); ok(await t.locator('canvas').evaluate((c) => c.width === 2048), 'fondo de pantalla: tablet');
+    await t.goto(`${BASE}/biblia/fondo`); await t.getByRole('button', { name: 'Versículo de hoy' }).click(); await t.getByRole('button', { name: 'Fondo de tablet' }).click(); ok(await t.locator('canvas').evaluate((c) => c.width === 2048), 'fondo de pantalla: tablet');
     await cx.close(); }
   await browser.close();
   console.log(fails.length ? `\nFALLOS: ${fails.length}` : '\nTODO OK');

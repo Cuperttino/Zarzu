@@ -4,6 +4,11 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-jovenes', date: '2026-12-15', items: [
+    { icon: 'share', title: 'Versículo para tus historias', text: 'Sube el versículo de hoy a Instagram, TikTok o tu estado de WhatsApp.', to: '/biblia/fondo?formato=historia' },
+    { icon: 'heart', title: 'Rezo por ti', text: 'Manda a un amigo una tarjeta para decirle que rezas por él.', to: '/oracion/rezo-por-ti' },
+    { icon: 'headphones', title: 'Música católica', text: 'Hakuna, Trigo 13, Athenas y más, en Spotify, Apple Music y YouTube.', to: '/descubrir/musica' },
+  ] },
   { id: '2026-12-pasaporte', date: '2026-12-11', items: [
     { icon: 'passport', title: 'Pasaporte de iglesias', text: 'Sella las iglesias en las que has estado y hojea tu pasaporte página a página.', to: '/perfil/pasaporte' },
     { icon: 'calendar', title: 'Leer la Biblia entera', text: 'Un plan de 6 meses a 3 años, con la Biblia de Zarzu o con tu Biblia de papel.', to: '/biblia/plan' },
