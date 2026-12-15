@@ -133,10 +133,20 @@ const HOLY = /\b(santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(
 /** Artículos de edificios y lugares que llevan el nombre del santo: iglesias, catedrales, ciudades, calles… */
 const PLACE_TITLE = /^(iglesia|catedral|basilica|parroquia|ermita|capilla|convento|monasterio|santuario|colegio|hospital|calle|plaza|puerta|puente|estacion|castillo|palacio|museo|municipio|provincia|isla|rio|cerro)\b/;
 const PLACE_TEXT = /\b(es (un|una) (templo|edificio|iglesia|catedral|basilica|ermita|capilla|convento|monasterio|ciudad|localidad|municipio|pueblo|barrio|distrito|parroquia|provincia|calle|plaza|isla|estacion)|templo catolico (situado|ubicado)|se encuentra en la (ciudad|localidad))\b/;
-type WikiPage = { index?: number; title: string; extract?: string; thumbnail?: { source: string }; fullurl: string; missing?: string };
+type WikiPage = { index?: number; title: string; extract?: string; thumbnail?: { source: string }; fullurl: string; missing?: string; pageprops?: { wikibase_item?: string } };
 const isSaint = (x: WikiPage) => { const head = fold(x.title + ' ' + (x.extract ?? '').slice(0, 400)); return HOLY.test(head) && !PLACE_TITLE.test(fold(x.title)) && !PLACE_TEXT.test(fold((x.extract ?? '').slice(0, 300))); };
-const toWiki = (p: WikiPage): Wiki => ({ title: p.title, extract: p.extract!, image: p.thumbnail?.source ?? null, url: p.fullurl });
-const API = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|pageimages|info&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url';
+/** La foto oficial del santo en Wikidata (su retrato o una pintura); la «imagen principal» que elige Wikipedia
+ *  a veces es una iglesia o un paisaje (en san José salía su basílica). */
+async function wikidataImage(qid?: string): Promise<string | null> {
+  if (!qid) return null;
+  try {
+    const r = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P18&entity=${qid}`);
+    const file = (await r.json()).claims?.P18?.[0]?.mainsnak?.datavalue?.value as string | undefined;
+    return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=720` : null;
+  } catch { return null; }
+}
+const toWiki = async (p: WikiPage): Promise<Wiki> => ({ title: p.title, extract: p.extract!, image: (await wikidataImage(p.pageprops?.wikibase_item)) ?? p.thumbnail?.source ?? null, url: p.fullurl });
+const API = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url';
 async function wikiPages(q: string): Promise<WikiPage[]> { const r = await fetch(`${API}&${q}`); if (!r.ok) throw new Error('wiki'); return Object.values((await r.json()).query?.pages ?? {}) as WikiPage[]; }
 /** El artículo con ese título exacto (o null si no existe o no trata de un santo). */
 async function wikiExact(title: string): Promise<Wiki | null> {

@@ -107,7 +107,15 @@ function App() {
       if (type === 'recovery') navigate('/perfil/clave', true);
       await pull().catch((e) => console.warn(e));
     });
-    if ('serviceWorker' in navigator && !__PREVIEW__ && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && !__PREVIEW__ && location.protocol === 'https:') {
+      // Versiones nuevas: al volver a la app se comprueba si hay una y, cuando se instala, la página se recarga sola una vez
+      // (antes seguía con la copia guardada hasta cerrarla del todo varias veces).
+      const had = !!navigator.serviceWorker.controller; let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; location.reload(); });
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+      }).catch(() => {});
+    }
   }, []);
   const seg = path.split('?')[0].split('/')[1] ?? '';
   const active = TABS.findIndex((t) => t.match(seg));
