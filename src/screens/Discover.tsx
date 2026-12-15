@@ -129,12 +129,20 @@ const WIKI_EXACT: Record<string, string[]> = {
   'San Isidro Labrador': ['Isidro Labrador'], 'San Fernando III de Castilla': ['Fernando III de Castilla'], 'San Óscar Romero': ['Óscar Arnulfo Romero'],
 };
 /** Palabras que indican que el artículo trata de un santo (y no de una ciudad, un futbolista o una calle con su nombre). */
-const HOLY = /\b(santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(es)?|obispo|papa|presbitero|sacerdote|religios[oa]|monje|monja|fraile|apostol(es)?|evangelista|virgen|canoniza\w*|venerad[oa]|iglesia catolica|doctor de la iglesia|ermitan[oa]|abad(esa)?|misioner[oa]|angel(es)?)\b/;
+const HOLY = /\b(sant[oa]|santoral|santidad|beat[oa]s?|beatifica\w*|arcangel(es)?|martir(es)?|obispo|papa|presbitero|sacerdote|religios[oa]|monje|monja|fraile|apostol(es)?|evangelista|virgen|canoniza\w*|venerad[oa]|iglesia catolica|doctor de la iglesia|ermitan[oa]|abad(esa)?|misioner[oa]|angel(es)?)\b/;
 /** Artículos de edificios y lugares que llevan el nombre del santo: iglesias, catedrales, ciudades, calles… */
 const PLACE_TITLE = /^(iglesia|catedral|basilica|parroquia|ermita|capilla|convento|monasterio|santuario|colegio|hospital|calle|plaza|puerta|puente|estacion|castillo|palacio|museo|municipio|provincia|isla|rio|cerro)\b/;
-const PLACE_TEXT = /\b(es (un|una) (templo|edificio|iglesia|catedral|basilica|ermita|capilla|convento|monasterio|ciudad|localidad|municipio|pueblo|barrio|distrito|parroquia|provincia|calle|plaza|isla|estacion)|templo catolico (situado|ubicado)|se encuentra en la (ciudad|localidad))\b/;
+const PLACE_TEXT = /\b(templo|edificio|ciudad|localidad|municipio|pueblo|barrio|distrito|condado|provincia|capital|estado de|calle|plaza|isla|estacion|aeropuerto|habitantes|poblacion|equipo|club|pelicula|album|cancion)\b/;
+/** «San José (California)», «San Agustín (Florida)»…: un paréntesis que no es de santo indica otra cosa con el mismo nombre. */
+const OTHER_QUALIFIER = /\(([^)]+)\)/;
+const SAINT_QUALIFIER = /^(santo|santa|san|arcangel|apostol|evangelista|papa|obispo|martir|religios[oa]|beat[oa]|profeta|personaje biblico|biblia)$/;
 type WikiPage = { index?: number; title: string; extract?: string; thumbnail?: { source: string }; fullurl: string; missing?: string; pageprops?: { wikibase_item?: string } };
-const isSaint = (x: WikiPage) => { const head = fold(x.title + ' ' + (x.extract ?? '').slice(0, 400)); return HOLY.test(head) && !PLACE_TITLE.test(fold(x.title)) && !PLACE_TEXT.test(fold((x.extract ?? '').slice(0, 300))); };
+const isSaint = (x: WikiPage) => {
+  const title = fold(x.title), head = fold(x.title + ' ' + (x.extract ?? '').slice(0, 400)), first = fold((x.extract ?? '').split(/(?<=\.)\s/)[0] ?? '');
+  const q = OTHER_QUALIFIER.exec(title)?.[1]?.trim();
+  if (q && !SAINT_QUALIFIER.test(q)) return false;
+  return HOLY.test(head) && !PLACE_TITLE.test(title) && !PLACE_TEXT.test(first);
+};
 /** La foto oficial del santo en Wikidata (su retrato o una pintura); la «imagen principal» que elige Wikipedia
  *  a veces es una iglesia o un paisaje (en san José salía su basílica). */
 async function wikidataImage(qid?: string): Promise<string | null> {
@@ -148,10 +156,10 @@ async function wikidataImage(qid?: string): Promise<string | null> {
 const toWiki = async (p: WikiPage): Promise<Wiki> => ({ title: p.title, extract: p.extract!, image: (await wikidataImage(p.pageprops?.wikibase_item)) ?? p.thumbnail?.source ?? null, url: p.fullurl });
 const API = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=5&piprop=thumbnail&pithumbsize=720&inprop=url';
 async function wikiPages(q: string): Promise<WikiPage[]> { const r = await fetch(`${API}&${q}`); if (!r.ok) throw new Error('wiki'); return Object.values((await r.json()).query?.pages ?? {}) as WikiPage[]; }
-/** El artículo con ese título exacto (o null si no existe o no trata de un santo). */
+/** El artículo con ese título exacto, elegido a mano: se usa sin más comprobaciones (o null si no existe). */
 async function wikiExact(title: string): Promise<Wiki | null> {
   const p = (await wikiPages(`titles=${encodeURIComponent(title)}`)).find((x) => !('missing' in x) && x.extract);
-  return p && isSaint(p) ? toWiki(p) : null;
+  return p ? toWiki(p) : null;
 }
 async function wikipedia(name: string): Promise<Wiki | null> {
   const group = / y /.test(name) && /^(santos|santas)\b/i.test(name);
@@ -178,7 +186,7 @@ const patronWord = (name: string) => (/^Santos\b|^Santas\b/.test(name) ? 'Patron
 export function SaintDetail({ name }: { name: string }) {
   const bio = findBio(name), key = bio?.name ?? name, exact = WIKI_EXACT[key];
   const wikis = usePromise(() => Promise.all(exact
-    ? exact.map((t) => wikiExact(t).catch(() => null).then((w) => w ?? (exact.length === 1 ? wikipedia(key).catch(() => null) : null)))
+    ? exact.map((t) => wikiExact(t).catch(() => null))
     : [wikipedia(key).catch(() => null)]), [name]);
   const found = (wikis.data ?? []).filter((w): w is Wiki => !!w), wiki = { data: found[0] ?? null, loading: wikis.loading };
   return <Page title={key} back="/descubrir/santos" right={<span><FavoriteButton fav={{ kind: 'saint', id: key, title: key, link: `/descubrir/santos/${encodeURIComponent(key)}` }} /></span>}>
