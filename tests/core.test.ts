@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -360,4 +360,30 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
     const full = Array.from({ length: v.to - v.from + 1 }, (_, i) => (Array.isArray(c) ? c[v.from + i - 1] : c[String(v.from + i)])).join(' ');
     assert.ok(full.includes(v.text.replace(/^…|…$/g, '')), `${v.reference}`);
   }
+});
+
+import { groupsRoute, resetGroupsForTests } from '../server/groups.ts';
+test('grupos de oración: crear, unirse, rezar, animar y ver lo último leído', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => { try { const r = await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, d: await r.json() }; } catch (e) { return { status: (e as { status: number }).status, d: { error: (e as Error).message } }; } };
+  const a = (await call({ action: 'create', name: 'Grupo joven', memberName: 'Santi' })).d;
+  assert.match(a.group.code, /^[A-Z2-9]{6}$/); assert.equal(a.members.length, 1); assert.ok(a.secret);
+  const b = (await call({ action: 'join', code: a.group.code.toLowerCase(), memberName: 'Lucía' })).d;
+  assert.equal(b.members.length, 2);
+  assert.equal((await call({ action: 'log', code: a.group.code, member: b.me, secret: b.secret, kind: 'rosary', label: 'El rosario', ref: 'rosario' })).status, 200);
+  assert.equal((await call({ action: 'log', code: a.group.code, member: b.me, secret: b.secret, kind: 'reading', label: 'Juan 3', ref: 'JHN.3' })).status, 200);
+  assert.equal((await call({ action: 'cheer', code: a.group.code, member: a.me, secret: a.secret, to: b.me })).status, 200);
+  assert.equal((await call({ action: 'cheer', code: a.group.code, member: a.me, secret: a.secret, to: b.me })).status, 429, 'un ánimo al día');
+  const st = (await call({ action: 'state', code: a.group.code, member: a.me, secret: a.secret })).d;
+  const lucia = st.members.find((m: { id: string }) => m.id === b.me);
+  assert.equal(st.week.count, 2); assert.equal(st.total, 2); assert.equal(lucia.week, 2); assert.equal(lucia.reading.label, 'Juan 3'); assert.equal(lucia.streak, 1);
+  assert.equal(st.feed[0].type, 'cheer'); assert.equal(st.feed[1].label, 'Juan 3');
+  // Sin la clave correcta no se puede ver ni escribir nada
+  assert.equal((await call({ action: 'state', code: a.group.code, member: a.me, secret: 'mala' })).status, 403);
+  assert.equal((await call({ action: 'log', code: a.group.code, member: b.me, secret: a.secret, kind: 'prayer', label: 'x' })).status, 403);
+  // Quien no comparte su lectura de la Biblia no la enseña
+  await call({ action: 'settings', code: a.group.code, member: b.me, secret: b.secret, shareReading: false });
+  const st2 = (await call({ action: 'state', code: a.group.code, member: a.me, secret: a.secret })).d;
+  assert.equal(st2.members.find((m: { id: string }) => m.id === b.me).reading, null);
+  assert.equal((await call({ action: 'join', code: 'ZZZZZZ', memberName: 'X' })).status, 404);
 });

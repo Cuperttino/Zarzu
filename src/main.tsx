@@ -18,6 +18,8 @@ import { PassportScreen } from './screens/Pasaporte.tsx';
 import { WallpaperScreen } from './screens/Wallpaper.tsx';
 import { PlanScreen } from './screens/Plan.tsx';
 import { RezoScreen } from './screens/Rezo.tsx';
+import { GroupsScreen, GroupScreen, MemberScreen } from './screens/Groups.tsx';
+import './lib/groups.ts';
 import { MusicScreen } from './screens/Music.tsx';
 import { WelcomeLayer, NewsScreenList } from './components/Welcome.tsx';
 import { BadgesScreen, BadgeCelebration } from './screens/Badges.tsx';
@@ -72,6 +74,11 @@ function Router({ path }: { path: string }): ReactNode {
       if (seg[1] === 'admin') return <AdminScreen />;
       if (seg[1] === 'clave') return <PasswordScreen />;
       return <ProfileHome />;
+    case 'grupos':
+      if (seg[1] === 'unirse') return <GroupsScreen joinCode={seg[2]?.toUpperCase()} />;
+      if (seg[1] && seg[2]) return <MemberScreen code={seg[1].toUpperCase()} id={seg[2]} />;
+      if (seg[1]) return <GroupScreen code={seg[1].toUpperCase()} />;
+      return <GroupsScreen />;
     case 'adviento':
       if (seg[1] === 'novena' && seg[2]) return <NovenaDayScreen n={+seg[2]} />;
       if (seg[1] === 'novena') return <NovenaScreen />;

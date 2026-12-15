@@ -1,12 +1,15 @@
 /** Cliente mínimo de Supabase sobre su API REST pública (GoTrue y PostgREST), sin dependencias. */
 export interface Session { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email: string } }
-export interface RuntimeConfig { supabaseUrl: string | null; supabaseAnonKey: string | null; pushPublicKey: string | null; tileUrl: string }
+export interface RuntimeConfig { supabaseUrl: string | null; supabaseAnonKey: string | null; pushPublicKey: string | null; tileUrl: string; groups?: boolean }
 
 const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let cfg: RuntimeConfig = { supabaseUrl: null, supabaseAnonKey: null, pushPublicKey: null, tileUrl: DEFAULT_TILES };
 let loaded = false;
 export const config = () => cfg;
 export const configLoaded = () => loaded;
+let pending: Promise<RuntimeConfig> | null = null;
+/** La configuración, esperando a que llegue si aún no ha llegado. */
+export const configReady = (): Promise<RuntimeConfig> => (loaded ? Promise.resolve(cfg) : (pending ??= loadConfig()));
 export async function loadConfig(): Promise<RuntimeConfig> {
   if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__) { loaded = true; return cfg; }
   try {

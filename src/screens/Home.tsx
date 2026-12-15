@@ -4,6 +4,7 @@ import { GodSpeaksEntry } from './GodSpeaks.tsx';
 import { AdventCard, NovenaCard } from './Advent.tsx';
 import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
+import { GroupsHomeCard } from './Groups.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, shortDate, today } from '../lib/dates.ts';
@@ -78,6 +79,7 @@ export function Home() {
 
     <GodSpeaksEntry />
     <NovenaCard compact />
+    <GroupsHomeCard />
     <AdventCard />
 
     <SaintCongrats />

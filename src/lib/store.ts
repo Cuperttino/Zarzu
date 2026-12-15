@@ -32,6 +32,8 @@ export interface Visit {
   church: { id: string; name: string; town: string; address?: string; lat: number; lon: number };
 }
 /** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
+/** Un grupo de oración del que formas parte: tu id de miembro y tu clave secreta (solo las conoce tu dispositivo y tu Puter). */
+export interface GroupRef { code: string; name: string; member: string; secret: string }
 export interface ReadingPlan { start: ISODate; end: ISODate; order: 'empezar' | 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
 
 export interface State {
@@ -64,6 +66,8 @@ export interface State {
   plan: ReadingPlan | null;
   /** Última versión de «Novedades de Zarzu» que ha visto el usuario (null: aún ninguna). */
   newsSeen: string | null;
+  /** Grupos de oración. */
+  grupos: GroupRef[];
   /** El tour por la app está pendiente de mostrarse (usuario recién llegado). Solo en este dispositivo. */
   tourPending?: boolean;
   rev: Record<string, number>;
@@ -73,13 +77,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen', 'grupos'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;
@@ -151,11 +155,14 @@ export function toggleFavorite(f: Omit<Favorite, 'at'>) {
     if (signed()) enqueue({ path: 'favorites', method: 'POST', prefer: UPSERT, body: { user_id: uid(), kind: f.kind, item_id: f.id, payload: { title: f.title, body: f.body, link: f.link } } });
   }
 }
+/** Avisos cuando se registra algo nuevo (los grupos de oración lo comparten con tus amigos). */
+export const activityHooks = new Set<(a: Activity) => void>();
 export function logActivity(a: Omit<Activity, 'day'>) {
   const day = today();
   if (state.activity.some((x) => x.kind === a.kind && x.ref === a.ref && x.day === day)) return;
   const entry = { ...a, ref: a.ref.slice(0, 120), label: a.label.slice(0, 160), day };
   commit({ activity: [entry, ...state.activity].slice(0, 3000) });
+  activityHooks.forEach((f) => { try { f(entry); } catch {} });
   if (signed()) enqueue({ path: 'activity_log', method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: { user_id: uid(), kind: entry.kind, ref: entry.ref, label: entry.label, day } });
 }
 export function saveProfile(patch: Partial<Pick<State, 'name' | 'place' | 'settings' | 'notifications'>>) {

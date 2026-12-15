@@ -5,7 +5,7 @@ import { ListenButton } from '../components/Narrator.tsx';
 import { CANDLES, CARD_VERSES, CHRISTMAS_CANDLE, NOVENA, NOVENA_PRAYER, type Candle } from '../data/navidad.ts';
 import { adventSeason, novenaDay, type Season } from '../lib/advent.ts';
 import { today } from '../lib/dates.ts';
-import { getState, setState, useStore } from '../lib/store.ts';
+import { getState, logActivity, setState, useStore } from '../lib/store.ts';
 import { novenaIcs } from '../lib/reminders.ts';
 import { CARD_DESIGNS, drawCard, shareCard, type CardDesign } from '../lib/christmasCard.ts';
 
@@ -19,6 +19,7 @@ function lightCandle(s: Season) {
   const all = { ...(getState().corona ?? {}) }, y = String(s.year);
   if ((all[y] ?? []).includes(s.week)) return;
   all[y] = [...(all[y] ?? []), s.week].sort(); setState({ corona: all });
+  logActivity({ kind: 'prayer', ref: `corona-${s.year}-${s.week}`, label: `Corona de Adviento: ${CANDLES[s.week - 1].name.toLowerCase()}` });
 }
 // Las velas encendidas antes de este cambio se guardaban solo en el dispositivo: se pasan al estado una vez.
 let migrated = false;
@@ -182,6 +183,7 @@ function downloadNovena(time: string) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'novena-de-navidad.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const markDay = (n: number, on: boolean) => {
+  if (on) logActivity({ kind: 'prayer', ref: `novena-${year()}-${n}`, label: `Novena de Navidad, día ${n}` });
   const all = { ...(getState().novena ?? {}) }, y = year(), set = new Set(all[y] ?? []);
   if (on) set.add(n); else set.delete(n);
   all[y] = [...set].sort((a, b) => a - b); setState({ novena: all });

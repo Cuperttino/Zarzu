@@ -4,6 +4,7 @@ import { liturgyRoute } from './liturgy.js';
 import { newsRoute, FEEDS } from './news.js';
 import { geocodeRoute, placesRoute } from './places.js';
 import { cronRoute } from './push.js';
+import { groupsConfigured, groupsRoute } from './groups.js';
 
 function configRoute(): Response {
   return json({
@@ -11,6 +12,8 @@ function configRoute(): Response {
     supabaseAnonKey: env('SUPABASE_ANON_KEY') || null,
     pushPublicKey: env('VAPID_PUBLIC_KEY') || null,
     tileUrl: env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+    // Grupos de oración: con Redis (Upstash) configurado, o en memoria solo para probar en local (GROUPS_MEMORY=1).
+    groups: groupsConfigured() || env('GROUPS_MEMORY') === '1',
   }, { cache: 'public, max-age=300' });
 }
 
@@ -24,7 +27,7 @@ async function healthRoute(url: URL): Promise<Response> {
   const configured = {
     supabase: !!env('SUPABASE_URL') && !!env('SUPABASE_ANON_KEY'),
     serviceRole: !!env('SUPABASE_SERVICE_ROLE_KEY'),
-    push: !!env('VAPID_PUBLIC_KEY') && !!env('VAPID_PRIVATE_KEY'), cron: !!env('CRON_SECRET'),
+    push: !!env('VAPID_PUBLIC_KEY') && !!env('VAPID_PRIVATE_KEY'), cron: !!env('CRON_SECRET'), groups: groupsConfigured(),
   };
   if (url.searchParams.get('live') !== '1') return json({ configured });
   const d = new Date().toISOString().slice(0, 10).replaceAll('-', '');
@@ -54,6 +57,7 @@ export async function route(req: Request): Promise<Response> {
     }
     if (m === 'POST') switch (path) {
       case '/api/cron/reminders': return await cronRoute(req);
+      case '/api/groups': return await groupsRoute(req);
     }
     return json({ error: 'Ruta no encontrada.', code: 'not_found' }, { status: 404 });
   } catch (e) {
