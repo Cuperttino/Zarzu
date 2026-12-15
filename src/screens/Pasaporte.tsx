@@ -113,7 +113,7 @@ function Book({ pages, name, visits, onOpen, start = 0 }: { pages: PageDef[]; na
   const leafBack = leaf === 0 ? 'pp-endpaper' : 'pp-paper-back';
   const label = (p: number) => { const d = pages[p]; return d.kind === 'cover' ? 'Portada' : d.kind === 'back' ? 'Contraportada' : d.kind === 'holder' ? 'Titular' : `Visados ${d.n}`; };
   return <div className="flex flex-col items-center">
-    <div ref={box} className="pp-book relative aspect-[0.7] w-[min(80vw,23rem)] select-none lg:w-[26rem]" aria-roledescription="libro" aria-label={`Pasaporte, ${label(i)}, página ${i + 1} de ${pages.length}`}
+    <div ref={box} className={`pp-book relative aspect-[0.7] w-[min(80vw,23rem)] select-none lg:w-[26rem] ${flip ? 'pp-flipping' : ''}`} aria-roledescription="libro" aria-label={`Pasaporte, ${label(i)}, página ${i + 1} de ${pages.length}`}
       onPointerDown={(e) => { touch.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => { const t = touch.current; touch.current = null; if (!t) return; const dx = e.clientX - t.x, dy = e.clientY - t.y; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? i + 1 : i - 1); }}
       style={{ touchAction: 'pan-y' }}>

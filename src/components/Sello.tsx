@@ -17,7 +17,7 @@ function Glyph({ icon, x, y, s = 1, ink }: { icon: StampIcon; x: number; y: numb
 export function Sello({ visit, size = 120, className = '', style, tilt = true }: { visit: Pick<Visit, 'id' | 'date' | 'church'>; size?: number; className?: string; style?: React.CSSProperties; tilt?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const look = stampLook(visit.church.id, visit.id), ink = look.ink, name = shortName(visit.church.name).toUpperCase(), town = (visit.church.town || 'Peregrino').toUpperCase(), date = stampDate(visit.date);
-  const f = `ink${uid}`, top = `t${uid}`, bot = `b${uid}`;
+  const top = `t${uid}`, bot = `b${uid}`;
   const fs = Math.max(7, Math.min(10.5, 12.5 - name.length * 0.15));
   const long = name.length > 22;
   let body: React.ReactNode;
@@ -69,17 +69,7 @@ export function Sello({ visit, size = 120, className = '', style, tilt = true }:
       <text x="60" y={lines.length > 1 ? 93 : 85} textAnchor="middle" fill={ink} fontFamily={FONT} fontWeight="800" fontSize="8.600" letterSpacing=".8">{date}</text>
     </>;
   }
-  return <svg viewBox="0 0 120 120" width={size} height={size} className={`sello ${className}`} style={{ transform: tilt ? `rotate(${look.tilt}deg)` : undefined, ...style }} role="img" aria-label={`Sello de ${visit.church.name}, ${date}`}>
-    <defs>
-      {/* Tinta gastada: huecos irregulares y bordes un poco temblorosos */}
-      <filter id={f} x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed={look.seed} result="n" />
-        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.300 1.650" result="m" />
-        <feComposite in="SourceGraphic" in2="m" operator="in" result="t" />
-        <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="1" seed={look.seed + 3} result="w" />
-        <feDisplacementMap in="t" in2="w" scale="1.800" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-    <g filter={`url(#${f})`} opacity=".9">{body}</g>
+  return <svg viewBox="0 0 120 120" width={size} height={size} className={`sello ${className}`} style={{ transform: tilt ? `rotate(${look.tilt}deg)` : undefined, maskPosition: `${look.seed % 120}px ${(look.seed * 7) % 120}px`, WebkitMaskPosition: `${look.seed % 120}px ${(look.seed * 7) % 120}px`, ...style }} role="img" aria-label={`Sello de ${visit.church.name}, ${date}`}>
+    <g opacity=".9">{body}</g>
   </svg>;
 }

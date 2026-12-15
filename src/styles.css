@@ -299,25 +299,36 @@ html[data-navidad] .mark-star { fill: var(--gold); }
 .pp-endpaper { background: #3a0d16 repeating-linear-gradient(45deg, rgba(226,184,94,.08) 0 2px, transparent 2px 9px); border-radius: 16px 10px 10px 16px; }
 .pp-stack { position: absolute; inset: 3px -5px -4px 3px; border-radius: 6px 14px 14px 6px; background: repeating-linear-gradient(90deg, #efe3c4 0 1px, #e2d3ae 1px 2px); box-shadow: 0 16px 30px -14px rgba(0,0,0,.5); }
 .pp-stack-closed { inset: 2px -3px -3px 2px; background: #2e0913; }
-/* La hoja que se pasa: gira en perspectiva sin «preserve-3d» ni caras ocultas (Safari en iPhone las pinta mal).
-   La cara de delante se ve hasta la mitad del giro (90°) y a partir de ahí la de detrás. */
-.pp-leaf { position: absolute; inset: 0; transform-origin: left center; z-index: 2; animation-timing-function: cubic-bezier(.45,0,.55,1); animation-fill-mode: both; will-change: transform; }
+/* La hoja que se pasa: giro plano (sin 3D ni perspectiva, que Safari en iPhone pinta mal).
+   La hoja se estrecha hacia el lomo, se da la vuelta y se abre hacia el otro lado, con una sombra que la acompaña. */
+.pp-leaf { position: absolute; inset: 0; transform-origin: left center; z-index: 2; animation-fill-mode: both; animation-timing-function: linear; will-change: transform; }
 .pp-turn-fwd { animation-name: pp-turn-fwd; }
 .pp-turn-back { animation-name: pp-turn-back; }
-@keyframes pp-turn-fwd { from { transform: perspective(1800px) rotateY(0deg); } to { transform: perspective(1800px) rotateY(-180deg); } }
-@keyframes pp-turn-back { from { transform: perspective(1800px) rotateY(-180deg); } to { transform: perspective(1800px) rotateY(0deg); } }
+@keyframes pp-turn-fwd {
+  0% { transform: scaleX(1) skewY(0deg); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  50% { transform: scaleX(0.001) skewY(-7deg); animation-timing-function: cubic-bezier(.1,.4,.5,1); }
+  100% { transform: scaleX(-1) skewY(0deg); }
+}
+@keyframes pp-turn-back {
+  0% { transform: scaleX(-1) skewY(0deg); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  50% { transform: scaleX(-0.001) skewY(7deg); animation-timing-function: cubic-bezier(.1,.4,.5,1); }
+  100% { transform: scaleX(1) skewY(0deg); }
+}
 .pp-face { position: absolute; inset: 0; animation-duration: inherit; animation-timing-function: linear; animation-fill-mode: both; }
 .pp-face-back { transform: scaleX(-1); }
 .pp-turn-fwd .pp-face-front, .pp-turn-back .pp-face-back { animation-name: pp-first-half; }
 .pp-turn-fwd .pp-face-back, .pp-turn-back .pp-face-front { animation-name: pp-second-half; }
-@keyframes pp-first-half { 0%, 49.9% { visibility: visible; } 50%, 100% { visibility: hidden; } }
-@keyframes pp-second-half { 0%, 49.9% { visibility: hidden; } 50%, 100% { visibility: visible; } }
-.pp-shade { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); opacity: 0; }
+@keyframes pp-first-half { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes pp-second-half { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
+.pp-shade { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,0) 70%); opacity: 0; }
 .pp-turn-fwd .pp-shade, .pp-turn-back .pp-shade { animation-name: pp-shade; animation-duration: inherit; animation-timing-function: ease-in-out; animation-fill-mode: both; }
 @keyframes pp-shade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-/* Mientras gira, sin mezclas de color (también fallan en Safari dentro de una transformación) */
-.pp-leaf .sello, .pp-leaf .pp-cover::before { mix-blend-mode: normal; }
-.sello { overflow: visible; mix-blend-mode: multiply; }
+/* Mientras se pasa la página: sellos sin textura de tinta ni mezcla de color (en Safari parpadean o desaparecen) */
+.pp-flipping .sello { mix-blend-mode: normal; }
+.pp-leaf .pp-cover::before { mix-blend-mode: normal; }
+.sello { overflow: visible; mix-blend-mode: multiply;
+  /* Tinta gastada: una imagen de ruido fija como máscara (más ligera que un filtro y sin parpadeos en Safari) */
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.5 1.55'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.5 1.55'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); -webkit-mask-size: 120px 120px; mask-size: 120px 120px; }
 
 /* Animación del sello */
 .pp-ceremony-page { filter: drop-shadow(0 30px 40px rgba(0,0,0,.5)); }
