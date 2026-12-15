@@ -159,7 +159,8 @@ async function wikiPages(q: string): Promise<WikiPage[]> { const r = await fetch
 /** El artículo con ese título exacto, elegido a mano: se usa sin más comprobaciones (o null si no existe). */
 async function wikiExact(title: string): Promise<Wiki | null> {
   const p = (await wikiPages(`titles=${encodeURIComponent(title)}`)).find((x) => !('missing' in x) && x.extract);
-  return p ? toWiki(p) : null;
+  const t = fold(p?.title ?? ''), q = OTHER_QUALIFIER.exec(t)?.[1]?.trim();
+  return p && !PLACE_TITLE.test(t) && !(q && !SAINT_QUALIFIER.test(q)) ? toWiki(p) : null;
 }
 async function wikipedia(name: string): Promise<Wiki | null> {
   const group = / y /.test(name) && /^(santos|santas)\b/i.test(name);
