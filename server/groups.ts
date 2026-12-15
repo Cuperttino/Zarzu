@@ -3,11 +3,14 @@
 // que solo conoce su dispositivo (y su copia en Puter). Si no hay Redis configurado, se usa memoria (solo para pruebas).
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, env, json } from './http.js';
+import { generateVapid, sendPush, type PushSub, type Vapid } from './push.js';
 
 // ---------- almacenamiento ----------
 interface Store {
   get(k: string): Promise<string | null>;
   set(k: string, v: string): Promise<void>;
+  /** Guarda solo si no existe; devuelve si lo ha guardado. */
+  setnx(k: string, v: string): Promise<boolean>;
   del(k: string): Promise<void>;
   hget(k: string, f: string): Promise<string | null>;
   hset(k: string, f: string, v: string): Promise<void>;
@@ -35,6 +38,7 @@ function redisStore(url: string, token: string): Store {
   return {
     get: async (k) => (await cmd('GET', k)) as string | null,
     set: async (k, v) => { await cmd('SET', k, v); },
+    setnx: async (k, v) => (await cmd('SET', k, v, 'NX')) === 'OK',
     del: async (k) => { await cmd('DEL', k); },
     hget: async (k, f) => (await cmd('HGET', k, f)) as string | null,
     hset: async (k, f, v) => { await cmd('HSET', k, f, v); },
@@ -54,6 +58,7 @@ function memoryStore(): Store {
   return {
     get: async (k) => kv.get(k) ?? null,
     set: async (k, v) => { kv.set(k, v); },
+    setnx: async (k, v) => { if (kv.has(k)) return false; kv.set(k, v); return true; },
     del: async (k) => { kv.delete(k); hs.delete(k); ls.delete(k); },
     hget: async (k, f) => h(k).get(f) ?? null,
     hset: async (k, f, v) => { h(k).set(f, v); },
@@ -88,7 +93,7 @@ function weekOf(day: string) { const d = new Date(`${day}T12:00:00Z`); d.setUTCD
 export interface Member { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; days: string[] }
 export interface FeedItem { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 
-const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, sec: (id: string) => `sec:${id}` };
+const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
 
 async function newMember(name: string): Promise<{ m: Member; secret: string }> {
   const id = randomBytes(9).toString('base64url'), secret = randomBytes(24).toString('base64url');
@@ -122,6 +127,38 @@ async function state(c: string, me: Member) {
   return { group: g, me: me.id, members, feed: feed.map((f) => JSON.parse(f) as FeedItem), week: { start: w, count: weekCount, goal: Math.max(7, members.length * 7) }, total: Number(total ?? 0) };
 }
 
+// ---------- avisos (notificaciones push) ----------
+// Las claves VAPID salen de las variables de entorno si las hay; si no, se crean una vez y se guardan en Redis.
+let vapid: Vapid | null = null;
+async function vapidKeys(): Promise<Vapid> {
+  if (vapid) return vapid;
+  if (env('VAPID_PUBLIC_KEY') && env('VAPID_PRIVATE_KEY')) return (vapid = { publicKey: env('VAPID_PUBLIC_KEY'), privateKey: env('VAPID_PRIVATE_KEY') });
+  await db().setnx('vapid', JSON.stringify(generateVapid()));
+  return (vapid = JSON.parse((await db().get('vapid'))!) as Vapid);
+}
+/** Solo se envían avisos a los servicios de notificaciones de los navegadores (nunca a otra dirección). */
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.microsoft\.com)$/;
+function pushSub(v: unknown): PushSub {
+  const s = (v ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  let u: URL; try { u = new URL(String(s.endpoint)); } catch { throw new HttpError(400, 'Suscripción no válida.', 'bad_request'); }
+  const p256dh = String(s.keys?.p256dh ?? ''), auth = String(s.keys?.auth ?? '');
+  if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !/^[\w-]{60,120}$/.test(p256dh) || !/^[\w-]{10,40}$/.test(auth)) throw new HttpError(400, 'Suscripción no válida.', 'bad_request');
+  return { endpoint: u.toString(), p256dh, auth };
+}
+let pushTest: ((sub: PushSub, data: object) => Promise<number>) | null = null;
+export const setPushForTests = (f: typeof pushTest) => { pushTest = f; };
+/** Manda un aviso a todos los dispositivos de un miembro y olvida los que ya no existen. */
+async function notify(memberId: string, data: { title: string; body: string; url: string }) {
+  const subs = await db().hgetall(K.push(memberId)); if (!Object.keys(subs).length) return 0;
+  const keys = await vapidKeys(); let sent = 0;
+  await Promise.all(Object.entries(subs).map(async ([f, raw]) => {
+    const st = await (pushTest ?? ((s, d) => sendPush(s, d, keys)))(JSON.parse(raw) as PushSub, data).catch(() => 0);
+    if (st >= 200 && st < 300) sent++;
+    if (st === 404 || st === 410) await db().hdel(K.push(memberId), f);
+  }));
+  return sent;
+}
+
 // ---------- ruta ----------
 export async function groupsRoute(req: Request): Promise<Response> {
   let b: Record<string, unknown>;
@@ -148,6 +185,19 @@ export async function groupsRoute(req: Request): Promise<Response> {
       return json({ ...(await state(c, m)), secret });
     }
     case 'state': return json(await state(c, await auth(c, b.member, b.secret)));
+    case 'vapid': return json({ publicKey: (await vapidKeys()).publicKey });
+    case 'push': {
+      const me = await auth(c, b.member, b.secret), sub = pushSub(b.sub), mine = await db().hgetall(K.push(me.id));
+      const f = sha(sub.endpoint).slice(0, 16);
+      if (!mine[f] && Object.keys(mine).length >= 8) throw new HttpError(409, 'Demasiados dispositivos con avisos.', 'full');
+      await db().hset(K.push(me.id), f, JSON.stringify(sub));
+      return json({ ok: true });
+    }
+    case 'unpush': {
+      const me = await auth(c, b.member, b.secret);
+      await db().hdel(K.push(me.id), sha(String(b.endpoint ?? '')).slice(0, 16));
+      return json({ ok: true });
+    }
     case 'log': {
       const me = await auth(c, b.member, b.secret), kind = clean(b.kind, 12), label = clean(b.label, 80), ref = clean(b.ref, 60);
       if (!KINDS.has(kind) || !label) throw new HttpError(400, 'Actividad no válida.', 'bad_request');
@@ -170,7 +220,9 @@ export async function groupsRoute(req: Request): Promise<Response> {
       if ((await db().incr(`rlc:${me.id}:${to}:${madridDay()}`, 86400)) > 1) throw new HttpError(429, 'Ya le has animado hoy.', 'rate');
       const other = JSON.parse(raw) as Member;
       await db().lpush(K.feed(c), JSON.stringify({ type: 'cheer', m: me.id, name: me.name, to, toName: other.name, at: new Date().toISOString() } satisfies FeedItem), FEED);
-      return json({ ok: true });
+      const g = await groupOf(c);
+      const sent = await notify(to, { title: `${me.name} te anima a rezar`, body: `Desde tu grupo «${g.name}». Haz una pausa y reza un momento.`, url: `/grupos/${c}` }).catch(() => 0);
+      return json({ ok: true, notified: sent > 0 });
     }
     case 'settings': {
       const me = await auth(c, b.member, b.secret);
@@ -181,7 +233,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
     }
     case 'leave': {
       const me = await auth(c, b.member, b.secret);
-      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id))]);
+      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id)), db().del(K.push(me.id))]);
       return json({ ok: true });
     }
   }

@@ -5,9 +5,9 @@
 // - Diario: por día gana la versión editada más tarde; una entrada borrada queda con texto vacío.
 import type { State } from './store.ts';
 
-export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen', 'grupos'] as const;
+export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
 export type Scalar = (typeof SCALARS)[number];
-export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'pasaporte' | 'rev'>;
+export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'pasaporte' | 'grupos' | 'gruposGone' | 'rev'>;
 
 export const favKey = (f: { kind: string; id: string }) => `${f.kind}:${f.id}`;
 const actKey = (a: { kind: string; ref: string; day: string }) => `${a.kind}:${a.ref}:${a.day}`;
@@ -15,7 +15,7 @@ const byDayDesc = (a: { day: string }, b: { day: string }) => b.day.localeCompar
 
 export function toDoc(s: State): Doc {
   const d = {} as Doc;
-  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'pasaporte', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
+  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'pasaporte', 'grupos', 'gruposGone', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
   return d;
 }
 
@@ -52,8 +52,23 @@ export function mergeDocs(local: Doc, remote: Partial<Doc>): Doc {
   // Plan de lectura: si es el mismo plan en los dos lados, se juntan los capítulos leídos.
   const lp = local.plan, rp = remote.plan;
   if (lp && rp && lp.start === rp.start && out.plan) out.plan = { ...out.plan, read: { ...rp.read, ...lp.read } };
+  const g = mergeGroups(local, remote); out.grupos = g.grupos; out.gruposGone = g.gruposGone;
   out.badgesSeen = local.badgesSeen || remote.badgesSeen ? [...new Set([...(local.badgesSeen ?? []), ...(remote.badgesSeen ?? [])])] : null;
   return out;
+}
+
+/** Grupos de oración: se juntan los de todos los dispositivos, grupo a grupo.
+ *  Si saliste de uno en otro dispositivo, no vuelve (salvo que hayas vuelto a entrar después).
+ *  Si entraste al mismo grupo desde dos dispositivos antes de sincronizar, se queda la primera entrada
+ *  (la misma en todos), para que no aparezcas dos veces. */
+export function mergeGroups(local: Partial<Doc>, remote: Partial<Doc>): Pick<Doc, 'grupos' | 'gruposGone'> {
+  const gone: Record<string, number> = { ...(local.gruposGone ?? {}) };
+  for (const [c, t] of Object.entries(remote.gruposGone ?? {})) gone[c] = Math.max(gone[c] ?? 0, t);
+  const first = (a: State['grupos'][number], b: State['grupos'][number]) => ((a.at ?? 0) - (b.at ?? 0)) || a.member.localeCompare(b.member);
+  const by = new Map<string, State['grupos'][number]>();
+  for (const g of [...(local.grupos ?? []), ...(remote.grupos ?? [])]) { const had = by.get(g.code); if (!had || first(g, had) < 0) by.set(g.code, g); }
+  const grupos = [...by.values()].filter((g) => !((gone[g.code] ?? 0) >= (g.at ?? 0))).sort(first);
+  return { grupos, gruposGone: gone };
 }
 
 /** Historial agrupado por año, para que ningún valor guardado en la nube pase del límite de Puter. */

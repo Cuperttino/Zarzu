@@ -33,7 +33,8 @@ export interface Visit {
 }
 /** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
 /** Un grupo de oración del que formas parte: tu id de miembro y tu clave secreta (solo las conoce tu dispositivo y tu Puter). */
-export interface GroupRef { code: string; name: string; member: string; secret: string }
+/** Un grupo en el que estás. `at`: cuándo entraste (sirve para juntar los grupos de varios dispositivos). */
+export interface GroupRef { code: string; name: string; member: string; secret: string; at?: number }
 export interface ReadingPlan { start: ISODate; end: ISODate; order: 'empezar' | 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
 
 export interface State {
@@ -68,6 +69,8 @@ export interface State {
   newsSeen: string | null;
   /** Grupos de oración. */
   grupos: GroupRef[];
+  /** Grupos de los que has salido, con la hora: así no vuelven al sincronizar con otro dispositivo. */
+  gruposGone: Record<string, number>;
   /** El tour por la app está pendiente de mostrarse (usuario recién llegado). Solo en este dispositivo. */
   tourPending?: boolean;
   rev: Record<string, number>;
@@ -77,13 +80,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen', 'grupos'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;
@@ -96,6 +99,8 @@ function commit(next: Partial<State>, remote = false) {
   if (!remote) changes.forEach((f) => f());
 }
 /** Aviso de cambios hechos en este dispositivo (para subirlos a la nube). */
+/** Aviso de cualquier cambio, también los que llegan de la nube. */
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const onLocalChange = (f: () => void) => { changes.add(f); return () => { changes.delete(f); }; };
 /** Aplica datos que llegan de la nube sin marcarlos como cambios nuevos. */
 export const applyRemote = (next: Partial<State>) => commit(next, true);

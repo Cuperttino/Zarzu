@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -362,7 +362,51 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
   }
 });
 
-import { groupsRoute, resetGroupsForTests } from '../server/groups.ts';
+import { groupsRoute, resetGroupsForTests, setPushForTests } from '../server/groups.ts';
+test('grupos de oración: se juntan entre dispositivos con Puter', () => {
+  const g = (code: string, member: string, at: number) => ({ code, name: code, member, secret: 's' + member, at });
+  // Cada dispositivo entró en un grupo distinto antes de sincronizar: se quedan los dos, en los dos.
+  const a = doc({ grupos: [g('AAAAAA', 'm1', 10)] }), b = doc({ grupos: [g('BBBBBB', 'm2', 20)] });
+  assert.deepEqual(mergeDocs(a, b).grupos.map((x) => x.code), ['AAAAAA', 'BBBBBB']);
+  assert.deepEqual(mergeDocs(b, a).grupos.map((x) => x.code), ['AAAAAA', 'BBBBBB']);
+  // Saliste de uno en el iPad: no vuelve desde el iPhone.
+  const left = doc({ grupos: [g('BBBBBB', 'm2', 20)], gruposGone: { AAAAAA: 30 } });
+  assert.deepEqual(mergeDocs(a, left).grupos.map((x) => x.code), ['BBBBBB']);
+  assert.deepEqual(mergeDocs(left, a).grupos.map((x) => x.code), ['BBBBBB']);
+  // …salvo que vuelvas a entrar después.
+  assert.deepEqual(mergeDocs(left, doc({ grupos: [g('AAAAAA', 'm9', 40)] })).grupos.map((x) => x.member), ['m2', 'm9']);
+  // Mismo grupo desde los dos dispositivos: queda la primera entrada en los dos, para no salir repetido.
+  const x = doc({ grupos: [g('CCCCCC', 'm5', 50)] }), y = doc({ grupos: [g('CCCCCC', 'm4', 60)] });
+  assert.equal(mergeDocs(x, y).grupos[0].member, 'm5'); assert.equal(mergeDocs(y, x).grupos[0].member, 'm5');
+});
+
+test('grupos de oración: aviso al móvil cuando te animan', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => { try { const r = await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, d: await r.json() }; } catch (e) { return { status: (e as { status: number }).status, d: { error: (e as Error).message } }; } };
+  const sent: { endpoint: string; data: { title: string; body: string; url: string } }[] = [];
+  setPushForTests(async (s, data) => { sent.push({ endpoint: s.endpoint, data: data as never }); return s.endpoint.includes('gone') ? 410 : 201; });
+  const a = (await call({ action: 'create', name: 'Familia', memberName: 'Santi' })).d, c = a.group.code;
+  const b = (await call({ action: 'join', code: c, memberName: 'Lucía' })).d;
+  assert.match((await call({ action: 'vapid' })).d.publicKey, /^[\w-]{80,}$/);
+  const keys = { p256dh: 'B' + 'x'.repeat(86), auth: 'a'.repeat(22) };
+  // Solo se aceptan los servicios de avisos de los navegadores.
+  assert.equal((await call({ action: 'push', code: c, member: b.me, secret: b.secret, sub: { endpoint: 'https://evil.example.com/x', keys } })).status, 400);
+  assert.equal((await call({ action: 'push', code: c, member: b.me, secret: 'mala', sub: { endpoint: 'https://web.push.apple.com/x', keys } })).status, 403);
+  // Lucía tiene avisos en el iPhone y en el iPad (uno ya caducado).
+  for (const e of ['https://web.push.apple.com/iphone', 'https://fcm.googleapis.com/fcm/send/gone']) assert.equal((await call({ action: 'push', code: c, member: b.me, secret: b.secret, sub: { endpoint: e, keys } })).status, 200);
+  const r = (await call({ action: 'cheer', code: c, member: a.me, secret: a.secret, to: b.me })).d;
+  assert.equal(r.notified, true); assert.equal(sent.length, 2);
+  assert.equal(sent[0].data.title, 'Santi te anima a rezar'); assert.match(sent[0].data.body, /«Familia»/); assert.equal(sent[0].data.url, `/grupos/${c}`);
+  // Al animar a Santi (sin avisos) no se manda nada; el caducado se ha olvidado.
+  sent.length = 0;
+  assert.equal((await call({ action: 'cheer', code: c, member: b.me, secret: b.secret, to: a.me })).d.notified, false); assert.equal(sent.length, 0);
+  // Quitar los avisos de un dispositivo, y salir del grupo los borra todos.
+  await call({ action: 'unpush', code: c, member: b.me, secret: b.secret, endpoint: 'https://web.push.apple.com/iphone' });
+  const z = (await call({ action: 'join', code: c, memberName: 'Ana' })).d;
+  assert.equal((await call({ action: 'cheer', code: c, member: z.me, secret: z.secret, to: b.me })).d.notified, false);
+  setPushForTests(null);
+});
+
 test('grupos de oración: crear, unirse, rezar, animar y ver lo último leído', async () => {
   resetGroupsForTests();
   const call = async (body: object) => { try { const r = await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, d: await r.json() }; } catch (e) { return { status: (e as { status: number }).status, d: { error: (e as Error).message } }; } };

@@ -1,8 +1,9 @@
 // Grupos de oración: amigos que rezan juntos y se animan. Se entra con un código de 6 letras, sin cuentas.
 import { useEffect, useState } from 'react';
 import { Button, Icon, Input, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
-import { ago, cached, cheer, createGroup, feedText, groupSettings, groupState, groupsAvailable, joinGroup, leaveGroup, type GMember, type GState } from '../lib/groups.ts';
+import { ago, cached, cheer, cheerPushOn, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, joinGroup, leaveGroup, type GMember, type GState } from '../lib/groups.ts';
 import { navigate } from '../lib/app.ts';
+import { useCloud } from '../lib/puter.ts';
 import { getState, useStore, type GroupRef } from '../lib/store.ts';
 import { hash } from '../lib/verses.ts';
 
@@ -31,8 +32,11 @@ function Unavailable() {
 
 // ---------- Lista: tus grupos, crear y unirse ----------
 export function GroupsScreen({ joinCode }: { joinCode?: string }) {
-  const grupos = useStore((s) => s.grupos), myName = useStore((s) => s.name);
+  const grupos = useStore((s) => s.grupos), myName = useStore((s) => s.name), cloud = useCloud();
   const [mode, setMode] = useState<'none' | 'create' | 'join'>(joinCode ? 'join' : 'none');
+  // Al abrir la lista se piden los números de cada grupo, para no enseñar los de la última vez.
+  const [, fresh] = useState(0), codes = grupos.map((g) => g.code + g.member).join();
+  useEffect(() => { if (!groupsAvailable()) return; let live = true; void Promise.all(getGroups().map((g) => groupState(g).catch(() => null))).then(() => live && fresh((n) => n + 1)); return () => { live = false; }; }, [codes]);
   const [gname, setGname] = useState(''), [who, setWho] = useState(myName), [code, setCode] = useState(joinCode ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   if (!groupsAvailable()) return <Unavailable />;
   const go = async () => {
@@ -68,7 +72,10 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
         <Button kind="ghost" onClick={() => { setMode('none'); setErr(''); }}>Cancelar</Button>
       </div>
     </Section>}
-    <p className="mt-10 text-[13px] leading-relaxed text-muted">En un grupo, los demás ven tu nombre, cuántas veces rezas y lo último que has rezado o leído. No hay chat ni mensajes, y puedes salir cuando quieras. Para entrar no hace falta cuenta: basta el código.</p>
+    <p className="mt-8 flex items-start gap-2 text-[14px] leading-snug">{cloud.user
+      ? <><Icon name="check" size={17} className="mt-0.5 shrink-0 text-[#1d6b45]" /><span>Tus grupos se sincronizan con Puter: los tienes en todos tus dispositivos.</span></>
+      : <><Icon name="globe" size={17} className="mt-0.5 shrink-0 text-muted" /><span>¿Usas Zarzu en otro móvil o en la tablet? <Link to="/perfil/ajustes" className="font-bold underline">Conecta Puter en Ajustes</Link> y tendrás tus grupos en todos.</span></>}</p>
+    <p className="mt-6 text-[13px] leading-relaxed text-muted">En un grupo, los demás ven tu nombre, cuántas veces rezas y lo último que has rezado o leído. No hay chat ni mensajes, y puedes salir cuando quieras. Para entrar no hace falta cuenta: basta el código.</p>
   </Page>;
 }
 
@@ -110,7 +117,8 @@ export function GroupScreen({ code }: { code: string }) {
           <p className="mt-2 text-center text-[13px] text-muted">Código del grupo: <b className="font-mono text-[15px] tracking-[.25em] text-ink">{st.group.code}</b></p>
         </Section>
         <Section title="Ajustes">
-          <label className="flex items-center justify-between gap-3 text-[15px]"><span>Que vean lo que leo de la Biblia</span>
+          <CheerPush />
+          <label className="mt-4 flex items-center justify-between gap-3 text-[15px]"><span>Que vean lo que leo de la Biblia</span>
             <input type="checkbox" checked={shareOn} onChange={(e) => { setShare(e.target.checked); void groupSettings(g, { shareReading: e.target.checked }).then(reload); }} className="size-6 accent-[var(--pop)]" /></label>
           <div className="mt-5">{!ask ? <Button kind="ghost" onClick={() => setAsk(true)}><Icon name="close" size={18} />Salir del grupo</Button>
             : <div className="flex flex-wrap items-center gap-2"><span className="text-[14.5px]">¿Seguro?</span><Button onClick={() => { void leaveGroup(g).then(() => navigate('/grupos')); }}>Sí, salir</Button><Button kind="ghost" onClick={() => setAsk(false)}>Cancelar</Button></div>}</div>
@@ -118,6 +126,21 @@ export function GroupScreen({ code }: { code: string }) {
       </div>
     </div>
   </Page>;
+}
+
+/** Avisos en este dispositivo cuando alguien de tus grupos te anima. */
+function CheerPush() {
+  const [on, setOn] = useState(cheerPushOn), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  const toggle = async (v: boolean) => {
+    setBusy(true); setMsg('');
+    if (v) { const e = await enableCheerPush(); setOn(!e); if (e) setMsg(e); } else { await disableCheerPush(); setOn(false); }
+    setBusy(false);
+  };
+  return <div>
+    <label className="flex items-center justify-between gap-3 text-[15px]"><span>Avisarme cuando me animen<span className="block text-[12.5px] text-muted">Una notificación en este dispositivo</span></span>
+      <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} className="size-6 accent-[var(--pop)]" /></label>
+    {msg && <p className="mt-2 text-[13.5px] leading-snug text-[#c8102e]" role="alert">{msg}</p>}
+  </div>;
 }
 
 function MemberRow({ m, code, me }: { m: GMember; code: string; me: boolean }) {
@@ -138,7 +161,7 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   if (!st) return <Page title="Perfil" back={`/grupos/${code}`}><Spinner /></Page>;
   if (!m) return <Page title="Perfil" back={`/grupos/${code}`}><Notice>Esta persona ya no está en el grupo.</Notice></Page>;
   const mine = st.feed.filter((f) => f.m === id && f.type === 'act' && f.kind !== 'created' && f.kind !== 'joined').slice(0, 10), isMe = id === st.me;
-  const doCheer = async () => { setBusy(true); try { await cheer(g, id); setCheered('¡Le has animado! Lo verá en el grupo.'); void reload(); } catch (e) { setCheered((e as Error).message); } finally { setBusy(false); } };
+  const doCheer = async () => { setBusy(true); try { const r = await cheer(g, id); setCheered(r.notified ? '¡Le has animado! Le acaba de llegar un aviso al móvil.' : '¡Le has animado! Lo verá en el grupo.'); void reload(); } catch (e) { setCheered((e as Error).message); } finally { setBusy(false); } };
   const [book, ch] = m.reading?.ref.split('.') ?? [];
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
     <div className="flex items-center gap-4"><Avatar name={m.name} size={72} />

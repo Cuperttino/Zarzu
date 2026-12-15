@@ -37,13 +37,15 @@ export function vapidHeader(endpoint: string, pub: string, priv: string, subject
 }
 
 export interface PushSub { endpoint: string; p256dh: string; auth: string; }
-export async function sendPush(sub: PushSub, data: object): Promise<number> {
+export interface Vapid { publicKey: string; privateKey: string; subject?: string }
+export async function sendPush(sub: PushSub, data: object, keys?: Vapid): Promise<number> {
   const body = encryptPayload(Buffer.from(JSON.stringify(data)), sub.p256dh, sub.auth);
   const res = await fetchWithTimeout(sub.endpoint, {
     method: 'POST', timeoutMs: 8000, body: new Uint8Array(body),
     headers: {
       'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'normal',
-      authorization: vapidHeader(sub.endpoint, env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'), env('VAPID_SUBJECT', 'mailto:admin@example.com')),
+      authorization: keys ? vapidHeader(sub.endpoint, keys.publicKey, keys.privateKey, keys.subject ?? env('VAPID_SUBJECT', 'mailto:zarzu@vercel.app'))
+        : vapidHeader(sub.endpoint, env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'), env('VAPID_SUBJECT', 'mailto:admin@example.com')),
     },
   });
   return res.status;

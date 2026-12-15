@@ -4,6 +4,10 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-avisos', date: '2026-12-16', items: [
+    { icon: 'heart', title: 'Avisos cuando te animan', text: 'Actívalo en tu grupo y te llegará una notificación cuando un amigo te anime a rezar.', to: '/grupos' },
+    { icon: 'user', title: 'Grupos en todos tus dispositivos', text: 'Con Puter conectado, tus grupos de oración están en el móvil y en la tablet.', to: '/grupos' },
+  ] },
   { id: '2026-12-grupos', date: '2026-12-15', items: [
     { icon: 'user', title: 'Grupos de oración', text: 'Crea un grupo con tus amigos: lo que rezáis se va sumando y podéis animaros unos a otros.', to: '/grupos' },
     { icon: 'book', title: 'Lo que leen tus amigos', text: 'Toca a un amigo del grupo para ver lo último que ha leído de la Biblia y leerlo tú también.', to: '/grupos' },

@@ -44,7 +44,7 @@ async function ctx(browser, opts = {}) {
         const dt = u.searchParams.get('date'), d0 = dt || f(new Date()), d1 = dt ? null : f(new Date(Date.now() + 86400000));
         const soon = new Date(Date.now() + 40 * 60000), hm = `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`;
         if (u.searchParams.get('kind') === 'adorations') {
-          const h0 = new Date(Date.now() - 30 * 60000), h1 = new Date(Date.now() + 60 * 60000), f2 = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          const h0 = new Date(Math.max(Date.now() - 30 * 60000, new Date().setHours(0, 0, 0, 0))), h1 = new Date(Date.now() + 60 * 60000), f2 = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
           return r.fulfill({ json: { kind: 'adorations', source: 'misas.org', dates: [d0, d1], fetchedAt: new Date().toISOString(), churches: [
             { id: 3, name: 'Parroquia con adoración', address: 'Plaza Mayor', town: 'Motril', lat: 36.7445, lon: -3.5165, photo: null, url: 'https://misas.org/p/ador/' + d0, masses: {}, adorations: { [d0]: [{ type: 'normal', begin: f2(h0), end: f2(h1), note: 'en invierno' }] } },
             { id: 4, name: 'Capilla de adoración perpetua', address: 'Calle Santísimo', town: 'Motril', lat: 36.7500, lon: -3.5200, photo: null, url: 'https://misas.org/p/perpetua/' + d0, masses: {}, adorations: { [d0]: [{ type: 'perpetua', begin: '00:00', end: '00:00', note: '' }], [d1]: [{ type: 'perpetua', begin: '00:00', end: '00:00', note: '' }] } },
