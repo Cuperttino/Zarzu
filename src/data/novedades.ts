@@ -4,6 +4,10 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-grupos', date: '2026-12-15', items: [
+    { icon: 'user', title: 'Grupos de oración', text: 'Crea un grupo con tus amigos: lo que rezáis se va sumando y podéis animaros unos a otros.', to: '/grupos' },
+    { icon: 'book', title: 'Lo que leen tus amigos', text: 'Toca a un amigo del grupo para ver lo último que ha leído de la Biblia y leerlo tú también.', to: '/grupos' },
+  ] },
   { id: '2026-12-jovenes', date: '2026-12-15', items: [
     { icon: 'share', title: 'Versículo para tus historias', text: 'Sube el versículo de hoy a Instagram, TikTok o tu estado de WhatsApp.', to: '/biblia/fondo?formato=historia' },
     { icon: 'heart', title: 'Rezo por ti', text: 'Manda a un amigo una tarjeta para decirle que rezas por él.', to: '/oracion/rezo-por-ti' },
