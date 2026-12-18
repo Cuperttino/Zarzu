@@ -29,8 +29,9 @@ if (typeof document !== 'undefined' && isIOS()) document.documentElement.classLi
 export function repaint() {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y);
-    const root = document.documentElement; root.style.transform = 'translateZ(0)';
-    requestAnimationFrame(() => { root.style.transform = ''; });
+    // Opacidad y no transform: un transform en la página hace que la barra de abajo y lo fijo salten de sitio.
+    const root = document.documentElement; root.style.opacity = '0.999';
+    requestAnimationFrame(() => { root.style.opacity = ''; });
   }));
 }
 function render(dir: NavDir, update: () => void) {

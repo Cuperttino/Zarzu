@@ -110,13 +110,11 @@ button { cursor: pointer; }
 .nav-right, .nav-forward { animation-name: in-right; }
 .nav-left, .nav-back { animation-name: in-left; }
 .nav-fade { animation-name: fade-in; }
-/* En iPhone y iPad la pantalla nueva nunca arranca invisible: si Safari tardara en pintar, se vería igualmente. */
-.ios .nav-right, .ios .nav-forward { animation-name: ios-in-right; }
-.ios .nav-left, .ios .nav-back { animation-name: ios-in-left; }
-.ios .nav-fade { animation-name: ios-fade; }
-@keyframes ios-in-right { from { transform: translateX(18px); opacity: .85; } }
-@keyframes ios-in-left { from { transform: translateX(-18px); opacity: .85; } }
-@keyframes ios-fade { from { opacity: .85; } }
+/* En iPhone y iPad la pantalla nueva entra con un fundido corto, sin desplazarse: un transform haría que
+   lo fijo de la pantalla (barras de abajo, botones flotantes) se moviera con ella y luego saltara a su sitio.
+   Y nunca arranca invisible: si Safari tardara en pintar, se vería igualmente. */
+.ios .nav-anim, .ios .nav-anim.nav-right, .ios .nav-anim.nav-left, .ios .nav-anim.nav-forward, .ios .nav-anim.nav-back, .ios .nav-anim.nav-fade { animation: ios-fade .18s var(--ease-out) backwards; }
+@keyframes ios-fade { from { opacity: .6; } }
 @keyframes in-right { from { opacity: 0; transform: translateX(24px); } }
 @keyframes in-left { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
