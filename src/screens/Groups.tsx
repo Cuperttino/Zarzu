@@ -1,5 +1,5 @@
 // Grupos de oración: amigos que rezan juntos y se animan. Se entra con un código de 6 letras, sin cuentas.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Input, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
 import { ago, cached, cheer, cheerPushOn, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, joinGroup, leaveGroup, type GMember, type GState } from '../lib/groups.ts';
 import { navigate } from '../lib/app.ts';
@@ -24,6 +24,16 @@ function useGroup(g: GroupRef | undefined) {
     return () => { live = false; clearInterval(t); };
   }, [g?.code, g?.member]); // eslint-disable-line
   return { st, err, reload: () => g && groupState(g).then(setSt).catch(() => {}) };
+}
+
+/** Obliga a Safari (iPhone/iPad) a volver a pintar la pantalla: a veces, tras cambiar la página sin que la
+ *  toques, se queda del color del fondo hasta el siguiente toque. Un desplazamiento de 1 px lo despierta. */
+function repaint() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y);
+    const root = document.documentElement; root.style.transform = 'translateZ(0)';
+    requestAnimationFrame(() => { root.style.transform = ''; });
+  }));
 }
 
 function Unavailable() {
@@ -155,13 +165,21 @@ function MemberRow({ m, code, me }: { m: GMember; code: string; me: boolean }) {
 // ---------- Perfil de un miembro ----------
 export function MemberScreen({ code, id }: { code: string; id: string }) {
   const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, reload } = useGroup(g);
-  const [cheered, setCheered] = useState(''), [busy, setBusy] = useState(false);
+  const [cheered, setCheered] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), sending = useRef(false);
   if (!g) return <GroupsScreen joinCode={code} />;
   const m = st?.members.find((x) => x.id === id);
   if (!st) return <Page title="Perfil" back={`/grupos/${code}`}><Spinner /></Page>;
   if (!m) return <Page title="Perfil" back={`/grupos/${code}`}><Notice>Esta persona ya no está en el grupo.</Notice></Page>;
   const mine = st.feed.filter((f) => f.m === id && f.type === 'act' && f.kind !== 'created' && f.kind !== 'joined').slice(0, 10), isMe = id === st.me;
-  const doCheer = async () => { setBusy(true); try { const r = await cheer(g, id); setCheered(r.notified ? '¡Le has animado! Le acaba de llegar un aviso al móvil.' : '¡Le has animado! Lo verá en el grupo.'); void reload(); } catch (e) { setCheered((e as Error).message); } finally { setBusy(false); } };
+  // En el iPhone, desactivar el botón que acabas de tocar mientras la página cambia podía dejar la pantalla
+  // sin pintar hasta el siguiente toque. Ahora el botón no se desactiva (se evita el doble toque con `sending`),
+  // se cambia por un mensaje fijo al terminar y se fuerza a Safari a volver a pintar.
+  const doCheer = async () => {
+    if (sending.current) return; sending.current = true; (document.activeElement as HTMLElement | null)?.blur(); setBusy(true);
+    try { const r = await cheer(g, id); setCheered({ ok: true, text: r.notified ? 'Le acaba de llegar un aviso al móvil.' : 'Lo verá en el grupo.' }); void reload().then(repaint); }
+    catch (e) { setCheered({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); sending.current = false; repaint(); }
+  };
   const [book, ch] = m.reading?.ref.split('.') ?? [];
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
     <div className="flex items-center gap-4"><Avatar name={m.name} size={72} />
@@ -180,8 +198,12 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
       {mine.length ? <ul className="divide-y divide-line">{mine.map((f, i) => <li key={i} className="flex justify-between gap-3 py-2.5 text-[15px]"><span>{feedText(f).replace(/^ha /, '').replace(/^./, (c) => c.toUpperCase())}</span><span className="shrink-0 text-[13px] text-muted">{ago(f.at)}</span></li>)}</ul>
         : <p className="text-[15px] text-muted">Nada todavía.</p>}
     </Section>
-    {!isMe && <div className="mt-8"><Button className="w-full !min-h-14 text-[17px]" disabled={busy || !!cheered} onClick={doCheer}><Icon name="heart" size={20} />Animar a {m.name}</Button>
-      {cheered && <p className="mt-2 text-center text-[14px] text-muted" role="status">{cheered}</p>}</div>}
+    {!isMe && <div className="mt-8">{cheered
+      ? <div role="status" className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface p-4">
+          <Icon name="heart" size={24} className={`shrink-0 ${cheered.ok ? 'text-[#c8102e]' : 'text-muted'}`} />
+          <p className="text-[15px] leading-snug">{cheered.ok ? <><b>¡Has animado a {m.name}!</b> {cheered.text}</> : cheered.text}</p>
+        </div>
+      : <Button className="w-full !min-h-14 text-[17px]" aria-busy={busy} onClick={doCheer}><Icon name="heart" size={20} />{busy ? 'Enviando ánimo…' : `Animar a ${m.name}`}</Button>}</div>}
   </Page>;
 }
 
