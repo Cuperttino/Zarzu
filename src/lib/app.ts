@@ -34,21 +34,22 @@ export function repaint() {
     requestAnimationFrame(() => { root.style.opacity = ''; });
   }));
 }
-function render(dir: NavDir, update: () => void) {
+function render(dir: NavDir, update: () => void, after?: () => void) {
   navDir = dir;
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } };
   document.documentElement.dataset.nav = dir;
   // En iPhone y iPad la transición del navegador a veces se atasca y deja la pantalla del color del fondo
   // hasta que la tocas: allí se usa la animación propia de la app (más suave) y se fuerza a pintar.
-  if (isIOS()) { update(); repaint(); return; }
+  // Todo en el mismo instante (cambio de pantalla y posición): así no se ve un momento la pantalla en otro sitio.
+  if (isIOS()) { flushSync(update); after?.(); repaint(); return; }
   if (doc.startViewTransition && !reduced()) {
     document.documentElement.classList.add('vt');
-    const vt = doc.startViewTransition(() => flushSync(update)) as ReturnType<NonNullable<typeof doc.startViewTransition>> & { skipTransition?: () => void };
+    const vt = doc.startViewTransition(() => { flushSync(update); after?.(); }) as ReturnType<NonNullable<typeof doc.startViewTransition>> & { skipTransition?: () => void };
     [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p?.catch(() => {}));
     // Si en algún navegador se atasca, se corta a los 0,8 s y se ve la pantalla nueva tal cual.
     const t = setTimeout(() => vt.skipTransition?.(), 800); vt.finished.then(() => clearTimeout(t), () => clearTimeout(t));
   }
-  else update();
+  else { flushSync(update); after?.(); }
 }
 const samePath = (x: string, y: string) => { try { return decodeURI(x).replace(/\/$/, '') === decodeURI(y).replace(/\/$/, ''); } catch { return x === y; } };
 export function navigate(to: string, replace = false) {
@@ -59,12 +60,28 @@ export function navigate(to: string, replace = false) {
   const dir: NavDir = a !== b && a >= 0 && b >= 0 && from.split('/').length <= 2 && to.split('/').length <= 2 ? (b > a ? 'right' : 'left') : replace ? 'fade' : a !== b ? 'fade' : 'forward';
   render(dir, () => {
     if (PREVIEW) { if (!replace) memStack.push(memPath); memPath = to; }
-    else if (replace) history.replaceState(null, '', to); else { history.pushState(null, '', to); depth++; }
+    else { saveScroll(); key = newKey(); if (replace) history.replaceState({ k: key }, '', to); else { history.pushState({ k: key }, '', to); depth++; } }
     scrollTo(0, 0);
     subs.forEach((f) => f());
   });
 }
-if (!PREVIEW) addEventListener('popstate', () => { depth = Math.max(0, depth - 1); render('back', () => subs.forEach((f) => f())); });
+// Al volver atrás, cada pantalla vuelve a donde la dejaste. Lo hace la app y no el navegador, y en el mismo
+// instante en que aparece la pantalla: si lo hiciera el navegador, se vería un momento otra parte de la página.
+const scrolls = new Map<string, number>();
+const newKey = () => Math.random().toString(36).slice(2, 10);
+let key = '';
+const saveScroll = () => { if (key) scrolls.set(key, scrollY); };
+if (!PREVIEW && typeof history !== 'undefined') {
+  try { history.scrollRestoration = 'manual'; } catch {}
+  key = (history.state as { k?: string } | null)?.k ?? newKey();
+  try { history.replaceState({ ...(history.state ?? {}), k: key }, ''); } catch {}
+  addEventListener('popstate', (e: PopStateEvent) => {
+    depth = Math.max(0, depth - 1); saveScroll();
+    key = (e.state as { k?: string } | null)?.k ?? newKey();
+    const y = scrolls.get(key) ?? 0;
+    render('back', () => subs.forEach((f) => f()), () => scrollTo(0, y));
+  });
+}
 export const usePath = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, current);
 export function goBack(fallback: string) {
   if (PREVIEW) { render('back', () => { memPath = memStack.pop() ?? fallback; scrollTo(0, 0); subs.forEach((f) => f()); }); return; }
