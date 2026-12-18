@@ -38,5 +38,16 @@ export function daysToEpiphany(now: Date = new Date()): number {
   const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return Math.round((new Date(y, 0, 6).getTime() - a) / 86400000);
 }
+/** Rótulo del tema navideño sobre el título de cada apartado, según el día. */
+export function christmasKicker(now: Date = new Date()): string {
+  const m = now.getMonth() + 1, d = now.getDate();
+  if (m === 12 && d < 24) { const n = 25 - d; return `Adviento · faltan ${n} días para Navidad`; }
+  if (m === 12 && d === 24) return 'Nochebuena';
+  if (m === 12 && d === 25) return 'Feliz Navidad';
+  if (m === 1 && d === 1) return 'Santa María, Madre de Dios';
+  if (m === 1 && d === 5) return 'Mañana es la Epifanía del Señor';
+  if (m === 1 && d === 6) return 'Epifanía del Señor';
+  return 'Tiempo de Navidad';
+}
 /** El Niño Jesús se pone en el pesebre en Nochebuena: del 25 de diciembre en adelante. */
 export const babyInManger = (now: Date = new Date()) => (now.getMonth() === 11 && now.getDate() >= 25) || now.getMonth() === 0;

@@ -431,3 +431,19 @@ test('grupos de oración: crear, unirse, rezar, animar y ver lo último leído',
   assert.equal(st2.members.find((m: { id: string }) => m.id === b.me).reading, null);
   assert.equal((await call({ action: 'join', code: 'ZZZZZZ', memberName: 'X' })).status, 404);
 });
+
+test('tema navideño: rótulo del día y se quita solo el 7 de enero a las 00:00', async () => {
+  const { christmasKicker, christmasThemeOn } = await import('../src/lib/advent.ts');
+  assert.equal(christmasThemeOn(new Date(2026, 11, 7, 23, 59)), false);
+  assert.equal(christmasThemeOn(new Date(2026, 11, 8, 0, 0)), true);
+  assert.equal(christmasThemeOn(new Date(2027, 0, 6, 23, 59, 59)), true);
+  assert.equal(christmasThemeOn(new Date(2027, 0, 7, 0, 0)), false);
+  assert.equal(christmasKicker(new Date(2026, 11, 19)), 'Adviento · faltan 6 días para Navidad');
+  assert.equal(christmasKicker(new Date(2026, 11, 23)), 'Adviento · faltan 2 días para Navidad');
+  assert.equal(christmasKicker(new Date(2026, 11, 24)), 'Nochebuena');
+  assert.equal(christmasKicker(new Date(2026, 11, 25)), 'Feliz Navidad');
+  assert.equal(christmasKicker(new Date(2026, 11, 28)), 'Tiempo de Navidad');
+  assert.equal(christmasKicker(new Date(2027, 0, 1)), 'Santa María, Madre de Dios');
+  assert.equal(christmasKicker(new Date(2027, 0, 6)), 'Epifanía del Señor');
+});
+
