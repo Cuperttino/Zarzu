@@ -21,11 +21,32 @@ const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; re
 export type NavDir = 'left' | 'right' | 'forward' | 'back' | 'fade';
 export let navDir: NavDir = 'fade';
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** iPhone y iPad (también el iPad que se presenta como Mac). */
+export const isIOS = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+if (typeof document !== 'undefined' && isIOS()) document.documentElement.classList.add('ios');
+/** Obliga a Safari del iPhone a volver a pintar: a veces, tras un cambio sin que toques la pantalla,
+ *  se queda del color del fondo hasta el siguiente toque. Un desplazamiento de 1 px lo despierta. */
+export function repaint() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y);
+    const root = document.documentElement; root.style.transform = 'translateZ(0)';
+    requestAnimationFrame(() => { root.style.transform = ''; });
+  }));
+}
 function render(dir: NavDir, update: () => void) {
   navDir = dir;
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } };
   document.documentElement.dataset.nav = dir;
-  if (doc.startViewTransition && !reduced()) { document.documentElement.classList.add('vt'); const vt = doc.startViewTransition(() => flushSync(update)); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p?.catch(() => {})); }
+  // En iPhone y iPad la transición del navegador a veces se atasca y deja la pantalla del color del fondo
+  // hasta que la tocas: allí se usa la animación propia de la app (más suave) y se fuerza a pintar.
+  if (isIOS()) { update(); repaint(); return; }
+  if (doc.startViewTransition && !reduced()) {
+    document.documentElement.classList.add('vt');
+    const vt = doc.startViewTransition(() => flushSync(update)) as ReturnType<NonNullable<typeof doc.startViewTransition>> & { skipTransition?: () => void };
+    [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p?.catch(() => {}));
+    // Si en algún navegador se atasca, se corta a los 0,8 s y se ve la pantalla nueva tal cual.
+    const t = setTimeout(() => vt.skipTransition?.(), 800); vt.finished.then(() => clearTimeout(t), () => clearTimeout(t));
+  }
   else update();
 }
 const samePath = (x: string, y: string) => { try { return decodeURI(x).replace(/\/$/, '') === decodeURI(y).replace(/\/$/, ''); } catch { return x === y; } };

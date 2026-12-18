@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { goBack, navigate, shareImage } from '../lib/app.ts';
+import { goBack, navigate, shareImage, isIOS, repaint } from '../lib/app.ts';
 import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Favorite } from '../lib/store.ts';
 
 const P: Record<string, ReactNode> = {
@@ -131,7 +131,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const settings = getState().settings, next = dark ? 'light' : 'dark';
     const apply = () => saveProfile({ settings: { ...settings, theme: next } });
     const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } };
-    if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+    if (!doc.startViewTransition || isIOS() || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); repaint(); return; }
     const r = e.currentTarget.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.documentElement.dataset.nav = 'theme';

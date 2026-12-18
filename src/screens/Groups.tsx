@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Input, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
 import { ago, cached, cheer, cheerPushOn, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, joinGroup, leaveGroup, type GMember, type GState } from '../lib/groups.ts';
-import { navigate } from '../lib/app.ts';
+import { navigate, repaint } from '../lib/app.ts';
 import { useCloud } from '../lib/puter.ts';
 import { getState, useStore, type GroupRef } from '../lib/store.ts';
 import { hash } from '../lib/verses.ts';
@@ -24,16 +24,6 @@ function useGroup(g: GroupRef | undefined) {
     return () => { live = false; clearInterval(t); };
   }, [g?.code, g?.member]); // eslint-disable-line
   return { st, err, reload: () => g && groupState(g).then(setSt).catch(() => {}) };
-}
-
-/** Obliga a Safari (iPhone/iPad) a volver a pintar la pantalla: a veces, tras cambiar la página sin que la
- *  toques, se queda del color del fondo hasta el siguiente toque. Un desplazamiento de 1 px lo despierta. */
-function repaint() {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y);
-    const root = document.documentElement; root.style.transform = 'translateZ(0)';
-    requestAnimationFrame(() => { root.style.transform = ''; });
-  }));
 }
 
 function Unavailable() {
@@ -176,7 +166,7 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   // se cambia por un mensaje fijo al terminar y se fuerza a Safari a volver a pintar.
   const doCheer = async () => {
     if (sending.current) return; sending.current = true; (document.activeElement as HTMLElement | null)?.blur(); setBusy(true);
-    try { const r = await cheer(g, id); setCheered({ ok: true, text: r.notified ? 'Le acaba de llegar un aviso al móvil.' : 'Lo verá en el grupo.' }); void reload().then(repaint); }
+    try { const r = await cheer(g, id); setCheered({ ok: true, text: r.notified ? 'Le acaba de llegar un aviso al móvil.' : 'Lo verá en el grupo.' }); void Promise.resolve(reload()).then(repaint); }
     catch (e) { setCheered({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); sending.current = false; repaint(); }
   };
