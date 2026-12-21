@@ -1,7 +1,7 @@
 import { PlanChapterEnd } from './Plan.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, FavoriteButton, Icon, Input, Link, Notice, Page, Row, Section, ShareButton, Spinner, Tile } from '../components/ui.tsx';
-import { downloadAll, loadBook, loadIndex, officialUrl, parseReference, searchBible, type BookMeta, type SearchHit } from '../lib/bible.ts';
+import { downloadAll, loadBook, loadIndex, bibleOffline, markOffline, parseReference, quotable, searchBible, type BookMeta, type SearchHit } from '../lib/bible.ts';
 import { navigate, usePromise } from '../lib/app.ts';
 import { logActivity, saveProfile, setState, useStore, getState } from '../lib/store.ts';
 import { loadCatalog } from '../lib/verses.ts';
@@ -14,7 +14,7 @@ export function BibleHome() {
   const idx = usePromise(loadIndex, []), last = useStore((s) => s.lastRead), [q, setQ] = useState('');
   const groups = useMemo(() => { const m = new Map<string, BookMeta[]>(); for (const b of idx.data?.books ?? []) { const k = `${b.testament === 'AT' ? 'Antiguo Testamento' : 'Nuevo Testamento'}|${b.group}`; m.set(k, [...(m.get(k) ?? []), b]); } return [...m]; }, [idx.data]);
   const lastBook = idx.data?.books.find((b) => b.code === last?.book);
-  return <Page wide title="La Biblia" subtitle="Traducción de Félix Torres Amat">
+  return <Page wide title="La Biblia" subtitle="Traducción de Mons. Juan Straubinger">
     <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) navigate(`/biblia/buscar?q=${encodeURIComponent(q.trim())}`); }} className="relative">
       <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 top-[15px] text-muted" />
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca una palabra o una cita, como Jn 3,16" aria-label="Buscar en la Biblia" className="pl-10" />
@@ -32,8 +32,7 @@ export function BibleHome() {
       <p className="-mt-2 mb-2 text-[13px] text-muted">{t}</p>
       <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">{books.map((b) => <Link key={b.code} to={`/biblia/${b.code}`} className="group flex min-h-12 items-center justify-between gap-2 border-b border-line py-2.5"><span className="text-[15px] font-medium leading-tight transition-colors group-hover:text-gold">{b.name}</span><span className="tabular text-[12px] text-muted">{b.chapters}</span></Link>)}</div>
     </Section>; })}
-    {idx.data && <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">{idx.data.edition}. {idx.data.totalVerses.toLocaleString('es-ES')} versículos. Los salmos siguen la numeración de la Vulgata, una menos que en muchas biblias actuales desde el salmo 10. Es una traducción del siglo XIX, con su lenguaje y su ortografía de época.</p>}
-    <div className="mt-5"><Notice><b>¿Prefieres un lenguaje actual?</b> En cada capítulo tienes el botón «Versión de la misa»: abre ese mismo capítulo en la Biblia oficial de la Conferencia Episcopal Española, la que se lee en las iglesias de España.</Notice></div>
+    {idx.data && <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">{idx.data.edition}. {idx.data.totalVerses.toLocaleString('es-ES')} versículos. Los salmos siguen la numeración de la Vulgata, una menos que en muchas biblias actuales desde el salmo 10. Las palabras entre paréntesis o corchetes son aclaraciones de la traducción.</p>}
   </Page>;
 }
 
@@ -56,9 +55,7 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
   useEffect(() => { if (verse && target.current) target.current.scrollIntoView({ block: 'center' }); }, [verse, vs]);
   const ref = (v: number) => `${code === 'PSA' ? 'Salmo' : meta?.name} ${chapter},${v}`;
   const body = vs ? <>
-    {meta?.partial?.includes(chapter) && <div className="mb-4"><Notice>Este capítulo procede de una transcripción parcial y puede tener versículos sin revisar.</Notice></div>}
-    <div className="mb-5 flex flex-wrap items-center gap-2"><ListenButton id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
-      {meta && <a href={officialUrl(meta, chapter)} target="_blank" rel="noopener" className="press inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-line px-4 text-[14.5px] font-bold hover:bg-surface"><Icon name="globe" size={17} className="text-gold" />Versión de la misa</a>}</div>
+    <ListenButton className="mb-5" id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
     <div className="reading max-w-[34em]">{Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([n, t]) => <span key={n} ref={+n === verse ? (e) => { target.current = e; } : undefined} onClick={() => setSel(sel === +n ? null : +n)} className={`cursor-pointer rounded transition-colors ${sel === +n ? 'bg-pop-soft' : ''}`}><sup className="mr-0.5 font-sans text-[.58em] font-semibold text-gold">{n}</sup>{t} </span>)}</div>
   </> : book.loading ? <Spinner /> : <Notice tone="warn">{book.error ? 'No se ha podido abrir el capítulo. Comprueba tu conexión.' : 'Ese capítulo no existe.'}</Notice>;
   const nav = <><PlanChapterEnd code={code} chapter={chapter} /><nav className="mt-10 flex items-center justify-between gap-2 border-t border-line pt-4 text-[14.5px] font-medium">
@@ -67,9 +64,9 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
   </nav></>;
   const bar = sel && vs?.[sel] && <div className={`sheet fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-ink py-1 pl-4 pr-1 text-paper shadow-[var(--shadow-float)] ${narr.status !== 'idle' ? 'bottom-[9.4rem] md:bottom-[6.6rem]' : 'bottom-[4.8rem] md:bottom-6'}`}>
     <span className="flex-1 truncate text-[14px] font-medium">{ref(sel)}</span>
-    <FavoriteButton fav={{ kind: 'verse', id: `${code}.${chapter}.${sel}`, title: ref(sel), body: vs[sel], link: `/biblia/${code}/${chapter}?v=${sel}` }} />
-    <ShareButton text={vs[sel]} reference={ref(sel)} />
-    <Link to={`/biblia/fondo?text=${encodeURIComponent(vs[sel])}&ref=${encodeURIComponent(ref(sel))}`} label="Usar como fondo de pantalla" className="press hoverable grid size-10 place-items-center rounded-full"><Icon name="image" size={20} /></Link>
+    <FavoriteButton fav={{ kind: 'verse', id: `${code}.${chapter}.${sel}`, title: ref(sel), body: quotable(vs[sel]), link: `/biblia/${code}/${chapter}?v=${sel}` }} />
+    <ShareButton text={quotable(vs[sel])} reference={ref(sel)} />
+    <Link to={`/biblia/fondo?text=${encodeURIComponent(quotable(vs[sel]))}&ref=${encodeURIComponent(ref(sel))}`} label="Usar como fondo de pantalla" className="press hoverable grid size-10 place-items-center rounded-full"><Icon name="image" size={20} /></Link>
     <button aria-label="Cerrar" className="grid size-11 place-items-center" onClick={() => setSel(null)}><Icon name="close" size={18} /></button>
   </div>;
   if (zen) return <div className="fixed inset-0 z-40 overflow-y-auto bg-paper px-6 py-12"><button aria-label="Salir del modo lectura" className="fixed right-3 top-3 grid size-11 place-items-center rounded-full bg-surface" onClick={() => setZen(false)}><Icon name="close" /></button><div className="mx-auto max-w-[36em]"><h1 className="mb-6 text-[1.6rem] font-semibold tracking-[-.02em]">{meta?.name} {chapter}</h1>{body}{nav}</div></div>;
@@ -103,7 +100,7 @@ export function BibleSearch({ initial }: { initial: string }) {
     <p className="mt-2 text-xs text-muted">Pon una frase entre comillas para buscarla exacta. Sin comillas, busca versículos con todas las palabras.</p>
     {pct !== null && <div className="mt-6" role="status"><p className="text-sm text-muted">Buscando en los 73 libros…</p><div className="mt-2 h-[3px] overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-pop transition-[width]" style={{ width: `${pct * 100}%` }} /></div></div>}
     {res && pct === null && (res.total < 0 ? <div className="mt-6"><Notice tone="error">La búsqueda necesita conexión hasta que descargues la Biblia desde Perfil.</Notice></div> : <>
-      <p className="mt-5 text-sm text-muted">{res.total === 0 ? `Sin resultados para «${res.q}». Prueba con otra palabra: esta traducción usa lenguaje de época.` : `${res.total.toLocaleString('es-ES')} ${res.total === 1 ? 'versículo' : 'versículos'}${res.total > res.hits.length ? `. Se muestran los ${res.hits.length} más relevantes.` : ''}`}</p>
+      <p className="mt-5 text-sm text-muted">{res.total === 0 ? `Sin resultados para «${res.q}». Prueba con otra palabra.` : `${res.total.toLocaleString('es-ES')} ${res.total === 1 ? 'versículo' : 'versículos'}${res.total > res.hits.length ? `. Se muestran los ${res.hits.length} más relevantes.` : ''}`}</p>
       <ul className="mt-2">{res.hits.map((h) => <li key={`${h.book.code}${h.c}.${h.v}`} className="border-b border-line"><Link to={`/biblia/${h.book.code}/${h.c}?v=${h.v}`} className="hoverable -mx-2 block rounded-lg px-2 py-3"><span className="text-[13px] font-semibold text-gold">{h.book.name} {h.c},{h.v}</span><span className="mt-1 block reading !text-[1.15rem] leading-snug">{marked(h.text)}</span></Link></li>)}</ul>
     </>)}
   </Page>;
@@ -126,10 +123,10 @@ export function VerseHistory() {
 }
 
 export function OfflineCard() {
-  const [p, setP] = useState<[number, number] | null>(null), [done, setDone] = useState(() => { try { return !!localStorage.getItem('zarzu.bibleOffline'); } catch { return false; } }), [err, setErr] = useState('');
+  const [p, setP] = useState<[number, number] | null>(null), [done, setDone] = useState(bibleOffline), [err, setErr] = useState('');
   return <div>
     <Row icon="down" title={done ? 'Biblia descargada' : 'Descargar la Biblia'} detail={p ? `Descargando ${p[0]} de ${p[1]} libros…` : done ? 'Disponible sin conexión. Toca para actualizar.' : 'Unos 5 MB, para leer y buscar sin conexión.'}
-      onClick={async () => { setErr(''); try { await downloadAll((a, b) => setP([a, b])); try { localStorage.setItem('zarzu.bibleOffline', '1'); } catch {} setDone(true); } catch { setErr('La descarga no se ha completado. Revisa tu conexión.'); } setP(null); }} />
+      onClick={async () => { setErr(''); try { await downloadAll((a, b) => setP([a, b])); markOffline(); setDone(true); } catch { setErr('La descarga no se ha completado. Revisa tu conexión.'); } setP(null); }} />
     {err && <p className="pb-2 text-sm text-danger">{err}</p>}
   </div>;
 }

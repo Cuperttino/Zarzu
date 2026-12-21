@@ -30,7 +30,7 @@ export function RezoScreen() {
         <Section title="Diseño"><div className="flex flex-wrap gap-2">{PRAY_DESIGNS.map((d) => <Chip key={d.id} active={design === d.id} onClick={() => setDesign(d.id)}>{d.label}</Chip>)}</div></Section>
         <Button className="mt-8 w-full !min-h-14 text-[17px]" onClick={share}><Icon name="send" size={20} />Enviar por WhatsApp</Button>
         {msg && <p className="mt-2 text-[14px] text-muted" role="status">{msg}</p>}
-        <p className="mt-4 text-[13px] text-muted">Al pulsar, elige WhatsApp (o la app que quieras) y la persona. Versículos de la Biblia de Torres Amat. La imagen se crea en tu móvil: no se envía a ningún servidor.</p>
+        <p className="mt-4 text-[13px] text-muted">Al pulsar, elige WhatsApp (o la app que quieras) y la persona. Versículos de la Biblia de Straubinger. La imagen se crea en tu móvil: no se envía a ningún servidor.</p>
       </div>
     </div>
   </Page>;

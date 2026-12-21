@@ -1,6 +1,8 @@
-/** Biblia Torres Amat incluida con la app: se descarga por libros y queda disponible sin conexión. */
-export interface BookMeta { code: string; name: string; abbr: string; testament: 'AT' | 'NT'; group: string; chapters: number; verses: Record<string, number>; partial?: number[] }
-export interface BookText { code: string; name: string; abbr: string; chapters: Record<string, Record<string, string>>; partial?: number[] }
+/** Biblia de Mons. Juan Straubinger, incluida con la app: se descarga por libros y queda disponible sin conexión. */
+/** Marca de la traducción en la dirección de cada libro: al cambiarla, nadie se queda con los libros antiguos guardados. */
+export const BIBLE_ID = 'straubinger';
+export interface BookMeta { code: string; name: string; abbr: string; testament: 'AT' | 'NT'; group: string; chapters: number; verses: Record<string, number> }
+export interface BookText { code: string; name: string; abbr: string; chapters: Record<string, Record<string, string>> }
 export interface SearchHit { book: BookMeta; c: number; v: number; text: string; score: number }
 
 const BASE = () => (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__ ? '' : '/');
@@ -8,9 +10,10 @@ let index: Promise<{ edition: string; books: BookMeta[]; totalVerses: number }> 
 const cache = new Map<string, Promise<BookText>>();
 
 export const loadIndex = (): Promise<{ edition: string; books: BookMeta[]; totalVerses: number }> => (index ??= fetch(`${BASE()}data/books.json`).then((r) => { if (!r.ok) throw new Error('índice'); return r.json(); }).catch((e) => { index = null; throw e; }));
+const bookUrl = (code: string) => `${BASE()}bible/${code}.json?t=${BIBLE_ID}`;
 export const loadBook = (code: string): Promise<BookText> => {
   let p = cache.get(code);
-  if (!p) { p = fetch(`${BASE()}bible/${code}.json`).then((r) => { if (!r.ok) throw new Error('libro'); return r.json(); }); p.catch(() => cache.delete(code)); cache.set(code, p); }
+  if (!p) { p = fetch(bookUrl(code)).then((r) => { if (!r.ok) throw new Error('libro'); return r.json(); }); p.catch(() => cache.delete(code)); cache.set(code, p); }
   return p;
 };
 
@@ -66,31 +69,38 @@ export async function searchBible(q: string, opts: { testament?: 'AT' | 'NT'; bo
   return { hits: hits.slice(0, opts.limit ?? 100), total };
 }
 
-/** Descarga todos los libros a la caché del service worker. */
+/** Descarga todos los libros a la caché que usa el service worker (la llena la propia app, para que no dependa de qué versión esté activa). */
 export async function downloadAll(onProgress: (done: number, total: number) => void) {
   const { books } = await loadIndex();
+  const box = typeof caches === 'undefined' ? null : await caches.open(`zarzu-bible-${BIBLE_ID}`).catch(() => null);
   let done = 0;
   for (let i = 0; i < books.length; i += 6) {
-    await Promise.all(books.slice(i, i + 6).map((b) => loadBook(b.code).then(() => onProgress(++done, books.length))));
+    await Promise.all(books.slice(i, i + 6).map(async (b) => {
+      const url = bookUrl(b.code);
+      if (!box) await loadBook(b.code); else if (!(await box.match(url))) await box.add(url);
+      onProgress(++done, books.length);
+    }));
   }
 }
 
-// ---------- Biblia oficial de la Conferencia Episcopal Española ----------
-// La traducción que se lee en misa en España tiene derechos de autor: Zarzu no la copia, abre su web en ese capítulo.
-const CEE = 'https://www.conferenciaepiscopal.es/biblia/';
-const CEE_BOOK: Record<string, string> = { SNG: 'cantar-de-los-cantares', ACT: 'hechos-de-los-apostoles', '1JN': 'juan-cartas-1-3', '2JN': 'juan-cartas-1-3', '3JN': 'juan-cartas-1-3' };
-/** Los salmos de Zarzu van con la numeración antigua (Vulgata); los de la versión oficial, con la hebrea. */
-function psalmAnchor(n: number): string {
-  if (n <= 9 || n >= 148) return `${n}`;
-  if (n === 113) return '114 (113a)';
-  if (n === 114 || n === 115) return '116 (114-115)';
-  if (n === 146 || n === 147) return '147 (146-147)';
-  return `${n + 1} (${n})`;
+/** Un versículo suelto para enseñarlo o compartirlo: sin las comillas o corchetes que se abren o cierran en otro versículo. */
+export function quotable(text: string): string {
+  const drop = new Set<number>();
+  for (const [open, close] of ['“”', '«»', '()'] as const) {
+    const stack: number[] = [];
+    for (let i = 0; i < text.length; i++) { if (text[i] === open) stack.push(i); else if (text[i] === close && stack.pop() === undefined) drop.add(i); }
+    stack.forEach((i) => drop.add(i));
+  }
+  let t = [...text].filter((_, i) => !drop.has(i)).join('').replace(/[[\]]/g, '').trim(); // los corchetes solo marcan variantes entre manuscritos
+  if (/^“[^“”]*”[.]?$/.test(t)) t = t.replace(/[“”]/g, ''); // entero entre comillas: sobran, la app ya pone las suyas
+  return t;
 }
-export function officialUrl(b: Pick<BookMeta, 'code' | 'name' | 'chapters'>, c: number): string {
-  const url = `${CEE}${CEE_BOOK[b.code] ?? fold(b.name).replace(/\s+/g, '-')}/`;
-  if (b.code === 'PSA') return `${url}#cap${psalmAnchor(c).replace(' ', '%20')}`;
-  // Capítulos que en la versión oficial están en otro sitio: Joel 3 es el 4, Malaquías 4 va dentro del 3, y los añadidos de Ester, repartidos.
-  if (b.chapters === 1 || (b.code === 'EST' && c > 10)) return url;
-  return `${url}#cap${b.code === 'JOL' && c === 3 ? 4 : b.code === 'MAL' && c === 4 ? 3 : c}`;
+
+/** ¿Está la Biblia descargada para leerla sin conexión? (Se guarda qué traducción: la anterior ya no vale.) */
+const OFF = 'zarzu.bibleOffline';
+export const bibleOffline = () => { try { return localStorage.getItem(OFF) === BIBLE_ID; } catch { return false; } };
+export const markOffline = () => { try { localStorage.setItem(OFF, BIBLE_ID); } catch {} };
+/** Quien tenía descargada la traducción anterior recibe la nueva sola, en segundo plano. */
+export async function refreshOffline() {
+  try { const v = localStorage.getItem(OFF); if (!v || v === BIBLE_ID || !navigator.onLine) return; await downloadAll(() => {}); markOffline(); } catch {}
 }

@@ -74,7 +74,7 @@ npm run check:sources   # comprueba desde tu ordenador que responden las fuentes
 
 ## Fuentes y licencias: revisar antes de un lanzamiento público
 
-- **Biblia:** traducción de Félix Torres Amat (siglo XIX), de dominio público. Texto del proyecto [Iter Catholicum](https://github.com/danloi2/itercatholicum); Ester 11-16 y Daniel 13-14 proceden de la transcripción de Wikisource reunida en [iguridi/bible](https://github.com/iguridi/bible), y algunos capítulos son parciales (la app lo avisa). Los salmos usan la numeración de la Vulgata.
+- **Biblia:** traducción de Mons. Juan Straubinger (Biblia Platense). Texto del módulo SpaPlatense de [CrossWire](https://www.crosswire.org/), que lo distribuye como dominio público (en Argentina). En España el plazo para autores fallecidos antes de 1987 puede llegar a 80 años (Straubinger murió en 1956): conviene confirmarlo. Se genera con `scripts/build-bible.mjs`.
 - **Lecturas del día:** [Evangelizo](https://evangeliodeldia.org). Su web indica copyright y no publica condiciones de reutilización ni la traducción que usa. **Pide permiso a Evangelizo antes de abrir la app al público o monetizarla.** El uso del texto litúrgico oficial de la Conferencia Episcopal Española también requeriría autorización.
 - **Noticias:** se muestran titular, resumen breve y enlace al medio. Conviene confirmarlo con los medios si la app crece.
 - **Mapas:** © colaboradores de OpenStreetMap (ODbL). Los servidores públicos de teselas, Overpass y Nominatim tienen límites de uso: para mucho tráfico hay que usar un proveedor propio (`MAP_TILE_URL`).

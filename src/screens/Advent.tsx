@@ -81,7 +81,7 @@ export function NovenaScreen() {
       </div>
       {added && <div className="mt-3"><Notice><b>Ábrelo y pulsa «Añadir todo».</b> Tendrás un aviso cada día del 16 al 24 de diciembre.</Notice></div>}
     </Section>
-    <p className="mt-10 text-[12.5px] leading-relaxed text-muted">Lecturas: Biblia de Torres Amat. Antífonas «Oh» de las vísperas del 17 al 23 de diciembre, traducidas del latín. Oraciones y reflexiones escritas para Zarzu.</p>
+    <p className="mt-10 text-[12.5px] leading-relaxed text-muted">Lecturas: Biblia de Straubinger. Antífonas «Oh» de las vísperas del 17 al 23 de diciembre, traducidas del latín. Oraciones y reflexiones escritas para Zarzu.</p>
   </Page>;
 }
 
@@ -128,7 +128,7 @@ export function GreetingScreen() {
         </Section>
         <Button className="mt-8 w-full !min-h-14 text-[17px]" onClick={share}><Icon name="share" size={20} />Compartir la felicitación</Button>
         {state && <p className="mt-2 text-[14px] text-muted" role="status">{state}</p>}
-        <p className="mt-6 text-[12.5px] text-muted">Versículos de la Biblia de Torres Amat. La imagen se crea en tu móvil: no se envía a ningún servidor.</p>
+        <p className="mt-6 text-[12.5px] text-muted">Versículos de la Biblia de Straubinger. La imagen se crea en tu móvil: no se envía a ningún servidor.</p>
       </div>
     </div>
   </Page>;

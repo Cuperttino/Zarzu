@@ -1,6 +1,6 @@
 // Catálogo curado de referencias bíblicas por tema. Solo contiene referencias:
 // el texto se extrae siempre de la Biblia incluida (scripts/build-verses.mjs).
-// Salmos con numeración de la Vulgata, la de la edición de Torres Amat.
+// Salmos con numeración de la Vulgata, la de la edición de Straubinger.
 export const THEMES = {
   confianza: `Sal 3,6-7; Sal 4,9-10; Sal 15,8; Sal 15,1-2; Sal 17,2-3; Sal 17,30-31; Sal 19,8; Sal 22,1-4; Sal 24,1-3; Sal 26,1; Sal 26,3; Sal 26,14; Sal 30,2; Sal 30,15-16; Sal 32,20-22; Sal 33,9; Sal 36,3-5; Sal 36,23-25; Sal 39,5; Sal 45,2-3; Sal 54,23; Sal 55,4-5; Sal 61,2-3; Sal 61,9; Sal 90,1-2; Sal 90,11-12; Sal 117,6; Sal 117,8-9; Sal 120,1-2; Sal 120,7-8; Sal 124,1; Sal 126,1-2; Sal 145,5-6;
   Prov 3,5-6; Prov 3,25-26; Prov 16,3; Prov 16,9; Prov 18,10; Prov 19,21; Prov 29,25; Prov 30,5; Is 12,2; Is 26,3-4; Is 30,15; Is 40,31; Is 41,10; Is 41,13; Is 43,1-2; Is 46,4; Is 49,15-16; Jer 17,7-8; Lam 3,25-26; Nah 1,7; Eclo 2,6; Eclo 2,11-12; Eclo 11,23; Sab 3,9; Dt 31,6; Dt 31,8; Jos 1,9; 2 Cron 20,15; 2 Cron 20,20; 1 Sam 17,47; Job 13,15;
@@ -55,3 +55,7 @@ export const THEMES = {
   vocacion: `Sal 39,8-9; Sal 118,57; Sal 138,13-16; Sal 15,5-6; Is 6,8; Is 42,1; Is 42,6; Is 43,10; Is 49,1; Is 49,6; Is 61,1; Jer 1,5; Jer 1,7; Ex 3,14; Ex 4,12; 1 Sam 3,10; 1 Sam 3,19; 1 Re 3,9; Am 7,15; Miq 4,2; Gen 12,1-2; Gen 28,15; Dt 18,18; Ez 3,17; Ez 34,15-16; Jon 3,2;
   Mt 5,13; Mt 5,14-15; Mt 9,9; Mt 9,37-38; Mt 10,7; Mt 10,16; Mt 13,23; Mt 22,14; Mt 25,23; Mt 28,19-20; Mc 3,14; Mc 5,19; Mc 6,7; Mc 16,15; Lc 4,18-19; Lc 5,10-11; Lc 5,4-5; Lc 8,16; Lc 10,2; Lc 10,16; Lc 12,48; Jn 1,38-39; Jn 1,43; Jn 1,46; Jn 4,35; Jn 12,26; Jn 15,16; Jn 17,18; Jn 20,21-22; Jn 21,15; Jn 21,19; Hch 1,8; Hch 9,6; Hch 13,47; Rom 1,5-6; Rom 10,14-15; Rom 12,4-6; 1 Cor 1,9; 1 Cor 7,17; 1 Cor 9,16; 1 Cor 12,4-6; 1 Cor 12,12; 2 Cor 4,5; 2 Cor 5,18; Gal 1,15-16; Ef 1,4; Ef 2,10; Ef 4,1; Ef 4,11-13; Flp 2,13; Flp 2,15; Col 1,28; 1 Tes 2,4; 1 Tes 4,3; 2 Tim 1,6; 2 Tim 1,9; 2 Tim 4,2; 1 Pe 2,5; 1 Pe 4,11; 2 Pe 1,10; 1 Jn 1,3`,
 };
+
+// Citas que en la Straubinger llevan otro número. El versículo conserva el identificador de siempre
+// (así no se pierde en el historial ni en los favoritos de nadie), pero se muestra y se abre con el número de esta edición.
+export const MOVED = { 'Mc 9,22': 'Mc 9,23', 'Mc 9,23': 'Mc 9,24', 'Mc 9,34': 'Mc 9,35', 'Mc 9,35': 'Mc 9,37', 'Mc 9,40': 'Mc 9,41', 'Os 14,5': 'Os 14,6', 'Os 14,2-3': 'Os 14,3-4', 'Ecl 7,9': 'Ecl 7,10', 'Mt 17,19': 'Mt 17,20', 'Sal 4,9-10': 'Sal 4,9' };

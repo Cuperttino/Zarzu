@@ -1,7 +1,7 @@
 /**
  * «Dios te habla»: mensajes para cualquier día.
  * - kind 'm': mensaje breve en voz de Dios, inspirado en el pasaje bíblico de `ref` (book, c, v llevan a él en la Biblia de la app;
- *   los salmos van con la numeración de Torres Amat).
+ *   los salmos van con la numeración de la Vulgata).
  * - kind 's': frase textual de un santo o un papa (`who`), con su fuente en `ref`.
  * No se muestran en ninguna lista dentro de la app: solo se descubren al sacar la tarjeta.
  */

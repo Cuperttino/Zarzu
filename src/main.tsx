@@ -9,6 +9,7 @@ import { NarratorBar } from './components/Narrator.tsx';
 import { Home, Onboarding } from './screens/Home.tsx';
 import { WelcomeLayer } from './components/Welcome.tsx';
 import { BadgeCelebration } from './screens/Badges.tsx';
+import { refreshOffline } from './lib/bible.ts';
 import { part, preload, usePart, type Part } from './lib/lazy.ts';
 import './lib/groups.ts';
 
@@ -165,7 +166,7 @@ function App() {
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
       }).catch(() => {});
     }
-    const t = setTimeout(() => void preload(), 1200); return () => clearTimeout(t);
+    const t = setTimeout(() => void preload().then(refreshOffline), 1200); return () => clearTimeout(t);
   }, []);
   const seg = path.split('?')[0].split('/')[1] ?? '';
   const active = TABS.findIndex((t) => t.match(seg));

@@ -275,7 +275,7 @@ test('narrador: los corchetes y paréntesis no dejan comas sueltas ni quitan la 
 
 import { adventSeason, novenaDay } from '../src/lib/advent.ts';
 import { novenaIcs } from '../src/lib/reminders.ts';
-import { CANDLES, NOVENA } from '../src/data/navidad.ts';
+import { CANDLES, CARD_VERSES, CHRISTMAS_CANDLE, NOVENA } from '../src/data/navidad.ts';
 test('Adviento: semana de la corona, Navidad y novena', () => {
   // 2026: primer domingo de Adviento el 29 de noviembre
   assert.equal(adventSeason('2026-11-28'), null);
@@ -363,7 +363,7 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
 });
 
 import { groupsRoute, resetGroupsForTests, setPushForTests, useRealStoreForTests } from '../server/groups.ts';
-import { officialUrl } from '../src/lib/bible.ts';
+import { quotable } from '../src/lib/bible.ts';
 import { pruneCaches, store } from '../src/lib/local.ts';
 test('grupos de oración: se juntan entre dispositivos con Puter', () => {
   const g = (code: string, member: string, at: number) => ({ code, name: code, member, secret: 's' + member, at });
@@ -508,15 +508,42 @@ test('grupos de oración: con Redis de Upstash, todo en pocas peticiones', async
   } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; resetGroupsForTests(); }
 });
 
-test('Biblia: enlace al mismo capítulo en la versión oficial española', () => {
-  const books = JSON.parse(fs.readFileSync('public/data/books.json', 'utf8')).books as { code: string; name: string; chapters: number }[];
-  const url = (code: string, c: number) => officialUrl(books.find((b) => b.code === code)!, c).replace('https://www.conferenciaepiscopal.es/biblia/', '');
-  assert.equal(url('JHN', 3), 'juan/#cap3'); assert.equal(url('1CO', 13), '1-corintios/#cap13'); assert.equal(url('EZR', 1), 'esdras/#cap1'); assert.equal(url('SNG', 2), 'cantar-de-los-cantares/#cap2');
-  assert.equal(url('PSA', 22), 'salmos/#cap23%20(22)'); assert.equal(url('PSA', 9), 'salmos/#cap9'); assert.equal(url('PSA', 150), 'salmos/#cap150'); assert.equal(url('PSA', 115), 'salmos/#cap116%20(114-115)');
-  assert.equal(url('MAL', 4), 'malaquias/#cap3'); assert.equal(url('JUD', 1), 'judas/');
-  // Todos los libros caen en una página que existe en su web (lista comprobada en diciembre de 2026).
-  const pages = 'genesis exodo levitico numeros deuteronomio josue jueces rut 1-samuel 2-samuel 1-reyes 2-reyes 1-cronicas 2-cronicas esdras nehemias tobias judit ester 1-macabeos 2-macabeos job salmos proverbios eclesiastes cantar-de-los-cantares sabiduria eclesiastico isaias jeremias lamentaciones baruc ezequiel daniel oseas joel amos abdias jonas miqueas nahun habacuc sofonias ageo zacarias malaquias mateo marcos lucas juan hechos-de-los-apostoles romanos 1-corintios 2-corintios galatas efesios filipenses colosenses 1-tesalonicenses 2-tesalonicenses 1-timoteo 2-timoteo tito filemon hebreos santiago 1-pedro 2-pedro juan-cartas-1-3 judas apocalipsis'.split(' ');
-  for (const b of books) assert.ok(pages.includes(url(b.code, 1).split('/')[0]), b.name);
+const bookText = (code: string) => (JSON.parse(readFileSync(`public/bible/${code}.json`, 'utf8')) as { chapters: Record<string, Record<string, string>> }).chapters;
+test('Biblia: 73 libros enteros, sin versículos vacíos ni restos de escaneo', () => {
+  const { books, totalVerses } = JSON.parse(readFileSync('public/data/books.json', 'utf8')) as { books: BookMeta[]; totalVerses: number };
+  assert.equal(books.length, 73); let n = 0;
+  for (const b of books) {
+    const ch = bookText(b.code); assert.equal(Object.keys(ch).length, b.chapters, b.name);
+    for (const [c, vs] of Object.entries(ch)) {
+      assert.equal(b.verses[c], Math.max(...Object.keys(vs).map(Number)), `${b.name} ${c}`);
+      for (const [v, t] of Object.entries(vs)) { n++; assert.ok(/\p{L}/u.test(t) && !/[{}<>]|[a-záéíóú]I|\s{2}/.test(t), `${b.name} ${c},${v}: ${t}`); }
+    }
+  }
+  assert.equal(n, totalVerses);
+  assert.match(bookText('PSA')['22']['1'], /es mi pastor/); assert.match(bookText('JHN')['3']['16'], /así amó Dios al mundo/); assert.match(bookText('MAL')['4']['2'], /Sol de justicia/);
+});
+
+test('Biblia: el versículo del día sale de ella, y ninguno del historial de la gente se pierde', () => {
+  const list = JSON.parse(readFileSync('public/data/verses.json', 'utf8')) as Verse[], letters = (x: string) => x.replace(/[^\p{L} ]/gu, '').replace(/\s+/g, ' ').trim();
+  assert.equal(new Set(list.map((v) => v.id)).size, list.length);
+  for (const v of list) { const ch = bookText(v.book)[String(v.c)], to = +(v.ref.match(/-(\d+)$/)?.[1] ?? v.v); let full = ''; for (let i = v.v; i <= to; i++) full += ` ${ch[i] ?? ''}`; assert.ok(letters(full).includes(letters(v.text)), v.ref); }
+  const before = readFileSync('tests/versiculos-antes.txt', 'utf8').trim().split('\n'), now = new Set(list.map((v) => v.id));
+  assert.equal(before.length, 1264); assert.deepEqual(before.filter((id) => !now.has(id)), []);
+});
+
+test('Biblia: Adviento, novena y felicitaciones copian el texto palabra por palabra', () => {
+  const CODE: Record<string, string> = { Isaías: 'ISA', Lucas: 'LUK', Juan: 'JHN', Miqueas: 'MIC', Mateo: 'MAT' }, norm = (x: string) => x.replace(/[“”]/g, '').replace(/\s+/g, ' ').toLowerCase();
+  for (const x of [...CANDLES, CHRISTMAS_CANDLE, ...NOVENA, ...CARD_VERSES]) {
+    const [, book, c, rest] = x.reference.match(/^(\S+) (\d+),(.+)$/)!, ch = bookText(CODE[book])[c];
+    const full = norm(rest.split('.').map((r) => { const [a, z = a] = r.split('-').map(Number); let t = ''; for (let i = a; i <= z; i++) t += ` ${ch[i]}`; return t; }).join(' '));
+    // Se comprueba frase a frase: se puede omitir algo, pero nunca cambiar una palabra.
+    for (const f of norm(x.text).split(/[….:!]\s*/).filter((f) => f.length > 3)) assert.ok(full.includes(f), `${x.reference}: ${f}`);
+  }
+});
+
+test('Biblia: versículo suelto sin comillas ni corchetes a medias', () => {
+  assert.equal(quotable('“Bienaventurados los pobres.'), 'Bienaventurados los pobres.'); assert.equal(quotable('Le dijo: “No llores”.'), 'Le dijo: “No llores”.');
+  assert.equal(quotable('“No temáis”.'), 'No temáis.'); assert.equal(quotable('un corazón contrito [y humillado].'), 'un corazón contrito y humillado.');
 });
 
 test('almacenamiento: si se llena, se borran las copias y se guarda lo del usuario', () => {

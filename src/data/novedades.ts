@@ -5,7 +5,7 @@ export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
   { id: '2026-12-mejoras', date: '2026-12-21', items: [
-    { icon: 'book', title: 'La Biblia de la misa', text: 'En cada capítulo, un botón lo abre en la Biblia oficial de los obispos españoles.', to: '/biblia' },
+    { icon: 'book', title: 'Una Biblia más clara', text: 'Zarzu estrena la traducción católica de Straubinger, completa y con un lenguaje más cercano.', to: '/biblia' },
     { icon: 'flame', title: 'Más rápida y sin cortes', text: 'Abre antes, también con mala cobertura, y lo que rezas sin conexión se suma luego a tu grupo.', to: '/grupos' },
   ] },
   { id: '2026-12-avisos', date: '2026-12-16', items: [

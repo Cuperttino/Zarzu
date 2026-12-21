@@ -20,7 +20,7 @@ export const useNarrator = () => useSyncExternalStore((f) => { subs.add(f); retu
 
 // Palabras en mayúsculas que en el texto vienen sin tilde (la voz las acentuaría mal).
 const CAPS_FIX: Record<string, string> = { JESUS: 'Jesús', JUDA: 'Judá', JUDIOS: 'judíos', SERA: 'será', SERAN: 'serán', NACERA: 'nacerá', EXALTACION: 'exaltación', ELI: 'Elí', ELOI: 'Eloí', LAMMA: 'lamá', SABACTANI: 'sabactaní', ADONAI: 'Adonái' };
-// Tildes de la ortografía antigua (Torres Amat, 1825) que hoy no se escriben y despistan a la voz.
+// Tildes de la ortografía antigua que hoy no se escriben y despistan a la voz.
 const OLD: Record<string, string> = { fué: 'fue', dió: 'dio', vió: 'vio', fuí: 'fui', pié: 'pie', vé: 've', á: 'a', ó: 'o', é: 'e', ú: 'u' };
 
 const ORD = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo'];

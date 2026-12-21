@@ -110,7 +110,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   // Biblia
   await p.goto(`${BASE}/biblia`); await p.getByText('Pentateuco').waitFor(); await shot('03-biblia');
   ok(await p.getByRole('link', { name: /Sabiduría/ }).count() > 0, 'incluye deuterocanónicos');
-  await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/amó tanto Dios/).waitFor(); await p.waitForTimeout(700); await shot('04-lector'); ok(true, 'lector con versículo destacado');
+  await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/así amó Dios al mundo/).waitFor(); await p.waitForTimeout(700); await shot('04-lector'); ok(true, 'lector con versículo destacado');
   // Narrador
   await p.getByRole('button', { name: 'Escuchar' }).first().click(); await p.getByRole('region', { name: 'Narrador' }).waitFor();
   await p.getByRole('button', { name: 'Pausar' }).first().waitFor({ timeout: 15000 }); await p.waitForTimeout(1500);
@@ -123,7 +123,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/liturgia`); await p.getByRole('button', { name: 'Escuchar' }).last().click(); await p.getByRole('region', { name: 'Narrador' }).getByText(/^Evangelio/).waitFor(); await p.waitForTimeout(150); await shot('28-narrador-evangelio');
   { const asked = await p.evaluate(() => (window.__narratorSent || []).map((x) => x.text)); ok(asked.includes('Evangelio.') && asked.includes('Palabra del Señor.'), 'narrador: el Evangelio empieza con su título y acaba con «Palabra del Señor»'); }
   await p.getByRole('region', { name: 'Narrador' }).waitFor({ state: 'detached', timeout: 15000 }); ok(true, 'narrador: al terminar se cierra solo');
-  await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/amó tanto Dios/).waitFor();
+  await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/así amó Dios al mundo/).waitFor();
   await p.getByRole('button', { name: 'Modo lectura' }).click(); await p.waitForTimeout(150); await shot('04b-modo-lectura'); await p.getByRole('button', { name: 'Salir del modo lectura' }).click();
   await p.goto(`${BASE}/biblia/buscar?q=${encodeURIComponent('buen pastor')}`); await p.locator('mark').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(700); await shot('05-busqueda');
   ok(await p.locator('mark').count() > 0, 'búsqueda real en texto bíblico');
