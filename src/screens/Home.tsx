@@ -100,12 +100,12 @@ export function Home() {
       <div className="min-w-0">
         <SaintCongrats />
         {ann && <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}
+        <GroupsHomeCard />
         <Section title="Para rezar hoy"><div className="list -mt-1">{rows.slice(1).map((r) => <Link key={r.id} to={r.to!} className="row press flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
           <span className="niche !size-12" style={{ background: r.color }}><Icon name={r.icon} size={24} /></span>
           <span className="min-w-0 flex-1"><b className="block text-[16.5px] font-semibold leading-tight tracking-[-.01em]">{r.title}</b><span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{r.detail}</span></span>
           {r.done ? <span className="grid size-7 place-items-center rounded-full bg-ok text-paper"><Icon name="check" size={14} /><span className="sr-only">Hecho</span></span> : <Icon name="chevron" size={15} className="text-muted" />}
         </Link>)}</div></Section>
-        <GroupsHomeCard />
         <AdventCard />
         <BelenBanner />
       </div>

@@ -181,7 +181,7 @@ export async function shareImage(opts: { text: string; reference: string; kicker
   await Promise.all([document.fonts.load('500 48px Literata'), document.fonts.load('800 44px Unbounded'), document.fonts.load('600 30px Onest')]).catch(() => {});
   // Fondo de vidriera: el rosetón encendido asoma por la esquina de abajo.
   x.fillStyle = '#5f1221'; x.fillRect(0, 0, W, H);
-  const glass = ['#f5cf62', '#abd3f7', '#f79a80', '#d3c2f5', '#a5dcb3', '#f79a80', '#a5dcb3', '#d3c2f5'];
+  const glass = ['#f5cf62', '#f7b7c2', '#f79a80', '#dcbdec', '#edd3a6', '#f79a80', '#edd3a6', '#dcbdec'];
   x.save(); x.translate(W - 560, H - 520); x.scale(2.55, 2.55);
   glass.forEach((c, i) => { x.fillStyle = c; x.fill(new Path2D(petalPath(i))); const b = beadCentre(i); x.fillStyle = '#7c2435'; x.beginPath(); x.arc(b.x, b.y, 9, 0, Math.PI * 2); x.fill(); });
   x.fillStyle = '#fff'; x.beginPath(); x.arc(170, 170, 43, 0, Math.PI * 2); x.fill();
