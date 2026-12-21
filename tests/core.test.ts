@@ -541,6 +541,21 @@ test('Biblia: Adviento, novena y felicitaciones copian el texto palabra por pala
   }
 });
 
+test('Biblia: «el Señor» en lugar de «Yahvé», con su artículo y sin él al hablarle', () => {
+  const v = (b: string, c: number, n: number): string => JSON.parse(fs.readFileSync(`public/bible/${b}.json`, 'utf8')).chapters[c][n];
+  for (const f of fs.readdirSync('public/bible')) {
+    const t = fs.readFileSync(`public/bible/${f}`, 'utf8');
+    assert.doesNotMatch(t, /Yahv|(?<!\p{L})Yah(?!\p{L})|(?<!\p{L})(?:de|a) el Señor|(?<!\p{L})oh,? el Señor|Señor,? Señor (?!Dios)/u, f);
+  }
+  assert.match(v('PSA', 22, 1), /El Señor es mi pastor/);
+  assert.match(v('PSA', 102, 1), /Bendice al Señor, alma mía/);
+  assert.match(v('PSA', 129, 1), /clamo a Ti, Señor,/);
+  assert.match(v('PSA', 138, 1), /Señor, Tú me penetras y me conoces/);
+  assert.match(v('DEU', 6, 4), /el Señor, nuestro Dios, el Señor es uno solo/);
+  assert.match(v('GEN', 2, 4), /el Señor Dios creó/);
+  assert.match(v('PSA', 150, 6), /alabe al Señor! ¡Aleluya!/);
+});
+
 test('Biblia: versículo suelto sin comillas ni corchetes a medias', () => {
   assert.equal(quotable('“Bienaventurados los pobres.'), 'Bienaventurados los pobres.'); assert.equal(quotable('Le dijo: “No llores”.'), 'Le dijo: “No llores”.');
   assert.equal(quotable('“No temáis”.'), 'No temáis.'); assert.equal(quotable('un corazón contrito [y humillado].'), 'un corazón contrito y humillado.');

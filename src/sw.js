@@ -1,5 +1,5 @@
 // Service worker: app disponible sin conexión, datos de la red con copia de respaldo y notificaciones.
-const V = '__VERSION__', SHELL = __SHELL__, CORE = `zarzu-${V}`, BIBLE = 'zarzu-bible-straubinger', DATA = 'zarzu-data';
+const V = '__VERSION__', SHELL = __SHELL__, CORE = `zarzu-${V}`, BIBLE = 'zarzu-bible-straubinger-2', DATA = 'zarzu-data';
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CORE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: u.startsWith('/assets/') ? 'default' : 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('zarzu-') && ![CORE, BIBLE, DATA].includes(n)).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

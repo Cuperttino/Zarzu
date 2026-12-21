@@ -2,8 +2,9 @@
 // Texto: módulo SpaPlatense de CrossWire («DistributionLicense=Public Domain»), en JSON:
 //   https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/SpaPlatense.json
 // Uso: node scripts/build-bible.mjs SpaPlatense.json && node scripts/build-verses.mjs
-// No se cambia el texto: solo se corrigen erratas de escaneo (I por l) y las que se listan abajo, y se quitan versículos vacíos.
+// Único cambio de texto: «el Señor» en lugar de «Yahvé», como en la liturgia (scripts/el-senor.mjs). Por lo demás solo se corrigen erratas de escaneo (I por l) y las que se listan abajo, y se quitan versículos vacíos.
 import fs from 'node:fs';
+import { elSenor } from './el-senor.mjs';
 const CODES = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL 1MA 2MA MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 const FIX = [
   ['MAT', 18, 7, 'escándalosPorque', 'escándalos! Porque'], ['PSA', 134, 1, 'ciervos de Yahvé', 'siervos de Yahvé'], ['MRK', 9, 35, 'sentose, llamo a', 'sentose, llamó a'],
@@ -24,7 +25,7 @@ CODES.forEach((code, i) => {
       for (const f of FIX) if (f[0] === code && f[1] === ch.chapter && f[2] === v.verse && t.includes(f[3])) { t = t.replace(f[3], f[4]); used.add(f); }
       if (carry && !/^\]\.?$/.test(t)) t = carry + t; // corchete que en el módulo quedó al final del versículo anterior
       carry = ''; if (/ \[$/.test(t)) { t = t.slice(0, -2); carry = '['; }
-      if (/[\p{L}]/u.test(t)) out[v.verse] = t.trim();
+      if (/[\p{L}]/u.test(t)) out[v.verse] = elSenor(`${code}.${ch.chapter}.${v.verse}`, t.trim());
     }
     chapters[ch.chapter] = out;
   }
@@ -35,5 +36,5 @@ CODES.forEach((code, i) => {
   fs.writeFileSync(`public/bible/${code}.json`, JSON.stringify({ code, name: meta.name, abbr: meta.abbr, chapters }));
 });
 if (used.size !== FIX.length) console.warn('Correcciones sin usar:', FIX.filter((f) => !used.has(f)).map((f) => f.slice(0, 3).join(' ')));
-fs.writeFileSync('public/data/books.json', JSON.stringify({ ...index, edition: 'Biblia de Mons. Juan Straubinger (1944-1951)', totalVerses: total }));
+fs.writeFileSync('public/data/books.json', JSON.stringify({ ...index, edition: 'Biblia de Mons. Juan Straubinger (1944-1951), con «el Señor» en lugar de «Yahvé»', totalVerses: total }));
 console.log(`${CODES.length} libros, ${total} versículos`);

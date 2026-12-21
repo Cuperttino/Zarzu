@@ -24,9 +24,8 @@ for (const [theme, raw] of Object.entries(THEMES)) {
     let text = parts.join(' ');
     if (book.code === 'PSA') {
       // Los títulos de los salmos y las letras del salmo 118 no forman parte de la frase mostrada.
-const TITLE = /^((Al|Para el) maestro de (coro|canto|música)|(Salmo|Cántico|Oración|Maskil|Miktam|Alabanza|Lamentación|Salmo-cántico)\b|De (David|Asaf|Salomón|los hijos)|Para Salomón|Sobre |Con instrumentos|En los gradual)[^.:!]*([.:]|$)\s*|^¡?Hallelú Yah[!.]\s*/;
+const TITLE = /^((Al|Para el) maestro de (coro|canto|música)|(Salmo|Cántico|Oración|Maskil|Miktam|Alabanza|Lamentación|Salmo-cántico)\b|De (David|Asaf|Salomón|los hijos)|Para Salomón|Sobre |Con instrumentos|En los gradual)[^.:!]*([.:]|$)\s*/;
       while (TITLE.test(text)) text = text.replace(TITLE, '');
-      text = text.replace(/\s*¡Hallelú Yah!$/, '');
     }
     const overlaps = used.get(`${book.code}.${c}`) ?? [];
     if (overlaps.some(([x, y]) => a <= y && z >= x)) continue;

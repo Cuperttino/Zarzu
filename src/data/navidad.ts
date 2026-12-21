@@ -45,7 +45,7 @@ export const NOVENA: NovenaDay[] = [
     reflection: 'Todos tenemos rincones oscuros. Jesús no viene a juzgarlos desde lejos, sino a iluminarlos desde dentro.',
     purpose: 'Ofrece a Dios esa preocupación que llevas dentro y pídele luz para ella.' },
   { day: 3, date: '12-18', title: 'Un brote nuevo', reference: 'Isaías 11,1-2',
-    text: 'Saldrá un retoño del tronco de Isaí, y de sus raíces brotará un renuevo. Descansará sobre él el Espíritu de Yahvé; espíritu de sabiduría e inteligencia, espíritu de consejo y de fortaleza, espíritu de conocimiento y temor de Yahvé.',
+    text: 'Saldrá un retoño del tronco de Isaí, y de sus raíces brotará un renuevo. Descansará sobre él el Espíritu del Señor; espíritu de sabiduría e inteligencia, espíritu de consejo y de fortaleza, espíritu de conocimiento y temor del Señor.',
     antiphon: { title: 'Oh Adonai', text: 'Oh Adonai, Pastor de la casa de Israel, que te apareciste a Moisés en la llama de la zarza ardiente y en el Sinaí le diste tu ley: ven a librarnos con el poder de tu brazo.' },
     reflection: 'De un tronco que parecía muerto sale un brote. Dios sabe sacar vida nueva de lo que creíamos perdido.',
     purpose: 'Retoma algo bueno que habías dejado: una oración, una visita, una llamada.' },

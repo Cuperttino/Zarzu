@@ -1,6 +1,6 @@
-/** Biblia de Mons. Juan Straubinger, incluida con la app: se descarga por libros y queda disponible sin conexión. */
+/** Biblia de Mons. Juan Straubinger (con «el Señor» donde él escribe «Yahvé»), incluida con la app: se descarga por libros y queda disponible sin conexión. */
 /** Marca de la traducción en la dirección de cada libro: al cambiarla, nadie se queda con los libros antiguos guardados. */
-export const BIBLE_ID = 'straubinger';
+export const BIBLE_ID = 'straubinger-2';
 export interface BookMeta { code: string; name: string; abbr: string; testament: 'AT' | 'NT'; group: string; chapters: number; verses: Record<string, number> }
 export interface BookText { code: string; name: string; abbr: string; chapters: Record<string, Record<string, string>> }
 export interface SearchHit { book: BookMeta; c: number; v: number; text: string; score: number }
