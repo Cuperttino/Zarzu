@@ -5,8 +5,7 @@ import { config } from './supabase.ts';
 import { getState, saveProfile, type Reminder } from './store.ts';
 import { remindersIcs } from './reminders.ts';
 import { token, getSession } from './supabase.ts';
-import { litDay } from './calendar.ts';
-import { today } from './dates.ts';
+import { b64ToBytes, store } from './local.ts';
 
 // ---------- rutas ----------
 const PREVIEW = typeof __PREVIEW__ !== 'undefined' && __PREVIEW__;
@@ -17,7 +16,7 @@ const subs = new Set<() => void>();
 const current = () => (PREVIEW ? memPath : location.pathname + location.search);
 // Dirección del cambio de pantalla, para animarlo: pestaña a izquierda o derecha, avanzar, volver o fundido.
 const TAB_ORDER = ['', 'biblia', 'oracion', 'descubrir', 'perfil'];
-const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; return s === 'liturgia' ? 0 : s === 'privacidad' ? 4 : TAB_ORDER.indexOf(s); };
+const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; return s === 'liturgia' ? 0 : s === 'grupos' || s === 'adviento' ? 2 : s === 'privacidad' ? 4 : TAB_ORDER.indexOf(s); };
 export type NavDir = 'left' | 'right' | 'forward' | 'back' | 'fade';
 export let navDir: NavDir = 'fade';
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,10 +51,26 @@ function render(dir: NavDir, update: () => void, after?: () => void) {
   else { flushSync(update); after?.(); }
 }
 const samePath = (x: string, y: string) => { try { return decodeURI(x).replace(/\/$/, '') === decodeURI(y).replace(/\/$/, ''); } catch { return x === y; } };
+// Antes de cambiar de pantalla se espera (muy poco) a que esté descargada: así no se ve una pantalla vacía.
+let prepare: (path: string) => Promise<unknown> | null = () => null;
+export const setPrepare = (f: typeof prepare) => { prepare = f; };
+let turn = 0;
+function whenReady(path: string, go: () => void) {
+  const p = prepare(path), mine = ++turn; if (!p) { go(); return; }
+  const once = () => { if (mine === turn) { turn++; go(); } };
+  p.then(once, once); setTimeout(once, 2500);
+}
+// Hay una versión nueva instalada: se estrena al cambiar de pantalla, nunca a mitad de una oración o mientras escribes.
+let updateReady = false;
+export const markUpdateReady = () => { updateReady = true; };
 export function navigate(to: string, replace = false) {
   const from = current();
   // Si ya estás en esa pantalla (por ejemplo, tocas «Biblia» estando en la Biblia), no se hace nada.
   if (!replace && samePath(from || '/', to || '/')) return;
+  if (updateReady && !PREVIEW) { if (replace) location.replace(to); else location.assign(to); return; }
+  whenReady(to, () => go(from, to, replace));
+}
+function go(from: string, to: string, replace: boolean) {
   const a = tabOf(from), b = tabOf(to);
   const dir: NavDir = a !== b && a >= 0 && b >= 0 && from.split('/').length <= 2 && to.split('/').length <= 2 ? (b > a ? 'right' : 'left') : replace ? 'fade' : a !== b ? 'fade' : 'forward';
   render(dir, () => {
@@ -78,8 +93,9 @@ if (!PREVIEW && typeof history !== 'undefined') {
   addEventListener('popstate', (e: PopStateEvent) => {
     depth = Math.max(0, depth - 1); saveScroll();
     key = (e.state as { k?: string } | null)?.k ?? newKey();
+    if (updateReady) { location.reload(); return; }
     const y = scrolls.get(key) ?? 0;
-    render('back', () => subs.forEach((f) => f()), () => scrollTo(0, y));
+    whenReady(current(), () => render('back', () => subs.forEach((f) => f()), () => scrollTo(0, y)));
   });
 }
 export const usePath = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, current);
@@ -114,7 +130,7 @@ export function useCached<T>(key: string | null, path: string | null): Loaded<T>
     setSt({ data: c?.v ?? null, error: null, loading: true, stale: false, savedAt: c?.at ?? null });
     api<T>(path).then((v) => {
       if (!live) return;
-      try { localStorage.setItem(`zarzu.c.${key}`, JSON.stringify({ at: Date.now(), v })); } catch {}
+      store(`zarzu.c.${key}`, JSON.stringify({ at: Date.now(), v }));
       setSt({ data: v, error: null, loading: false, stale: false, savedAt: Date.now() });
     }).catch((e: Error) => { if (live) setSt((s) => ({ ...s, error: e.message, loading: false, stale: !!s.data })); });
     return () => { live = false; };
@@ -188,7 +204,6 @@ export async function shareImage(opts: { text: string; reference: string; kicker
 }
 
 // ---------- recordatorios ----------
-const b64ToBytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(s.length + (4 - s.length % 4) % 4, '=')), (c) => c.charCodeAt(0));
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 export async function enablePush(): Promise<string | null> {
   if (!pushSupported()) return /iPhone|iPad/.test(navigator.userAgent) ? 'En iPhone, primero añade Zarzu a la pantalla de inicio desde Safari.' : 'Este navegador no admite notificaciones.';

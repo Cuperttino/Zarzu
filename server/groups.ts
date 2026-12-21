@@ -2,7 +2,7 @@
 // Se guarda en Redis (Upstash, desde Vercel › Storage). Sin cuentas: cada miembro tiene un id y una clave secreta
 // que solo conoce su dispositivo (y su copia en Puter). Si no hay Redis configurado, se usa memoria (solo para pruebas).
 import { createHash, randomBytes } from 'node:crypto';
-import { HttpError, env, json } from './http.js';
+import { HttpError, clientIp, env, fetchWithTimeout, json } from './http.js';
 import { generateVapid, sendPush, type PushSub, type Vapid } from './push.js';
 
 // ---------- almacenamiento ----------
@@ -24,17 +24,19 @@ interface Store {
 }
 
 function redisStore(url: string, token: string): Store {
-  const cmd = async (...args: (string | number)[]) => {
-    const r = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(args) });
-    const d = await r.json() as { result?: unknown; error?: string };
-    if (!r.ok || d.error) throw new Error(d.error || `redis ${r.status}`);
-    return d.result;
+  // Las órdenes que se piden a la vez (Promise.all) viajan juntas en una sola petición: más rápido y sin repetir conexiones.
+  type Job = { args: (string | number)[]; ok: (v: unknown) => void; fail: (e: unknown) => void };
+  let batch: Job[] = [];
+  const flush = async () => {
+    const jobs = batch; batch = [];
+    try {
+      const r = await fetchWithTimeout(`${url}/pipeline`, { method: 'POST', timeoutMs: 6000, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(jobs.map((x) => x.args)) });
+      if (!r.ok) throw new Error(`redis ${r.status}`);
+      const d = await r.json() as { result?: unknown; error?: string }[];
+      jobs.forEach((x, n) => (d[n]?.error ? x.fail(new Error(d[n].error)) : x.ok(d[n]?.result ?? null)));
+    } catch (e) { jobs.forEach((x) => x.fail(e)); }
   };
-  const pipe = async (cmds: (string | number)[][]) => {
-    const r = await fetch(`${url}/pipeline`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(cmds) });
-    if (!r.ok) throw new Error(`redis ${r.status}`);
-    return (await r.json() as { result: unknown }[]).map((x) => x.result);
-  };
+  const cmd = (...args: (string | number)[]) => new Promise<unknown>((ok, fail) => { if (!batch.length) queueMicrotask(() => void flush()); batch.push({ args, ok, fail }); });
   return {
     get: async (k) => (await cmd('GET', k)) as string | null,
     set: async (k, v) => { await cmd('SET', k, v); },
@@ -45,9 +47,9 @@ function redisStore(url: string, token: string): Store {
     hdel: async (k, f) => { await cmd('HDEL', k, f); },
     hgetall: async (k) => { const a = ((await cmd('HGETALL', k)) ?? []) as string[]; const o: Record<string, string> = {}; for (let i = 0; i < a.length; i += 2) o[a[i]] = a[i + 1]; return o; },
     hincr: async (k, f, by = 1) => Number(await cmd('HINCRBY', k, f, by)),
-    lpush: async (k, v, keep) => { await pipe([['LPUSH', k, v], ['LTRIM', k, 0, keep - 1]]); },
+    lpush: async (k, v, keep) => { await Promise.all([cmd('LPUSH', k, v), cmd('LTRIM', k, 0, keep - 1)]); },
     lrange: async (k, n) => ((await cmd('LRANGE', k, 0, n - 1)) ?? []) as string[],
-    incr: async (k, ttl) => { const [n] = await pipe(ttl ? [['INCR', k], ['EXPIRE', k, ttl, 'NX']] : [['INCR', k]]); return Number(n); },
+    incr: async (k, ttl) => { const [n] = await Promise.all([cmd('INCR', k), ...(ttl ? [cmd('EXPIRE', k, ttl, 'NX')] : [])]); return Number(n); },
     expire: async (k, ttl) => { await cmd('EXPIRE', k, ttl); },
   };
 }
@@ -79,6 +81,7 @@ export const groupsConfigured = () => !!(redisUrl() && redisToken());
 const db = () => (store ??= groupsConfigured() ? redisStore(redisUrl(), redisToken()) : memoryStore());
 /** Solo para las pruebas: empieza con la memoria vacía. */
 export const resetGroupsForTests = () => { store = memoryStore(); };
+export const useRealStoreForTests = () => { store = null; };
 
 // ---------- reglas ----------
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -106,6 +109,10 @@ async function auth(c: string, id: unknown, secret: unknown): Promise<Member> {
   if (!h || h !== sha(secret) || !raw) throw new HttpError(403, 'No perteneces a este grupo.', 'forbidden');
   return JSON.parse(raw) as Member;
 }
+/** Tope por conexión y hora: evita que alguien llene la base de datos o pruebe códigos al azar. */
+async function limit(req: Request, what: string, max: number) {
+  if ((await db().incr(`ip:${what}:${sha(clientIp(req)).slice(0, 16)}:${new Date().toISOString().slice(0, 13)}`, 3600)) > max) throw new HttpError(429, 'Demasiados intentos seguidos. Prueba dentro de un rato.', 'rate');
+}
 async function groupOf(c: string) {
   const raw = await db().get(K.group(c));
   if (!raw) throw new HttpError(404, 'No existe ningún grupo con ese código.', 'no_group');
@@ -118,13 +125,23 @@ function streak(days: string[], today: string): number {
   return n;
 }
 
-async function state(c: string, me: Member) {
-  const g = await groupOf(c), today = madridDay(), w = weekOf(today);
-  const [mem, week, feed, total] = await Promise.all([db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), 40), db().get(K.total(c))]);
-  const members = Object.values(mem).map((r) => JSON.parse(r) as Member).sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
-    .map(({ days, reading, shareReading, ...m }) => ({ ...m, reading: shareReading || m.id === me.id ? reading : null, shareReading, week: Number(week[m.id] ?? 0), streak: streak(days, today) }));
+/** El grupo tal como lo ve `me`. Todo se lee en una sola petición a Redis. */
+async function state(c: string, who: Member | { id: unknown; secret: unknown }) {
+  const today = madridDay(), w = weekOf(today), id = String(who.id ?? '');
+  const [hash, raw, mem, week, feed, total] = await Promise.all([db().get(K.sec(id)), db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), 40), db().get(K.total(c))]);
+  if ('secret' in who && (!hash || typeof who.secret !== 'string' || hash !== sha(who.secret) || !mem[id])) throw new HttpError(403, 'No perteneces a este grupo.', 'forbidden');
+  if (!raw) throw new HttpError(404, 'No existe ningún grupo con ese código.', 'no_group');
+  const all = Object.values(mem).map((r) => JSON.parse(r) as Member);
+  // Quien no comparte su lectura: los demás no ven el capítulo en ningún sitio (ni en su perfil, ni en la lista, ni en «Lo último»).
+  const hidden = new Set(all.filter((m) => !m.shareReading && m.id !== id).map((m) => m.id));
+  const members = all.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
+    .map(({ days, ...m }) => ({ ...m, ...(hidden.has(m.id) ? { reading: null, lastLabel: m.lastKind === 'reading' ? 'la Biblia' : m.lastLabel } : {}), week: Number(week[m.id] ?? 0), streak: streak(days, today) }));
   const weekCount = Object.values(week).reduce((s, v) => s + Number(v), 0);
-  return { group: g, me: me.id, members, feed: feed.map((f) => JSON.parse(f) as FeedItem), week: { start: w, count: weekCount, goal: Math.max(7, members.length * 7) }, total: Number(total ?? 0) };
+  return {
+    group: JSON.parse(raw) as { code: string; name: string; created: string }, me: id, members,
+    feed: feed.map((f) => JSON.parse(f) as FeedItem).map((f) => (f.kind === 'reading' && hidden.has(f.m) ? { ...f, label: 'la Biblia' } : f)),
+    week: { start: w, count: weekCount, goal: Math.max(7, members.length * 7) }, total: Number(total ?? 0),
+  };
 }
 
 // ---------- avisos (notificaciones push) ----------
@@ -168,6 +185,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
     case 'create': {
       const name = clean(b.name, 40), who = clean(b.memberName, 30);
       if (!name || !who) throw new HttpError(400, 'Pon un nombre al grupo y tu nombre.', 'bad_request');
+      await limit(req, 'create', 10);
       let k = code(); for (let i = 0; i < 4 && (await db().get(K.group(k))); i++) k = code();
       await db().set(K.group(k), JSON.stringify({ code: k, name, created: new Date().toISOString() }));
       const { m, secret } = await newMember(who);
@@ -176,6 +194,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       return json({ ...(await state(k, m)), secret });
     }
     case 'join': {
+      await limit(req, 'join', 60);
       const g = await groupOf(c), who = clean(b.memberName, 30);
       if (!who) throw new HttpError(400, 'Escribe tu nombre.', 'bad_request');
       if (Object.keys(await db().hgetall(K.mem(c))).length >= MAX_MEMBERS) throw new HttpError(409, `Este grupo ya tiene ${MAX_MEMBERS} personas.`, 'full');
@@ -184,7 +203,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       await db().lpush(K.feed(c), JSON.stringify({ type: 'act', m: m.id, name: who, kind: 'joined', label: g.name, at: m.joined } satisfies FeedItem), FEED);
       return json({ ...(await state(c, m)), secret });
     }
-    case 'state': return json(await state(c, await auth(c, b.member, b.secret)));
+    case 'state': return json(await state(c, { id: b.member, secret: b.secret }));
     case 'vapid': return json({ publicKey: (await vapidKeys()).publicKey });
     case 'push': {
       const me = await auth(c, b.member, b.secret), sub = pushSub(b.sub), mine = await db().hgetall(K.push(me.id));
@@ -202,10 +221,12 @@ export async function groupsRoute(req: Request): Promise<Response> {
       const me = await auth(c, b.member, b.secret), kind = clean(b.kind, 12), label = clean(b.label, 80), ref = clean(b.ref, 60);
       if (!KINDS.has(kind) || !label) throw new HttpError(400, 'Actividad no válida.', 'bad_request');
       if ((await db().incr(`rl:${me.id}:${new Date().toISOString().slice(0, 13)}`, 3600)) > 40) throw new HttpError(429, 'Demasiadas actividades seguidas.', 'rate');
-      const now = new Date().toISOString(), today = madridDay();
+      // Lo rezado sin conexión llega más tarde con su hora: se cuenta en su día (hasta tres días atrás).
+      const sent = Date.parse(String(b.at ?? '')), when = sent > Date.now() - 3 * 86400000 && sent <= Date.now() ? new Date(sent) : new Date();
+      const now = when.toISOString(), today = madridDay(when);
       if (b.shareReading !== undefined) me.shareReading = b.shareReading !== false;
-      Object.assign(me, { lastAt: now, lastKind: kind, lastLabel: label, total: me.total + 1, days: [...new Set([today, ...me.days])].slice(0, 60) });
-      if (kind === 'reading' && /^[0-9A-Z]{3}\.\d+$/.test(ref)) me.reading = { ref, label, at: now };
+      Object.assign(me, { ...(now >= (me.lastAt ?? '') ? { lastAt: now, lastKind: kind, lastLabel: label } : {}), total: me.total + 1, days: [...new Set([today, ...me.days])].sort().reverse().slice(0, 60) });
+      if (kind === 'reading' && now >= (me.reading?.at ?? '') && /^[0-9A-Z]{3}\.\d+$/.test(ref)) me.reading = { ref, label, at: now };
       await Promise.all([
         db().hset(K.mem(c), me.id, JSON.stringify(me)),
         db().hincr(K.week(c, weekOf(today)), me.id).then(() => db().expire(K.week(c, weekOf(today)), 60 * 60 * 24 * 40)),

@@ -14,7 +14,7 @@ El nombre viene de la zarza ardiente (Éxodo 3): el fuego que arde sin consumirs
 | Lecturas del día, noticias y templos | Sí, al publicar en Vercel | Nada: son fuentes públicas |
 | Sincronización entre dispositivos con la cuenta de Puter de cada usuario (favoritos, diario, historial, racha, versículos, ajustes) | Sí | Nada: cada usuario entra con su cuenta de Puter desde Perfil |
 | Cuentas, sincronización y panel de administración | | Supabase |
-| Recordatorios push | | Supabase, claves VAPID y GitHub Actions |
+| Recordatorios push | | Supabase, claves VAPID y un cron externo |
 
 Si falta un servicio, la pantalla lo dice. La app no muestra datos simulados.
 
@@ -48,7 +48,7 @@ Aparecerá «Administración» en Perfil.
 ### 5. Recordatorios (opcional)
 1. Ejecuta `npm run vapid` y añade `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` en Vercel.
 2. Inventa un `CRON_SECRET` largo y añádelo también en Vercel.
-3. En GitHub > Settings > Secrets and variables > Actions, crea `APP_URL` y `CRON_SECRET`. El archivo `.github/workflows/reminders.yml` hará el resto.
+3. Los recordatorios necesitan que algo llame cada 15 minutos a `/api/cron/reminders` con la cabecera `Authorization: Bearer CRON_SECRET` (por ejemplo, un cron externo). La app publicada no los usa: los avisos diarios van por el calendario del móvil.
 
 En iPhone, las notificaciones solo funcionan tras añadir la app a la pantalla de inicio desde Safari.
 

@@ -4,7 +4,7 @@ import { AccentPicker, Button, Chip, Icon, Input, Link, List, Notice, Page, Row,
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
 import { pull, saveProfile, setState, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, downloadReminders, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
-import { addDays, fullDate, parse, shortDate, today } from '../lib/dates.ts';
+import { addDays, fullDate, parse, shortDate, today, streakOf } from '../lib/dates.ts';
 import { OfflineCard } from './Bible.tsx';
 import { connectPuter, disconnectPuter, loadPuter, syncNow, useCloud } from '../lib/puter.ts';
 
@@ -23,7 +23,6 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   return <span className={className}>{n}</span>;
 }
 
-export function streakOf(days: Set<string>, t = today()) { let n = 0, d = days.has(t) ? t : addDays(t, -1); while (days.has(d)) { n++; d = addDays(d, -1); } return n; }
 
 export function ProfileHome() {
   const s = useSession(), name = useStore((x) => x.name), place = useStore((x) => x.place), act = useStore((x) => x.activity), favs = useStore((x) => x.favorites), mySaint = useStore((x) => x.mySaint), admin = useAdmin(s?.user.id);
@@ -207,8 +206,8 @@ export function HistoryScreen() {
     {!list.length && <p className="py-6 text-center text-[15px] text-muted">Aún no hay nada aquí.</p>}</Page>;
 }
 export const PrivacyScreen = () => <Page title="Privacidad y fuentes" back="/perfil"><div className="space-y-5 text-[15px] leading-relaxed">
-  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Sin cuenta, todo se guarda solo en tu dispositivo. Con cuenta, tus favoritos e historial se guardan en Supabase con reglas que impiden que otras personas accedan a ellos.</p><p className="mt-2">Si conectas tu cuenta de Puter, tus datos de Zarzu (también el diario) se guardan en el espacio privado de la app dentro de tu cuenta de Puter, para tenerlos en todos tus dispositivos. Solo se puede acceder a ellos con tu cuenta. Puedes desconectarla cuando quieras desde Perfil.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
-  <div><h2 className="text-[1.1rem] font-semibold">Fuentes</h2><ul className="mt-1 list-disc space-y-1 pl-5"><li>Biblia: traducción de Félix Torres Amat (siglo XIX), de dominio público. Transcripción del proyecto Iter Catholicum; Ester 11-16 y Daniel 13-14 proceden de Wikisource.</li><li>Lecturas del día: Evangelio del día (evangelizo.org), con enlace a su web.</li><li>Calendario: calculado en la app según las normas litúrgicas, con el propio de España.</li><li>Noticias: Vatican News, Conferencia Episcopal Española, Alfa y Omega, Vida Nueva y la Archidiócesis de Sevilla. Siempre enlazan al medio original.</li><li>Mapa y templos: © colaboradores de OpenStreetMap (ODbL), Overpass y Nominatim.</li><li>Biografías ampliadas: Wikipedia (CC BY-SA).</li></ul></div>
+  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Zarzu no te pide cuenta ni lleva publicidad. Tus favoritos, tu diario, tus exámenes y tu historial se guardan en tu dispositivo.</p><p className="mt-2"><b>Si entras en un grupo de oración</b>, el nombre que pongas, lo que rezas o lees desde ese momento (el título, la hora y cuántas veces) y los ánimos se guardan en la base de datos de Zarzu (Upstash), para que los vean las personas de ese grupo. Tu diario y tus exámenes de conciencia nunca se comparten. Puedes ocultar qué capítulos lees, y al salir del grupo se borra tu ficha; lo que ya salió en «Lo último» desaparece cuando lo van sustituyendo cosas nuevas.</p><p className="mt-2">Si conectas tu cuenta de Puter, tus datos de Zarzu (también el diario) se guardan en el espacio privado de la app dentro de tu cuenta de Puter, para tenerlos en todos tus dispositivos. Solo se puede acceder a ellos con tu cuenta. Puedes desconectarla cuando quieras desde Perfil.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
+  <div><h2 className="text-[1.1rem] font-semibold">Fuentes</h2><ul className="mt-1 list-disc space-y-1 pl-5"><li>Biblia: traducción de Félix Torres Amat (siglo XIX), de dominio público. Transcripción del proyecto Iter Catholicum; Ester 11-16 y Daniel 13-14 proceden de Wikisource.</li><li>Lecturas del día: Evangelio del día (evangelizo.org), con enlace a su web.</li><li>Calendario: calculado en la app según las normas litúrgicas, con el propio de España.</li><li>Noticias: Vatican News, Conferencia Episcopal Española, Alfa y Omega, Vida Nueva y la Archidiócesis de Sevilla. Siempre enlazan al medio original.</li><li>Mapa y templos: © colaboradores de OpenStreetMap (ODbL), Overpass y Nominatim.</li><li>Horarios de misas: misas.org.</li><li>Biografías ampliadas: Wikipedia (CC BY-SA) y Wikimedia Commons.</li><li>Versión de la misa: enlace a la Sagrada Biblia de la Conferencia Episcopal Española, en su web.</li></ul></div>
   <div><h2 className="text-[1.1rem] font-semibold">Contenido</h2><p className="mt-1">Las reflexiones y mensajes diarios son textos propios de la app. La app no usa inteligencia artificial. Nada de esto sustituye a la enseñanza de la Iglesia ni al consejo de un sacerdote.</p></div>
 </div></Page>;
 

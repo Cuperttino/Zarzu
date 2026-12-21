@@ -5,7 +5,7 @@ import { COLOR_LABEL, litDay } from '../lib/calendar.ts';
 import { addDays, fullDate, relativeTime, today } from '../lib/dates.ts';
 import { navigate, useCached } from '../lib/app.ts';
 import { logActivity } from '../lib/store.ts';
-import { saintOfDay } from './Home.tsx';
+import { saintOfDay } from '../lib/daily.ts';
 import { ListenButton } from '../components/Narrator.tsx';
 
 interface Reading { key: 'FR' | 'PS' | 'SR' | 'GSP'; label: string; reference: string; text: string }

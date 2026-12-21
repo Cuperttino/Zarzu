@@ -61,7 +61,7 @@ export function CountdownStrip() {
   const list = useMemo(() => countdowns(today(), saint).slice(0, 5), [saint]);
   return <section className="reveal mt-12" aria-label="Cuenta atrás">
     <h2 className="text-[1.15rem] font-semibold tracking-[-.01em]">Cuenta atrás</h2>
-    <div className="no-bar -mx-5 mt-3 overflow-x-auto px-5"><div className="flex w-max divide-x divide-line rounded-2xl border border-line">{list.map((c, i) => <div key={c.id} className="w-36 shrink-0 p-4">
+    <div tabIndex={0} role="group" aria-label="Próximas fechas" className="no-bar -mx-5 mt-3 overflow-x-auto px-5"><div className="flex w-max divide-x divide-line rounded-2xl border border-line">{list.map((c, i) => <div key={c.id} className="w-36 shrink-0 p-4">
       {c.days === 0 ? <p className="text-[2rem] font-semibold leading-none tracking-[-.03em] text-gold">¡Hoy!</p> : <p className={`tabular text-[2.4rem] font-semibold leading-none tracking-[-.04em] ${i === 0 ? 'text-gold' : ''}`}>{c.days}<span className="ml-1 text-[13px] font-medium tracking-normal text-muted">{c.days === 1 ? 'día' : 'días'}</span></p>}
       <p className="mt-3 text-[14.5px] font-semibold leading-tight">{c.id === 'santo' ? 'Tu santo' : c.label}</p>
       <p className="mt-0.5 text-[13px] text-muted first-letter:uppercase">{longDate(c.date)}</p>
@@ -127,7 +127,7 @@ export function JournalScreen() {
   const journal = useStore((s) => s.journal), d = today(), pathNow = usePath();
   const cloudUser = useCloud().user;
   const [text, setText] = useState(journal[d]?.text ?? ''), [saved, setSaved] = useState(false), [open, setOpen] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = (v: string) => {
     const j = { ...getState().journal };
     if (v.trim()) j[d] = { text: v.slice(0, 20000), updated: new Date().toISOString() }; else if (j[d]) j[d] = { text: '', updated: new Date().toISOString() }; // vacía: así se borra también en otros dispositivos

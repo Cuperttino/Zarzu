@@ -74,3 +74,23 @@ export async function downloadAll(onProgress: (done: number, total: number) => v
     await Promise.all(books.slice(i, i + 6).map((b) => loadBook(b.code).then(() => onProgress(++done, books.length))));
   }
 }
+
+// ---------- Biblia oficial de la Conferencia Episcopal Española ----------
+// La traducción que se lee en misa en España tiene derechos de autor: Zarzu no la copia, abre su web en ese capítulo.
+const CEE = 'https://www.conferenciaepiscopal.es/biblia/';
+const CEE_BOOK: Record<string, string> = { SNG: 'cantar-de-los-cantares', ACT: 'hechos-de-los-apostoles', '1JN': 'juan-cartas-1-3', '2JN': 'juan-cartas-1-3', '3JN': 'juan-cartas-1-3' };
+/** Los salmos de Zarzu van con la numeración antigua (Vulgata); los de la versión oficial, con la hebrea. */
+function psalmAnchor(n: number): string {
+  if (n <= 9 || n >= 148) return `${n}`;
+  if (n === 113) return '114 (113a)';
+  if (n === 114 || n === 115) return '116 (114-115)';
+  if (n === 146 || n === 147) return '147 (146-147)';
+  return `${n + 1} (${n})`;
+}
+export function officialUrl(b: Pick<BookMeta, 'code' | 'name' | 'chapters'>, c: number): string {
+  const url = `${CEE}${CEE_BOOK[b.code] ?? fold(b.name).replace(/\s+/g, '-')}/`;
+  if (b.code === 'PSA') return `${url}#cap${psalmAnchor(c).replace(' ', '%20')}`;
+  // Capítulos que en la versión oficial están en otro sitio: Joel 3 es el 4, Malaquías 4 va dentro del 3, y los añadidos de Ester, repartidos.
+  if (b.chapters === 1 || (b.code === 'EST' && c > 10)) return url;
+  return `${url}#cap${b.code === 'JOL' && c === 3 ? 4 : b.code === 'MAL' && c === 4 ? 3 : c}`;
+}

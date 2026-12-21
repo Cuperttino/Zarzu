@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NovenaCard } from './Advent.tsx';
+import { NovenaCard } from '../components/AdventCards.tsx';
 import { Button, Chip, FavoriteButton, Icon, Link, List, Notice, Page, Paragraphs, Row, Section, ShareButton, Tile } from '../components/ui.tsx';
 import { CATEGORIES, MYSTERIES, PRAYERS, chapletSteps, mysteriesOfDay, rosarySteps, type Step } from '../data/prayers.ts';
 import { logActivity, setState, useStore, getState } from '../lib/store.ts';

@@ -1,11 +1,11 @@
 import { PlanChapterEnd } from './Plan.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, FavoriteButton, Icon, Input, Link, Notice, Page, Row, Section, ShareButton, Spinner, Tile } from '../components/ui.tsx';
-import { downloadAll, loadBook, loadIndex, parseReference, searchBible, type BookMeta, type SearchHit } from '../lib/bible.ts';
+import { downloadAll, loadBook, loadIndex, officialUrl, parseReference, searchBible, type BookMeta, type SearchHit } from '../lib/bible.ts';
 import { navigate, usePromise } from '../lib/app.ts';
 import { logActivity, saveProfile, setState, useStore, getState } from '../lib/store.ts';
 import { loadCatalog } from '../lib/verses.ts';
-import { reflectionFor } from './Home.tsx';
+import { reflectionFor } from '../lib/daily.ts';
 import { fullDate } from '../lib/dates.ts';
 import { ListenButton } from '../components/Narrator.tsx';
 import { useNarrator } from '../lib/narrator.ts';
@@ -33,6 +33,7 @@ export function BibleHome() {
       <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">{books.map((b) => <Link key={b.code} to={`/biblia/${b.code}`} className="group flex min-h-12 items-center justify-between gap-2 border-b border-line py-2.5"><span className="text-[15px] font-medium leading-tight transition-colors group-hover:text-gold">{b.name}</span><span className="tabular text-[12px] text-muted">{b.chapters}</span></Link>)}</div>
     </Section>; })}
     {idx.data && <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">{idx.data.edition}. {idx.data.totalVerses.toLocaleString('es-ES')} versículos. Los salmos siguen la numeración de la Vulgata, una menos que en muchas biblias actuales desde el salmo 10. Es una traducción del siglo XIX, con su lenguaje y su ortografía de época.</p>}
+    <div className="mt-5"><Notice><b>¿Prefieres un lenguaje actual?</b> En cada capítulo tienes el botón «Versión de la misa»: abre ese mismo capítulo en la Biblia oficial de la Conferencia Episcopal Española, la que se lee en las iglesias de España.</Notice></div>
   </Page>;
 }
 
@@ -56,7 +57,8 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
   const ref = (v: number) => `${code === 'PSA' ? 'Salmo' : meta?.name} ${chapter},${v}`;
   const body = vs ? <>
     {meta?.partial?.includes(chapter) && <div className="mb-4"><Notice>Este capítulo procede de una transcripción parcial y puede tener versículos sin revisar.</Notice></div>}
-    <ListenButton className="mb-5" id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
+    <div className="mb-5 flex flex-wrap items-center gap-2"><ListenButton id={`bib.${code}.${chapter}`} title={`${meta?.name ?? ''} ${chapter}`} text={`${code === 'PSA' ? 'Salmo' : meta?.name}, capítulo ${chapter}.\n${Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([, t]) => t).join(' ')}`} />
+      {meta && <a href={officialUrl(meta, chapter)} target="_blank" rel="noopener" className="press inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-line px-4 text-[14.5px] font-bold hover:bg-surface"><Icon name="globe" size={17} className="text-gold" />Versión de la misa</a>}</div>
     <div className="reading max-w-[34em]">{Object.entries(vs).sort((a, b) => +a[0] - +b[0]).map(([n, t]) => <span key={n} ref={+n === verse ? (e) => { target.current = e; } : undefined} onClick={() => setSel(sel === +n ? null : +n)} className={`cursor-pointer rounded transition-colors ${sel === +n ? 'bg-pop-soft' : ''}`}><sup className="mr-0.5 font-sans text-[.58em] font-semibold text-gold">{n}</sup>{t} </span>)}</div>
   </> : book.loading ? <Spinner /> : <Notice tone="warn">{book.error ? 'No se ha podido abrir el capítulo. Comprueba tu conexión.' : 'Ese capítulo no existe.'}</Notice>;
   const nav = <><PlanChapterEnd code={code} chapter={chapter} /><nav className="mt-10 flex items-center justify-between gap-2 border-t border-line pt-4 text-[14.5px] font-medium">

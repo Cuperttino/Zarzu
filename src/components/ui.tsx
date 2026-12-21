@@ -35,8 +35,11 @@ export function Icon({ name, size = 22, fill = false, className = '' }: { name: 
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={fill ? 0 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${className}`}>{P[name]}</svg>;
 }
 
-export function Link({ to, children, className = '', label, style }: { to: string; children: ReactNode; className?: string; label?: string; style?: React.CSSProperties }) {
-  return <a href={to} aria-label={label} className={className} style={style} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); navigate(to); }}>{children}</a>;
+/** Título de la pestaña del navegador (y lo que anuncia el lector de pantalla al entrar). */
+export function useTitle(title: string) { useEffect(() => { document.title = title ? `${title} · Zarzu` : 'Zarzu: tu fe católica, un rato cada día'; }, [title]); }
+
+export function Link({ to, children, className = '', label, style, current }: { to: string; children: ReactNode; className?: string; label?: string; style?: React.CSSProperties; current?: boolean }) {
+  return <a href={to} aria-label={label} aria-current={current ? 'page' : undefined} className={className} style={style} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); navigate(to); }}>{children}</a>;
 }
 /** Acceso destacado: tarjeta blanca con borde fino, icono y título. Para listas largas se usa Row dentro de .list. */
 export function Tile({ to, icon, title, sub, className = '' }: { to: string; icon: string; title: ReactNode; sub?: ReactNode; className?: string }) {
@@ -53,6 +56,7 @@ export function useWide(): boolean {
 
 /** En ordenador, las páginas de lectura y listas van en una columna centrada de ancho medio; las de cuadrículas, mapas o tarjetas («wide») ocupan todo el ancho. */
 export function Page({ title, back, right, children, subtitle, wide = false }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode; wide?: boolean }) {
+  useTitle(title);
   return <div className={`mx-auto w-full max-w-2xl ${wide ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`}>
     <header className="page-bar safe-t sticky top-0 z-20 bg-paper/80 px-3 backdrop-blur-xl backdrop-saturate-150">
       <div className="relative flex min-h-11 items-center justify-between gap-1">
@@ -98,7 +102,7 @@ export const Notice = ({ tone = 'info', children, action }: { tone?: 'info' | 'w
 );
 const BTN = { primary: 'brut bg-pop text-[#111]', ghost: 'brut bg-paper text-ink', gold: 'brut bg-sun text-[#111]' };
 export const Button = ({ kind = 'primary', className = '', ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof BTN }) => <button {...p} className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[16px] font-extrabold tracking-[-.005em] disabled:pointer-events-none disabled:opacity-45 ${BTN[kind]} ${className}`} />;
-export const Chip = ({ active, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) => <button {...p} aria-pressed={active} className={`press min-h-9 shrink-0 rounded-full border-2 px-3.5 text-[14px] font-bold transition-colors duration-200 ${active ? 'border-[var(--edge)] bg-sun text-[#111]' : 'border-line bg-paper text-ink-2 hover:border-[var(--edge)]'}`} />;
+export const Chip = ({ active, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) => <button {...p} aria-pressed={p.role ? undefined : active} className={`press min-h-9 shrink-0 rounded-full border-2 px-3.5 text-[14px] font-bold transition-colors duration-200 ${active ? 'border-[var(--edge)] bg-sun text-[#111]' : 'border-line bg-paper text-ink-2 hover:border-[var(--edge)]'}`} />;
 export const Input = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={`min-h-12 w-full rounded-xl border-2 border-[var(--edge)] bg-paper px-4 text-[16px] text-ink outline-none transition-[box-shadow] placeholder:text-muted focus:shadow-[4px_4px_0_var(--pop)] ${p.className ?? ''}`} />;
 /** Fila de lista. Dentro de un contenedor .list forma un grupo como los ajustes del móvil. */
 export const Row = ({ to, icon, title, detail, onClick }: { to?: string; icon?: string; title: ReactNode; detail?: ReactNode; onClick?: () => void }) => {

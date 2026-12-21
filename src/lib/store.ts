@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { authAvailable, getSession, onAuth, rest } from './supabase.ts';
+import { pruneCaches, store } from './local.ts';
 import { today, type ISODate } from './dates.ts';
 import { litDay } from './calendar.ts';
 import { christmasThemeOn } from './advent.ts';
@@ -31,10 +32,10 @@ export interface Visit {
   id: string; date: ISODate; updated: string; removed?: boolean;
   church: { id: string; name: string; town: string; address?: string; lat: number; lon: number };
 }
-/** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
-/** Un grupo de oración del que formas parte: tu id de miembro y tu clave secreta (solo las conoce tu dispositivo y tu Puter). */
-/** Un grupo en el que estás. `at`: cuándo entraste (sirve para juntar los grupos de varios dispositivos). */
+/** Un grupo de oración en el que estás: tu id de miembro y tu clave secreta (solo las conocen tus dispositivos y tu Puter).
+ *  `at`: cuándo entraste (sirve para juntar los grupos de varios dispositivos). */
 export interface GroupRef { code: string; name: string; member: string; secret: string; at?: number }
+/** Plan para leer la Biblia entera: capítulos leídos («GEN.1») con el día en que se leyeron. */
 export interface ReadingPlan { start: ISODate; end: ISODate; order: 'empezar' | 'biblia' | 'mixto'; mode: 'app' | 'papel'; read: Record<string, ISODate> }
 
 export interface State {
@@ -54,7 +55,6 @@ export interface State {
   journal: Record<ISODate, JournalEntry>;
   /** «Dios te habla»: la tarjeta sacada cada día (la más reciente primero). Solo en este dispositivo. */
   godSpeaks: { day: ISODate; id: string }[];
-  /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
   /** Exámenes de conciencia que el usuario ha decidido guardar, por id. */
   examenes: Record<string, Examen>;
   /** Novena de Navidad: días rezados (1 a 9) por año. */
@@ -73,6 +73,7 @@ export interface State {
   gruposGone: Record<string, number>;
   /** El tour por la app está pendiente de mostrarse (usuario recién llegado). Solo en este dispositivo. */
   tourPending?: boolean;
+  /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
   rev: Record<string, number>;
   /** Favoritos quitados y cuándo, para que no reaparezcan al sincronizar. */
   favGone: Record<string, number>;
@@ -94,13 +95,13 @@ function commit(next: Partial<State>, remote = false) {
     if (rev) next = { ...next, rev };
   }
   state = { ...state, ...next };
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  store(KEY, JSON.stringify(state));
   applyTheme(); subs.forEach((f) => f());
   if (!remote) changes.forEach((f) => f());
 }
-/** Aviso de cambios hechos en este dispositivo (para subirlos a la nube). */
 /** Aviso de cualquier cambio, también los que llegan de la nube. */
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+/** Aviso de cambios hechos en este dispositivo (para subirlos a la nube). */
 export const onLocalChange = (f: () => void) => { changes.add(f); return () => { changes.delete(f); }; };
 /** Aplica datos que llegan de la nube sin marcarlos como cambios nuevos. */
 export const applyRemote = (next: Partial<State>) => commit(next, true);
@@ -126,7 +127,7 @@ export function applyTheme() {
   const xmas = state.settings.navidad !== 'off' && christmasThemeOn();
   document.documentElement.toggleAttribute('data-navidad', xmas);
   scheduleMidnight();
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', xmas ? (dark ? '#0b0e22' : '#fdf8ec') : dark ? '#0d0d0e' : '#ffffff');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', xmas ? (dark ? '#0a0e1f' : '#fbf8f2') : dark ? '#0d0d0e' : '#ffffff');
 }
 
 // ---------- cola de operaciones pendientes con Supabase ----------
@@ -247,6 +248,7 @@ function deviceSeed() {
 }
 
 export function initSync() {
+  pruneCaches();
   addEventListener('online', () => { void flush(); });
   addEventListener('focus', () => { void flush(); });
   onAuth(() => { void pull().catch((e) => console.warn(e)); });

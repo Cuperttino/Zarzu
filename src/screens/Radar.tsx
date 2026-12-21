@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Icon, Input, Link, Notice, Page, Spinner } from '../components/ui.tsx';
 import { api, fmtKm, km } from '../lib/app.ts';
 import { useStore } from '../lib/store.ts';
-import { hhmm, nextMasses, parseSchedule, untilLabel, type Weekly } from '../lib/massTimes.ts';
+import { hhmm, untilLabel, type Weekly } from '../lib/massTimes.ts';
 import { geocode } from './Temples.tsx';
 import type { Place } from '../../server/places.ts';
 import type { Adoration, MisasChurch, MisasResult } from '../../server/misas.ts';

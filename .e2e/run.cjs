@@ -233,7 +233,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p2.goto(BASE); await p2.getByText('Versículo de hoy').waitFor(); await p2.locator('blockquote').first().waitFor(); await p2.waitForTimeout(500);
   ok((await p2.locator('blockquote').first().innerText()) === vA, 'mismo versículo en otro dispositivo');
   await p2.screenshot({ path: `${OUT}/15-escritorio.png` });
-  await p2.goto(`${BASE}/perfil/favoritos`); ok(await p2.getByText(vA.slice(0, 30)).count() > 0, 'favoritos en otro dispositivo');
+  await p2.goto(`${BASE}/perfil/favoritos`); ok(await p2.getByText(vA.slice(0, 30)).first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'favoritos en otro dispositivo');
   await p2.goto(`${BASE}/descubrir/templos`); await p2.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p2.getByText('Iglesia de la Victoria (misas.org)').first().waitFor(); await p2.waitForTimeout(300); await p2.screenshot({ path: `${OUT}/16-templos-escritorio.png` });
 
   // Carrera de dos dispositivos en día nuevo: gana uno y ambos adoptan
@@ -310,7 +310,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     const cB = await ctx(browser, { noSb: true }), b = await cB.newPage(); await badges(b); b.on('pageerror', (e) => errs.push(e.message));
     await b.goto(`${BASE}/perfil`); await b.getByRole('button', { name: 'Empezar' }).click().catch(() => {}); await b.getByRole('button', { name: 'Conectar con Puter' }).click(); await b.getByText(/Última sincronización/).waitFor();
     await b.goto(`${BASE}/perfil/diario`); ok(await b.getByLabel('¿Qué te ha dicho Dios hoy?').inputValue() === 'Escrito en el móvil', 'Puter: el diario llega al otro dispositivo');
-    await b.goto(`${BASE}/perfil`); ok(await b.getByText('Santiago').count() > 0, 'Puter: tu santo llega al otro dispositivo');
+    await b.goto(`${BASE}/perfil`); ok(await b.getByText('Santiago').first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'Puter: tu santo llega al otro dispositivo');
     await b.goto(`${BASE}/perfil/diario`); await b.getByLabel('¿Qué te ha dicho Dios hoy?').fill('Cambiado en la tablet'); await b.getByText('Guardado en este dispositivo').waitFor(); await b.waitForTimeout(3500);
     await a.goto(`${BASE}/perfil`); await a.getByRole('button', { name: 'Sincronizar ahora' }).click(); await a.waitForTimeout(800);
     await a.goto(`${BASE}/perfil/diario`); ok(await a.getByLabel('¿Qué te ha dicho Dios hoy?').inputValue() === 'Cambiado en la tablet', 'Puter: los cambios vuelven al primero');

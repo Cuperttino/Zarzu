@@ -23,3 +23,5 @@ export const relativeTime = (when: string | number) => {
   if (d < 7) return d === 1 ? 'ayer' : `hace ${d} días`;
   return fmt({ day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(when));
 };
+/** Días seguidos hasta hoy (o hasta ayer, si hoy aún no hay nada). */
+export function streakOf(days: Set<string>, t = today()) { let n = 0, d = days.has(t) ? t : addDays(t, -1); while (days.has(d)) { n++; d = addDays(d, -1); } return n; }

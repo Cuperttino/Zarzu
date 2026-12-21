@@ -8,9 +8,9 @@
  * Archivo estrecha y muy negra para titular; Newsreader para la Palabra.
  * El color litúrgico del día sigue siendo una cinta de misal.
  */
-@font-face { font-family: Archivo; src: url('/fonts/Archivo.woff') format('woff'); font-weight: 400 900; font-stretch: 62% 100%; font-display: swap; }
-@font-face { font-family: Newsreader; src: url('/fonts/Newsreader.woff') format('woff'); font-weight: 400 600; font-display: swap; }
-@font-face { font-family: Newsreader; src: url('/fonts/Newsreader-Italic.woff') format('woff'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: Archivo; src: url('/fonts/Archivo.woff2') format('woff2'); font-weight: 400 900; font-stretch: 62% 100%; font-display: swap; }
+@font-face { font-family: Newsreader; src: url('/fonts/Newsreader.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: Newsreader; src: url('/fonts/Newsreader-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
   --paper: #ffffff; --surface: #f3f3f1; --sand: #e7e7e3; --line: #e2e2de;
@@ -185,6 +185,7 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @keyframes cell-in { from { opacity: 0; scale: .6; } }
 .grow-x { transform-origin: left; animation: grow-x .9s var(--ease-out) .1s backwards; }
 @keyframes grow-x { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .reveal, .snap-card { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
 /* Bloque destacado (rosario, radar): cartel rosa con borde de tinta y sombra de pegatina. */
@@ -263,7 +264,7 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 /* Tema navideño (8 de diciembre – 6 de enero): dorado de Navidad y azul de la noche de Belén.
    Tiene prioridad sobre el color elegido mientras dura; el 7 de enero vuelve el de siempre. */
 /* Navidad en blanco y oro (los colores litúrgicos del tiempo): oro cálido en lugar de amarillo, azul noche de Belén. */
-html[data-navidad][data-accent] { --pop: #e9bd55; --sun: #f0d27e; --gold: #8a6212; --pop-soft: #f6ebd1; --blue: #15265e; --on-navy-muted: #c9d1ee; --tile-sol: #f8f0dc; --lit: #8a6212; --radar-glow: #e9bd55; }
+html[data-navidad][data-accent] { --pop: #e9bd55; --sun: #f0d27e; --gold: #7c570e; --pop-soft: #f6ebd1; --blue: #15265e; --on-navy-muted: #c9d1ee; --tile-sol: #f8f0dc; --lit: #7c570e; --radar-glow: #e9bd55; }
 html.dark[data-navidad][data-accent] { --pop: #e9bd55; --sun: #f0d27e; --gold: #f0cf7e; --pop-soft: #2b2311; --blue: #24398a; --tile-sol: #252012; --lit: #f0cf7e; }
 .belen { background: linear-gradient(#0b1240, #2a2f86 70%, #1a1238 87%); }
 .twinkle { animation: twinkle 3.2s ease-in-out infinite; }

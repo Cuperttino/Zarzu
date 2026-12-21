@@ -6,7 +6,8 @@ import { downloadIcs, navigate, useCached, usePromise } from '../lib/app.ts';
 import { BIOS, MARTYROLOGY, QUOTES, findBio } from '../data/saints.ts';
 import { THEMED } from '../data/reflections.ts';
 import { hash } from '../lib/verses.ts';
-import { saintOfDay } from './Home.tsx';
+import { saintOfDay } from '../lib/daily.ts';
+import { NewsCard, type NewsResult } from '../components/NewsCard.tsx';
 
 export function DiscoverHome() {
   const d = today(), saint = saintOfDay(d), q = QUOTES[hash(d) % QUOTES.length];
@@ -33,16 +34,7 @@ export function DiscoverHome() {
 }
 
 // ---------- Noticias ----------
-export interface NewsItem { id: string; title: string; summary: string; date: string; image: string | null; source: string; sourceId: string; link: string; categories: string[] }
-export interface NewsResult { items: NewsItem[]; sources: { id: string; name: string; ok: boolean; count: number }[]; fetchedAt: string }
 const CATS: [string, string][] = [['', 'Todas'], ['vaticano', 'Vaticano'], ['papa', 'Papa y Santa Sede'], ['espana', 'Iglesia en España'], ['diocesis', 'Diócesis'], ['semana-santa', 'Semana Santa'], ['cofradias', 'Hermandades y cofradías'], ['santos', 'Santos y canonizaciones'], ['internacional', 'Internacional'], ['cultura', 'Cultura y patrimonio']];
-export function NewsCard({ item: n, compact }: { item: NewsItem; compact?: boolean }) {
-  const [imgOk, setImgOk] = useState(true);
-  const img = n.image && imgOk ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgOk(false)} className="size-full object-cover" /> : <span className="grid size-full place-items-center bg-surface px-3 text-center text-[13px] font-semibold leading-tight text-muted">{n.source}</span>;
-  const meta = <span className="mt-1 block text-xs text-muted">{n.source}. <time dateTime={n.date}>{relativeTime(n.date)}</time></span>;
-  if (compact) return <a href={n.link} target="_blank" rel="noreferrer" className="press group flex gap-3.5 border-b border-line pb-3"><span className="size-20 shrink-0 overflow-hidden rounded-xl bg-surface [&>img]:transition-transform [&>img]:duration-500 group-hover:[&>img]:scale-105">{img}</span><span className="min-w-0 py-0.5"><span className="line-clamp-3 text-[15px] font-semibold leading-snug tracking-[-.005em] transition-colors group-hover:text-gold">{n.title}</span>{meta}</span></a>;
-  return <a href={n.link} target="_blank" rel="noreferrer" className="press tile group block h-full overflow-hidden rounded-2xl border border-line bg-paper"><span className="block aspect-[16/9] overflow-hidden bg-surface [&>img]:transition-transform [&>img]:duration-500 group-hover:[&>img]:scale-[1.03]">{img}</span><span className="block p-4"><span className="block text-[1.15rem] font-semibold leading-snug tracking-[-.015em]">{n.title}</span><span className="mt-1.5 line-clamp-2 block text-[14.5px] leading-snug text-muted">{n.summary}</span>{meta}</span></a>;
-}
 export function NewsScreen() {
   const q = useCached<NewsResult>('news', '/api/news'), [cat, setCat] = useState('');
   const items = useMemo(() => (q.data?.items ?? []).filter((i) => !cat || i.categories.includes(cat)), [q.data, cat]);

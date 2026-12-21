@@ -4,6 +4,10 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-mejoras', date: '2026-12-21', items: [
+    { icon: 'book', title: 'La Biblia de la misa', text: 'En cada capítulo, un botón abre ese mismo texto en la Biblia oficial de los obispos españoles.', to: '/biblia' },
+    { icon: 'flame', title: 'Más rápida y sin cortes', text: 'Abre antes, también con mala cobertura, y lo que rezas sin conexión se suma luego a tu grupo.', to: '/grupos' },
+  ] },
   { id: '2026-12-avisos', date: '2026-12-16', items: [
     { icon: 'heart', title: 'Avisos cuando te animan', text: 'Actívalo en tu grupo y te llegará una notificación cuando un amigo te anime a rezar.', to: '/grupos' },
     { icon: 'user', title: 'Grupos en todos tus dispositivos', text: 'Con Puter conectado, tus grupos de oración están en el móvil y en la tablet.', to: '/grupos' },

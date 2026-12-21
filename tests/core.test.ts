@@ -362,7 +362,9 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
   }
 });
 
-import { groupsRoute, resetGroupsForTests, setPushForTests } from '../server/groups.ts';
+import { groupsRoute, resetGroupsForTests, setPushForTests, useRealStoreForTests } from '../server/groups.ts';
+import { officialUrl } from '../src/lib/bible.ts';
+import { pruneCaches, store } from '../src/lib/local.ts';
 test('grupos de oración: se juntan entre dispositivos con Puter', () => {
   const g = (code: string, member: string, at: number) => ({ code, name: code, member, secret: 's' + member, at });
   // Cada dispositivo entró en un grupo distinto antes de sincronizar: se quedan los dos, en los dos.
@@ -447,3 +449,83 @@ test('tema navideño: rótulo del día y se quita solo el 7 de enero a las 00:00
   assert.equal(christmasKicker(new Date(2027, 0, 6)), 'Epifanía del Señor');
 });
 
+test('grupos de oración: quien oculta su lectura la oculta en todas partes', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const a = await call({ action: 'create', name: 'Familia', memberName: 'Santi' }), code = a.group.code, A = { code, member: a.me, secret: a.secret };
+  const b = await call({ action: 'join', code, memberName: 'Lucía' }), B = { code, member: b.me, secret: b.secret };
+  await call({ action: 'log', ...B, kind: 'reading', label: 'Job 3', ref: 'JOB.3' });
+  assert.equal((await call({ action: 'state', ...A })).members.find((m: { id: string }) => m.id === b.me).lastLabel, 'Job 3');
+  await call({ action: 'settings', ...B, shareReading: false });
+  assert.doesNotMatch(JSON.stringify(await call({ action: 'state', ...A })), /Job 3|JOB\.3/);
+  assert.match(JSON.stringify(await call({ action: 'state', ...B })), /Job 3/); // ella sí ve lo suyo
+});
+
+test('grupos de oración: lo rezado sin conexión cuenta en su día, y las horas falsas no', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const a = await call({ action: 'create', name: 'Familia', memberName: 'Santi' }), A = { code: a.group.code, member: a.me, secret: a.secret };
+  const log = (at?: string) => call({ action: 'log', ...A, kind: 'prayer', label: 'Ave María', ref: 'ave', at });
+  const yesterday = new Date(Date.now() - 86400000).toISOString();
+  await log(); await log(yesterday);
+  let st = await call({ action: 'state', ...A });
+  assert.equal(st.members[0].streak, 2); assert.equal(st.total, 2); assert.notEqual(st.members[0].lastAt, yesterday);
+  await log('2030-01-01T00:00:00Z'); await log('2001-01-01T00:00:00Z');
+  st = await call({ action: 'state', ...A }); assert.equal(st.members[0].streak, 2);
+  assert.ok(st.feed.every((f: { at: string }) => Math.abs(Date.now() - Date.parse(f.at)) < 2 * 86400000));
+});
+
+test('grupos de oración: tope de grupos nuevos por conexión', async () => {
+  resetGroupsForTests();
+  const make = (ip: string) => groupsRoute(new Request('http://x/api/groups', { method: 'POST', headers: { 'x-forwarded-for': ip }, body: JSON.stringify({ action: 'create', name: 'G', memberName: 'M' }) }));
+  for (let i = 0; i < 10; i++) assert.equal((await make('1.1.1.1')).status, 200);
+  await assert.rejects(make('1.1.1.1'), /Demasiados/); assert.equal((await make('2.2.2.2')).status, 200);
+});
+
+test('grupos de oración: con Redis de Upstash, todo en pocas peticiones', async () => {
+  // Un Upstash de mentira que entiende las órdenes que usa Zarzu.
+  const kv = new Map<string, string>(), h = new Map<string, Map<string, string>>(), l = new Map<string, string[]>(); let requests = 0, commands = 0;
+  const H = (k: string) => h.get(k) ?? h.set(k, new Map()).get(k)!;
+  const run = ([c, k, ...a]: string[]): unknown => { commands++; switch (c) {
+    case 'GET': return kv.get(k) ?? null; case 'SET': if (a[1] === 'NX' && kv.has(k)) return null; kv.set(k, String(a[0])); return 'OK';
+    case 'INCR': { const n = Number(kv.get(k) ?? 0) + 1; kv.set(k, String(n)); return n; } case 'EXPIRE': return 1; case 'DEL': return kv.delete(k) ? 1 : 0;
+    case 'HGET': return H(k).get(a[0]) ?? null; case 'HSET': H(k).set(a[0], a[1]); return 1; case 'HDEL': return H(k).delete(a[0]) ? 1 : 0; case 'HGETALL': return [...H(k)].flat();
+    case 'HINCRBY': { const n = Number(H(k).get(a[0]) ?? 0) + Number(a[1]); H(k).set(a[0], String(n)); return n; }
+    case 'LPUSH': l.set(k, [a[0], ...(l.get(k) ?? [])]); return 1; case 'LTRIM': l.set(k, (l.get(k) ?? []).slice(0, Number(a[1]) + 1)); return 'OK'; case 'LRANGE': return (l.get(k) ?? []).slice(0, Number(a[1]) + 1);
+  } throw new Error(`orden ${c}`); };
+  const real = globalThis.fetch; process.env.KV_REST_API_URL = 'https://redis.test'; process.env.KV_REST_API_TOKEN = 't';
+  globalThis.fetch = (async (u: string, init: RequestInit) => { requests++; assert.equal(String(u), 'https://redis.test/pipeline'); return Response.json((JSON.parse(String(init.body)) as string[][]).map((c) => ({ result: run(c) }))); }) as typeof fetch;
+  try {
+    useRealStoreForTests();
+    const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+    const a = await call({ action: 'create', name: 'Familia', memberName: 'Santi' }), A = { code: a.group.code, member: a.me, secret: a.secret };
+    await call({ action: 'log', ...A, kind: 'rosary', label: 'Rosario', ref: 'r' });
+    requests = commands = 0;
+    const st = await call({ action: 'state', ...A });
+    assert.equal(st.total, 1); assert.equal(st.week.count, 1); assert.equal(st.members[0].lastLabel, 'Rosario'); assert.equal(st.feed.length, 2);
+    assert.equal(requests, 1); assert.equal(commands, 6);
+    await assert.rejects(call({ action: 'state', ...A, secret: 'mala' }), /No perteneces/);
+  } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; resetGroupsForTests(); }
+});
+
+test('Biblia: enlace al mismo capítulo en la versión oficial española', () => {
+  const books = JSON.parse(fs.readFileSync('public/data/books.json', 'utf8')).books as { code: string; name: string; chapters: number }[];
+  const url = (code: string, c: number) => officialUrl(books.find((b) => b.code === code)!, c).replace('https://www.conferenciaepiscopal.es/biblia/', '');
+  assert.equal(url('JHN', 3), 'juan/#cap3'); assert.equal(url('1CO', 13), '1-corintios/#cap13'); assert.equal(url('EZR', 1), 'esdras/#cap1'); assert.equal(url('SNG', 2), 'cantar-de-los-cantares/#cap2');
+  assert.equal(url('PSA', 22), 'salmos/#cap23%20(22)'); assert.equal(url('PSA', 9), 'salmos/#cap9'); assert.equal(url('PSA', 150), 'salmos/#cap150'); assert.equal(url('PSA', 115), 'salmos/#cap116%20(114-115)');
+  assert.equal(url('MAL', 4), 'malaquias/#cap3'); assert.equal(url('JUD', 1), 'judas/');
+  // Todos los libros caen en una página que existe en su web (lista comprobada en diciembre de 2026).
+  const pages = 'genesis exodo levitico numeros deuteronomio josue jueces rut 1-samuel 2-samuel 1-reyes 2-reyes 1-cronicas 2-cronicas esdras nehemias tobias judit ester 1-macabeos 2-macabeos job salmos proverbios eclesiastes cantar-de-los-cantares sabiduria eclesiastico isaias jeremias lamentaciones baruc ezequiel daniel oseas joel amos abdias jonas miqueas nahun habacuc sofonias ageo zacarias malaquias mateo marcos lucas juan hechos-de-los-apostoles romanos 1-corintios 2-corintios galatas efesios filipenses colosenses 1-tesalonicenses 2-tesalonicenses 1-timoteo 2-timoteo tito filemon hebreos santiago 1-pedro 2-pedro juan-cartas-1-3 judas apocalipsis'.split(' ');
+  for (const b of books) assert.ok(pages.includes(url(b.code, 1).split('/')[0]), b.name);
+});
+
+test('almacenamiento: si se llena, se borran las copias y se guarda lo del usuario', () => {
+  const m = new Map<string, string>(); let cap = 60;
+  const ls = new Proxy({ getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => { m.delete(k); }, setItem: (k: string, v: string) => { const size = [...m].reduce((n, [a, b]) => n + (a === k ? 0 : b.length), 0) + v.length; if (size > cap) throw new Error('QuotaExceededError'); m.set(k, v); } }, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true });
+  try {
+    m.set('zarzu.c.news', 'x'.repeat(50)); assert.equal(store('zarzu.v2', 'y'.repeat(40)), true); assert.equal(m.has('zarzu.c.news'), false); assert.equal(m.get('zarzu.v2')!.length, 40);
+    cap = 1000; const now = Date.now(); m.set('zarzu.c.lit.a', JSON.stringify({ at: now - 20 * 86400000 })); m.set('zarzu.c.lit.b', JSON.stringify({ at: now })); m.set('zarzu.c.roto', '{');
+    pruneCaches(now); assert.deepEqual([...m.keys()].sort(), ['zarzu.c.lit.b', 'zarzu.v2']);
+  } finally { if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete (globalThis as Record<string, unknown>).localStorage; }
+});

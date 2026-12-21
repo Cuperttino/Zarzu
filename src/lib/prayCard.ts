@@ -49,9 +49,9 @@ export async function drawPrayCard(c: HTMLCanvasElement, o: PrayOptions) {
   const x = c.getContext('2d')!; x.clearRect(0, 0, W, H);
   const p = paint(x, o.design); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   let y = p.top;
-  x.font = `800 34px ${SANS}`; x.fillStyle = p.soft; x.fillText('HOY REZO POR TI', W / 2, y); y += 30;
+  x.font = `800 34px ${SANS}`; x.fillStyle = p.soft; x.fillText(o.to.trim() ? 'HOY REZO POR TI' : 'HOY REZO', W / 2, y); y += 30;
   let ts = 130; x.font = `900 ${ts}px ${SANS}`;
-  const name = o.to.trim() || 'ti';
+  const name = o.to.trim() || 'por ti';
   while (x.measureText(name).width > W - 180 && ts > 60) { ts -= 4; x.font = `900 ${ts}px ${SANS}`; }
   y += ts * .9; x.fillStyle = p.ink; x.fillText(name, W / 2, y);
   if (o.why?.trim()) { y += 62; x.font = `italic 400 42px ${SERIF}`; x.fillStyle = p.soft; for (const l of wrap(x, o.why.trim(), W - 220).slice(0, 2)) { x.fillText(l, W / 2, y); y += 50; } y -= 50; }

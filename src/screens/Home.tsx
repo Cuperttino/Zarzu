@@ -1,27 +1,24 @@
 import { CountdownStrip, MyParishCard, PopeIntention, SaintCongrats } from './Extras.tsx';
 import { useEffect, useState } from 'react';
 import { GodSpeaksEntry } from './GodSpeaks.tsx';
-import { AdventCard, NovenaCard } from './Advent.tsx';
+import { AdventCard, NovenaCard } from '../components/AdventCards.tsx';
 import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
-import { GroupsHomeCard } from './Groups.tsx';
-import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, Wordmark } from '../components/ui.tsx';
+import { GroupsHomeCard } from '../components/GroupCard.tsx';
+import { AccentPicker, FavoriteButton, Icon, Input, Link, List, Mark, Ribbon, Row, ShareButton, ThemeToggle, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, upcoming, type LitDay } from '../lib/calendar.ts';
-import { longDate, parse, shortDate, today } from '../lib/dates.ts';
+import { longDate, parse, shortDate, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
 import { hash, type Verse } from '../lib/verses.ts';
 import { navigate, useCached, usePromise } from '../lib/app.ts';
 import { config, rest, authAvailable } from '../lib/supabase.ts';
-import { MARTYROLOGY, findBio } from '../data/saints.ts';
-import { DAILY_MESSAGES, MORNING_REFLECTIONS, VERSE_REFLECTIONS } from '../data/reflections.ts';
+import { findBio } from '../data/saints.ts';
+import { DAILY_MESSAGES, MORNING_REFLECTIONS } from '../data/reflections.ts';
 import { mysteriesOfDay, MYSTERIES } from '../data/prayers.ts';
 import { GospelTeaser, useGospel } from './Liturgy.tsx';
-import { NewsCard, type NewsResult } from './Discover.tsx';
-import { streakOf } from './Profile.tsx';
+import { NewsCard, type NewsResult } from '../components/NewsCard.tsx';
+import { greeting, reflectionFor, saintOfDay } from '../lib/daily.ts';
 
-export const greeting = (h = new Date().getHours()) => (h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches');
-export const saintOfDay = (d: string, l: LitDay = litDay(d)) => l.saint ?? (MARTYROLOGY[+d.slice(5, 7) - 1]?.[+d.slice(8) - 1] || null);
-export const reflectionFor = (v: Verse) => { const list = VERSE_REFLECTIONS[v.theme] ?? VERSE_REFLECTIONS.confianza; return list[hash(v.id) % list.length]; };
 
 function useDaily(d: string) {
   const editorial = usePromise(async () => {
@@ -53,7 +50,8 @@ export function Home() {
   const streak = streakOf(new Set(activity.map((a) => a.day)));
   const done = activity.some((a) => a.ref === `dia-${d}`);
 
-  return <div className={`mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16 lg:max-w-6xl lg:px-12 ${intro ? '' : 'calm'}`}>
+  useTitle('');
+  return <main className={`mx-auto w-full max-w-2xl px-5 pb-28 md:px-8 md:pb-16 lg:max-w-6xl lg:px-12 ${intro ? '' : 'calm'}`}>
     <header className="safe-t flex min-h-12 items-center justify-between">
       <Wordmark className="md:invisible" />
       <div className="flex items-center gap-2"><ThemeToggle />
@@ -143,7 +141,7 @@ export function Home() {
     <p className="mt-16 flex items-center justify-center gap-2 text-center text-[13px] font-medium text-muted"><Icon name="pray" size={14} />Alabado sea Jesucristo</p>
 
     {stories && v && <DayStories date={d} verse={v} msg={msg} morning={morning} saint={saint} lit={lit} done={done} onClose={() => setStories(false)} />}
-  </div>;
+  </main>;
 }
 
 /** «Tu día»: pantallas de letra grande. Toca a la derecha para avanzar y a la izquierda para volver. */
