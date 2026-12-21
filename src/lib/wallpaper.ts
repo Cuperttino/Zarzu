@@ -10,7 +10,7 @@ export const WALL_DESIGNS: { id: WallDesign; label: string }[] = [
 export const WALL_SIZE: Record<WallDevice, { w: number; h: number }> = { movil: { w: 1290, h: 2796 }, tablet: { w: 2048, h: 2732 }, historia: { w: 1080, h: 1920 } };
 export interface WallOptions { device: WallDevice; design: WallDesign; text: string; reference: string; litColor: LitColor }
 
-const SERIF = 'Newsreader, Georgia, serif', SANS = 'Archivo, Arial, sans-serif';
+const SERIF = 'Literata, Georgia, serif', SANS = 'Unbounded, Arial, sans-serif';
 const LIT: Record<string, { bg: [string, string]; ink: string; soft: string; accent: string }> = {
   morado: { bg: ['#3b1a63', '#20103a'], ink: '#ffffff', soft: '#d9c9f2', accent: '#e7c46e' },
   rosa: { bg: ['#c2557f', '#8c2f57'], ink: '#ffffff', soft: '#ffe0ec', accent: '#fff0b8' },
@@ -64,7 +64,7 @@ function paint(x: CanvasRenderingContext2D, W: number, H: number, o: WallOptions
 
 /** Dibuja el fondo en el lienzo (a tamaño real). */
 export async function drawWallpaper(c: HTMLCanvasElement, o: WallOptions) {
-  await Promise.all([document.fonts.load(`italic 400 80px ${SERIF}`), document.fonts.load(`900 40px ${SANS}`)]).catch(() => {});
+  await Promise.all([document.fonts.load(`italic 400 80px ${SERIF}`), document.fonts.load(`800 40px ${SANS}`)]).catch(() => {});
   const { w: W, h: H } = WALL_SIZE[o.device]; c.width = W; c.height = H;
   const x = c.getContext('2d')!, p = paint(x, W, H, o), u = W / (o.device === 'historia' ? 1080 : 1290);
   // Zona libre: debajo del reloj (que en el móvil llega a un tercio de la pantalla) y encima de los botones.
@@ -83,7 +83,7 @@ export async function drawWallpaper(c: HTMLCanvasElement, o: WallOptions) {
   for (const l of lines) { x.fillText(l, W / 2, y); y += size * 1.28; }
   x.shadowBlur = 0;
   x.fillStyle = p.accent; x.fillRect(W / 2 - 40 * u, y + 6 * u, 80 * u, 5 * u);
-  x.font = `900 ${42 * u}px ${SANS}`; x.fillStyle = p.accent; x.fillText(o.reference.toUpperCase(), W / 2, y + 90 * u);
+  x.font = `800 ${42 * u}px ${SANS}`; x.fillStyle = p.accent; x.fillText(o.reference.toUpperCase(), W / 2, y + 90 * u);
   if (story) { x.font = `800 ${30 * u}px ${SANS}`; x.fillStyle = p.soft; x.globalAlpha = .8; x.fillText('ZARZU', W / 2, H * .8 + 40 * u); x.globalAlpha = 1; }
 }
 

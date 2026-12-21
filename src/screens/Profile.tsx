@@ -26,29 +26,42 @@ function CountUp({ value, className }: { value: number; className?: string }) {
 
 export function ProfileHome() {
   const s = useSession(), name = useStore((x) => x.name), place = useStore((x) => x.place), act = useStore((x) => x.activity), favs = useStore((x) => x.favorites), mySaint = useStore((x) => x.mySaint), admin = useAdmin(s?.user.id);
-  const streak = useMemo(() => streakOf(new Set(act.map((a) => a.day))), [act]);
-  return <Page title={name || "Perfil"} right={<ThemeToggle />}>
-    <ProfileSubtitle email={s?.user.email} />
-    <div className="mt-6 flex items-center gap-4 rounded-2xl border border-line p-4"><span className={`grid size-14 shrink-0 place-items-center rounded-2xl ${streak ? 'bg-tile-sol text-flame' : 'bg-surface text-muted'}`}><Icon name='flame' fill={streak > 0} size={30} className={streak ? 'medal-in' : ''} /></span><span><CountUp value={streak} className="tabular block text-[2.4rem] font-semibold leading-none tracking-[-.04em]" /><span className="mt-1 block text-[13.5px] text-muted">{streak === 1 ? 'día de racha' : 'días de racha'}</span></span></div>
-    {place && <p className="mt-3 flex items-center gap-1 text-[13.5px] text-muted"><Icon name="pin" size={14} />{place.name}</p>}
-    {!s && authAvailable() && <Link to="/perfil/entrar" className="mt-4 block"><Button className="w-full">Entrar o crear cuenta</Button></Link>}
-    {!s && <PuterCard />}
-    <List className="mt-6">
-      <Row icon="heart" to="/perfil/favoritos" title="Favoritos" detail={favs.length === 1 ? '1 guardado' : `${favs.length} guardados`} />
-      <Row icon="pen" to="/perfil/diario" title="Mi diario" detail="Solo lo ves tú" />
-      <PassportRow />
-      <Row icon="user" to="/grupos" title="Grupos de oración" detail="Reza con tus amigos" />
-      <Row icon="image" to="/biblia/fondo" title="Fondo de pantalla" detail="Un versículo en tu pantalla de bloqueo" />
-      <Row icon="saint" to="/perfil/santo" title="Tu santo" detail={mySaint ? mySaint.name : 'Elige tu santo'} />
-      <Row icon="star" to="/perfil/insignias" title="Insignias" detail={`${earned(progressOf(act)).length} de ${BADGES.length} conseguidas`} />
-      <Row icon="flame" to="/perfil/estadisticas" title="Estadísticas" detail="Tu lectura y tu oración" />
-      <Row icon="book" to="/perfil/historial" title="Historial" detail="Lecturas y oraciones" />
-      <Row icon="bell" to="/perfil/ajustes" title="Ajustes" detail="Apariencia, recordatorios y datos" />
-      <OfflineCard />
-      <Row icon="shield" to="/privacidad" title="Privacidad y fuentes" />
-      {admin.data && <Row icon="text" to="/perfil/admin" title="Administración" detail="Horarios confirmados y contenido" />}
-    </List>
-    {s && <div className="mt-6"><Button kind="ghost" className="w-full" onClick={() => void signOut()}>Cerrar sesión</Button></div>}
+  const days = useMemo(() => new Set(act.map((a) => a.day)), [act]), streak = useMemo(() => streakOf(days), [days]), won = earned(progressOf(act)).length;
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
+  return <Page wide title={name || 'Yo'} right={<ThemeToggle />}>
+    <div className="lg:grid lg:grid-cols-2 lg:gap-x-12"><div>
+      <div className="feature rounded-3xl p-6">
+        <div className="flex items-end justify-between gap-3"><span><CountUp value={streak} className="display tabular block text-[4rem]" /><span className="mt-1 block text-[16px] font-medium text-on-deep-2">{streak === 1 ? 'día de racha' : 'días de racha'}</span></span><Icon name="flame" fill={streak > 0} size={72} className={streak ? 'medal-in text-flame' : 'text-on-deep-2'} /></div>
+        <ol className="mt-5 grid grid-cols-7 gap-1.5" aria-label="Últimos siete días">{week.map((w) => <li key={w} className="flex flex-col items-center gap-1.5 text-[12.5px] font-medium text-on-deep-2"><span className={`aspect-square w-full max-w-10 rounded-[50%_50%_50%_22%] ${days.has(w) ? 'bg-sun' : 'bg-deep-2'}`} />{'DLMXJVS'[parse(w).getDay()]}<span className="sr-only">{days.has(w) ? 'rezado' : 'sin rezar'}</span></li>)}</ol>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">{[['/perfil/insignias', won, 'Insignias'], ['/perfil/favoritos', favs.length, 'Favoritos'], ['/perfil/estadisticas', days.size, days.size === 1 ? 'Día en total' : 'Días en total']].map(([to, n, l]) => <Link key={l} to={to as string} className="press tile rounded-2xl p-3.5"><b className="display tabular block text-[1.6rem]">{n}</b><span className="mt-1 block text-[13px] font-medium text-muted">{l}</span></Link>)}</div>
+      <div className="mt-5"><ProfileSubtitle email={s?.user.email} /></div>
+      {place && <p className="mt-2 flex items-center gap-1 text-[14px] text-muted"><Icon name="pin" size={16} />{place.name}</p>}
+      {!s && authAvailable() && <Link to="/perfil/entrar" className="mt-4 block"><Button className="w-full">Entrar o crear cuenta</Button></Link>}
+      {!s && <PuterCard />}
+    </div><div>
+      <List title="Lo mío" className="mt-10 lg:mt-0">
+        <Row icon="pen" area="rezar" to="/perfil/diario" title="Mi diario" detail="Solo lo ves tú" />
+        <Row icon="heart" area="hoy" to="/perfil/favoritos" title="Favoritos" detail={favs.length === 1 ? '1 guardado' : `${favs.length} guardados`} />
+        <PassportRow />
+        <Row icon="users" area="biblia" to="/grupos" title="Grupos de oración" detail="Reza con tus amigos" />
+        <Row icon="saint" area="iglesia" to="/perfil/santo" title="Tu santo" detail={mySaint ? mySaint.name : 'Elige tu santo'} />
+        <Row icon="image" area="biblia" to="/biblia/fondo" title="Fondo de pantalla" detail="Un versículo en tu pantalla de bloqueo" />
+      </List>
+      <List title="Mi camino" className="mt-10">
+        <Row icon="medal" area="yo" to="/perfil/insignias" title="Insignias" detail={`${won} de ${BADGES.length} conseguidas`} />
+        <Row icon="chart" area="iglesia" to="/perfil/estadisticas" title="Estadísticas" detail="Tu lectura y tu oración" />
+        <Row icon="history" area="rezar" to="/perfil/historial" title="Historial" detail="Lecturas y oraciones" />
+      </List>
+      <List title="La app" className="mt-10">
+        <Row icon="gear" to="/perfil/ajustes" title="Ajustes" detail="Apariencia, recordatorios y datos" />
+        <OfflineCard />
+        <Row icon="star" to="/perfil/novedades" title="Novedades" detail="Lo último que hemos añadido" />
+        <Row icon="shield" to="/privacidad" title="Privacidad y fuentes" />
+        {admin.data && <Row icon="text" to="/perfil/admin" title="Administración" detail="Horarios confirmados y contenido" />}
+      </List>
+      {s && <div className="mt-6"><Button kind="ghost" className="w-full" onClick={() => void signOut()}>Cerrar sesión</Button></div>}
+    </div></div>
   </Page>;
 }
 
@@ -63,12 +76,12 @@ function PuterCard() {
   const c = useCloud(), [busy, setBusy] = useState(false), [, tick] = useState(0);
   useEffect(() => { void loadPuter(); const i = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(i); }, []);
   const state = c.status === 'syncing' ? 'Sincronizando…' : c.status === 'offline' ? 'Sin conexión. Se sincronizará al volver.' : c.status === 'error' ? 'No se ha podido sincronizar. Lo intentaré más tarde.' : c.status === 'relogin' ? 'Tu sesión de Puter ha caducado.' : c.last ? `Última sincronización ${ago(c.last)}` : '';
-  return <section aria-labelledby="nube" className="mt-5 rounded-2xl border border-line p-4">
+  return <section aria-labelledby="nube" className="mt-5 rounded-2xl bg-surface p-4">
     <h2 id="nube" className="flex items-center gap-2 text-[15px] font-semibold"><Icon name="globe" size={18} />{c.user ? 'Sincronizado en la nube' : 'Tus datos en todos tus dispositivos'}</h2>
     {!c.user ? <>
       <p className="mt-1.5 text-[14px] leading-snug text-muted">Entra con tu cuenta de Puter y tendrás tus favoritos, tu diario, tu racha, tu historial y tus ajustes en el móvil, la tablet y el ordenador. Lo que ya tienes aquí no se pierde.</p>
       <Button className="mt-3 w-full" disabled={busy || c.status === 'loading'} onClick={async () => { setBusy(true); await connectPuter(); setBusy(false); }}>{busy ? 'Conectando…' : c.status === 'loading' ? 'Cargando…' : 'Conectar con Puter'}</Button>
-      {c.status === 'unavailable' && <p className="mt-2 text-[13.5px] text-danger">No se ha podido cargar Puter. Revisa la conexión y vuelve a abrir Perfil.</p>}
+      {c.status === 'unavailable' && <p className="mt-2 text-[13.5px] text-danger">No se ha podido cargar Puter. Revisa la conexión y vuelve a abrir Yo.</p>}
     </> : <>
       <p className="mt-1.5 text-[14px] leading-snug text-muted">Cuenta de Puter: <b className="font-semibold text-ink">{c.user}</b>. {state}</p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -134,7 +147,7 @@ export function SettingsScreen() {
   useEffect(() => { if (new URLSearchParams(location.search).get('tour')) setState({ tourPending: true }); }, []);
   return <Page title="Ajustes" back="/perfil">
     <div className="mb-6 grid gap-2.5 sm:grid-cols-2">
-      <button onClick={() => setState({ tourPending: true })} className="brut press flex items-center gap-3 rounded-2xl bg-pop-soft p-4 text-left"><Icon name="compass" size={24} className="text-gold" /><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Tour por la app</b><span className="text-[13px] text-muted">Todo lo que tiene Zarzu, en un minuto</span></span></button>
+      <button onClick={() => setState({ tourPending: true })} className="press flex items-center gap-3 rounded-2xl bg-area p-4 text-tinta [&_*]:!text-tinta text-left"><Icon name="compass" size={24} className="text-gold" /><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Tour por la app</b><span className="text-[13px] text-muted">Todo lo que tiene Zarzu, en un minuto</span></span></button>
       <Link to="/perfil/novedades" className="brut press flex items-center gap-3 rounded-2xl bg-paper p-4"><Icon name="star" size={24} className="text-gold" /><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Novedades</b><span className="text-[13px] text-muted">Lo último que hemos añadido</span></span><Icon name="chevron" size={16} /></Link>
     </div>
     <label className="block"><span className="text-[13px] font-medium text-muted">Tu nombre, para el saludo</span><Input className="mt-1" value={name} maxLength={40} onChange={(e) => saveProfile({ name: e.target.value })} /></label>
@@ -159,16 +172,16 @@ export function SettingsScreen() {
       <ul className="list mt-4">{n.reminders.map((r) => <li key={r.id} className="flex items-center gap-3 px-4 py-3">
         <input id={`r-${r.id}`} type="checkbox" checked={r.enabled} onChange={(e) => setReminder(r.id, { enabled: e.target.checked })} className="size-5 accent-[var(--pop)]" />
         <label htmlFor={`r-${r.id}`} className="min-w-0 flex-1"><span className="block text-[15px] font-medium">{LABEL[r.id][0]}</span><span className="text-[13px] text-muted">{LABEL[r.id][1]}</span></label>
-        <input type="time" aria-label={`Hora de ${LABEL[r.id][0]}`} value={r.time} onChange={(e) => setReminder(r.id, { time: e.target.value })} className="tabular rounded-lg border border-line bg-paper px-2 py-1.5 text-ink" />
+        <input type="time" aria-label={`Hora de ${LABEL[r.id][0]}`} value={r.time} onChange={(e) => setReminder(r.id, { time: e.target.value })} className="rounded-xl bg-surface px-2.5 py-2 font-medium text-ink" />
       </li>)}</ul>
       {!config().pushPublicKey && <CalendarReminders reminders={n.reminders} name={name} />}
     </Section>
     {place && <Section title="Localidad favorita"><div className="flex items-center justify-between gap-2"><span>{place.name}</span><Button kind="ghost" onClick={() => saveProfile({ place: null })}>Quitar</Button></div></Section>}
-    <Section title="Tus datos">
+    <Section title="Tus datos"><div className="flex flex-wrap gap-2">
       <Button kind="ghost" onClick={() => { const blob = new Blob([localStorage.getItem('zarzu.v2') ?? '{}'], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mis-datos-zarzu.json'; a.click(); }}>Descargar mis datos</Button>
-      {!session && <Button kind="ghost" className="ml-2" onClick={() => { if (confirm('¿Borrar todos los datos de este dispositivo?')) { localStorage.clear(); location.href = location.pathname; } }}>Borrar datos</Button>}
-      {session && <Button kind="ghost" className="ml-2 !text-danger" onClick={async () => { if (!confirm('¿Borrar tu cuenta y todos sus datos? No se puede deshacer.')) return; try { await rest('rpc/delete_my_account', { method: 'POST', body: {} }); await deleteLocalSession(); localStorage.clear(); location.href = '/'; } catch { setMsg('No se ha podido borrar la cuenta. Vuelve a intentarlo con conexión.'); } }}>Borrar mi cuenta</Button>}
-    </Section>
+      {!session && <Button kind="ghost" onClick={() => { if (confirm('¿Borrar todos los datos de este dispositivo?')) { localStorage.clear(); location.href = location.pathname; } }}>Borrar datos</Button>}
+      {session && <Button kind="ghost" className="!text-danger" onClick={async () => { if (!confirm('¿Borrar tu cuenta y todos sus datos? No se puede deshacer.')) return; try { await rest('rpc/delete_my_account', { method: 'POST', body: {} }); await deleteLocalSession(); localStorage.clear(); location.href = '/'; } catch { setMsg('No se ha podido borrar la cuenta. Vuelve a intentarlo con conexión.'); } }}>Borrar mi cuenta</Button>}
+    </div></Section>
   </Page>;
 }
 
@@ -191,9 +204,9 @@ export function StatsScreen() {
   const weeks = Array.from({ length: 12 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   const stats: [string, number][] = [['Días de racha', streakOf(days)], ['Días activos', days.size], ['Evangelios leídos', count('gospel')], ['Capítulos de la Biblia', count('reading')], ['Rosarios terminados', count('rosary')], ['Oraciones', count('prayer')], ['Versículos recibidos', new Set(verses.map((v) => v.id)).size]];
   return <Page title="Estadísticas" back="/perfil">
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">{stats.map(([l, v], i) => <div key={l} className={`flex flex-col-reverse bg-paper p-4 ${i === 0 ? 'col-span-2' : ''}`}><dt className="mt-1.5 text-[13.5px] leading-tight text-muted">{l}</dt><dd><CountUp value={v} className={`tabular block font-semibold leading-none tracking-[-.04em] ${i === 0 ? 'text-[2.8rem] text-gold' : 'text-[2rem]'}`} /></dd></div>)}</dl>
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{stats.map(([l, v], i) => <div key={l} className={`flex flex-col-reverse justify-end rounded-2xl p-4 ${i === 0 ? 'col-span-2 bg-area text-tinta [&_dt]:text-tinta' : 'bg-surface'}`}><dt className="mt-1.5 text-[13.5px] leading-tight text-muted">{l}</dt><dd><CountUp value={v} className={`tabular block display ${i === 0 ? 'text-[2.6rem]' : 'text-[1.6rem]'}`} /></dd></div>)}</dl>
     <Section title="Últimas doce semanas">
-      <div className="flex gap-1" role="img" aria-label={`${days.size} días activos en total`}>{weeks.map((w, i) => <div key={i} className="flex flex-1 flex-col gap-1">{w.map((d, j) => <span key={d} title={shortDate(d)} style={{ animationDelay: `${(i + j) * 22}ms` }} className={`cell-in aspect-square rounded-[4px] ${d > t ? 'bg-transparent' : days.has(d) ? 'bg-pop' : 'bg-surface'} ${d === t ? 'ring-1 ring-ink/40 ring-offset-1 ring-offset-paper' : ''}`} />)}</div>)}</div>
+      <div className="flex gap-1" role="img" aria-label={`${days.size} días activos en total`}>{weeks.map((w, i) => <div key={i} className="flex flex-1 flex-col gap-1">{w.map((d, j) => <span key={d} title={shortDate(d)} style={{ animationDelay: `${(i + j) * 22}ms` }} className={`cell-in aspect-square rounded-[50%_50%_50%_22%] ${d > t ? 'bg-transparent' : days.has(d) ? 'bg-area' : 'bg-surface'} ${d === t ? 'ring-1 ring-ink/40 ring-offset-1 ring-offset-paper' : ''}`} />)}</div>)}</div>
       <p className="mt-3 text-[13.5px] text-muted">Cada casilla es un día; las de color son días en los que leíste o rezaste. Sin puntuaciones: esto es solo para ti.</p>
     </Section>
   </Page>;
@@ -206,8 +219,8 @@ export function HistoryScreen() {
     {!list.length && <p className="py-6 text-center text-[15px] text-muted">Aún no hay nada aquí.</p>}</Page>;
 }
 export const PrivacyScreen = () => <Page title="Privacidad y fuentes" back="/perfil"><div className="space-y-5 text-[15px] leading-relaxed">
-  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Zarzu no te pide cuenta ni lleva publicidad. Tus favoritos, tu diario, tus exámenes y tu historial se guardan en tu dispositivo.</p><p className="mt-2"><b>Si entras en un grupo de oración</b>, el nombre que pongas, lo que rezas o lees desde ese momento (el título, la hora y cuántas veces) y los ánimos se guardan en la base de datos de Zarzu (Upstash), para que los vean las personas de ese grupo. Tu diario y tus exámenes de conciencia nunca se comparten. Puedes ocultar qué capítulos lees, y al salir del grupo se borra tu ficha; lo que ya salió en «Lo último» desaparece cuando lo van sustituyendo cosas nuevas.</p><p className="mt-2">Si conectas tu cuenta de Puter, tus datos de Zarzu (también el diario) se guardan en el espacio privado de la app dentro de tu cuenta de Puter, para tenerlos en todos tus dispositivos. Solo se puede acceder a ellos con tu cuenta. Puedes desconectarla cuando quieras desde Perfil.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
-  <div><h2 className="text-[1.1rem] font-semibold">Fuentes</h2><ul className="mt-1 list-disc space-y-1 pl-5"><li>Biblia: traducción de Mons. Juan Straubinger (Biblia Platense), con «el Señor» en lugar de «Yahvé», como en la liturgia. Texto digital de CrossWire Bible Society.</li><li>Lecturas del día: Evangelio del día (evangelizo.org), con enlace a su web.</li><li>Calendario: calculado en la app según las normas litúrgicas, con el propio de España.</li><li>Noticias: Vatican News, Conferencia Episcopal Española, Alfa y Omega, Vida Nueva y la Archidiócesis de Sevilla. Siempre enlazan al medio original.</li><li>Mapa y templos: © colaboradores de OpenStreetMap (ODbL), Overpass y Nominatim.</li><li>Horarios de misas: misas.org.</li><li>Biografías ampliadas: Wikipedia (CC BY-SA) y Wikimedia Commons.</li></ul></div>
+  <div><h2 className="text-[1.1rem] font-semibold">Tus datos</h2><p className="mt-1">Zarzu no te pide cuenta ni lleva publicidad. Tus favoritos, tu diario, tus exámenes y tu historial se guardan en tu dispositivo.</p><p className="mt-2"><b>Si entras en un grupo de oración</b>, el nombre que pongas, lo que rezas o lees desde ese momento (el título, la hora y cuántas veces) y los ánimos se guardan en la base de datos de Zarzu (Upstash), para que los vean las personas de ese grupo. Tu diario y tus exámenes de conciencia nunca se comparten. Puedes ocultar qué capítulos lees, y al salir del grupo se borra tu ficha; lo que ya salió en «Lo último» desaparece cuando lo van sustituyendo cosas nuevas.</p><p className="mt-2">Si conectas tu cuenta de Puter, tus datos de Zarzu (también el diario) se guardan en el espacio privado de la app dentro de tu cuenta de Puter, para tenerlos en todos tus dispositivos. Solo se puede acceder a ellos con tu cuenta. Puedes desconectarla cuando quieras desde Yo.</p><p className="mt-2">Tu ubicación solo se usa cuando pulsas el botón y no se guarda.</p></div>
+  <div><h2 className="text-[1.1rem] font-semibold">Fuentes</h2><ul className="mt-1 list-disc space-y-1 pl-5"><li>Biblia: traducción de Mons. Juan Straubinger (Biblia Platense), con «el Señor» en lugar de «Yahvé», como en la liturgia. Texto digital de CrossWire Bible Society.</li><li>Lecturas del día: Evangelio del día (evangelizo.org), con enlace a su web.</li><li>Calendario: calculado en la app según las normas litúrgicas, con el propio de España.</li><li>Noticias: Vatican News, Conferencia Episcopal Española, Alfa y Omega, Vida Nueva y la Archidiócesis de Sevilla. Siempre enlazan al medio original.</li><li>Mapa y templos: © colaboradores de OpenStreetMap (ODbL), Overpass y Nominatim.</li><li>Horarios de misas: misas.org.</li><li>Biografías ampliadas: Wikipedia (CC BY-SA) y Wikimedia Commons.</li><li>Iconos: Phosphor (MIT). Letras: Unbounded, Onest y Literata (licencia OFL).</li></ul></div>
   <div><h2 className="text-[1.1rem] font-semibold">Contenido</h2><p className="mt-1">Las reflexiones y mensajes diarios son textos propios de la app. La app no usa inteligencia artificial. Nada de esto sustituye a la enseñanza de la Iglesia ni al consejo de un sacerdote.</p></div>
 </div></Page>;
 
@@ -229,8 +242,8 @@ function SchedAdmin() {
     <p className="text-sm text-muted">Solo publica horarios comprobados en la web de la parroquia o de la diócesis. La fuente y la fecha son obligatorias.</p>
     <Input required pattern="(node|way|relation)/[0-9]+" value={f.osm_ref} onChange={set('osm_ref')} placeholder="Referencia OSM, como way/123456" aria-label="Referencia OSM" />
     <Input required value={f.church_name} onChange={set('church_name')} placeholder="Nombre del templo" aria-label="Nombre del templo" />
-    <select aria-label="Tipo" value={f.kind} onChange={set('kind')} className="min-h-12 w-full rounded-xl border border-line bg-paper px-3 text-ink"><option value="mass">Misas</option><option value="confession">Confesiones</option><option value="opening">Apertura</option></select>
-    <textarea required rows={3} value={f.schedule} onChange={set('schedule')} placeholder={'Horario, tal como aparece en la fuente'} aria-label="Horario" className="w-full rounded-xl border border-line bg-paper p-3 text-[16px] text-ink" />
+    <select aria-label="Tipo" value={f.kind} onChange={set('kind')} className="min-h-12 w-full rounded-xl bg-surface px-3 text-ink"><option value="mass">Misas</option><option value="confession">Confesiones</option><option value="opening">Apertura</option></select>
+    <textarea required rows={3} value={f.schedule} onChange={set('schedule')} placeholder={'Horario, tal como aparece en la fuente'} aria-label="Horario" className="w-full rounded-xl bg-surface p-3 text-[16px] text-ink" />
     <Input required type="url" value={f.source_url} onChange={set('source_url')} placeholder="Enlace a la fuente" aria-label="Enlace a la fuente" />
     <Input value={f.source_name} onChange={set('source_name')} placeholder="Nombre de la fuente" aria-label="Nombre de la fuente" />
     <label className="block text-sm text-muted">Fecha de comprobación<Input required type="date" value={f.checked_on} onChange={set('checked_on')} className="mt-1" /></label>
@@ -255,11 +268,11 @@ function ReportsAdmin() {
 }
 function ReportItem({ r, onDone }: { r: Report; onDone: (p: { schedule: string; source: string; sourceName: string } | null) => void }) {
   const [schedule, setSchedule] = useState(r.schedule), [source, setSource] = useState(r.source_url ?? ''), [sourceName, setSourceName] = useState('');
-  return <li className="rounded-2xl border border-line p-4">
+  return <li className="rounded-2xl bg-surface p-4">
     <p className="font-semibold">{r.church_name}</p><p className="text-xs text-muted">{r.osm_ref}. Enviado el {r.created_at.slice(0, 10)}</p>
     {r.note && <p className="mt-1 text-sm">Nota: {r.note}</p>}
     <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); onDone({ schedule, source, sourceName }); }}>
-      <textarea required rows={3} value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label="Horario" className="w-full rounded-xl border border-line bg-paper p-3 text-[16px] text-ink" />
+      <textarea required rows={3} value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label="Horario" className="w-full rounded-xl bg-surface p-3 text-[16px] text-ink" />
       <Input required type="url" value={source} onChange={(e) => setSource(e.target.value)} placeholder="Enlace con el que lo has comprobado" aria-label="Fuente" />
       <Input value={sourceName} onChange={(e) => setSourceName(e.target.value)} placeholder="Nombre de la fuente (web de la parroquia, diócesis…)" aria-label="Nombre de la fuente" />
       <div className="flex gap-2"><Button className="flex-1">Publicar como confirmado</Button><Button type="button" kind="ghost" onClick={() => onDone(null)}>Descartar</Button></div>
@@ -273,8 +286,8 @@ function ContentAdmin() {
   const K: Record<string, string> = { daily_message: 'Mensaje del día', morning_reflection: 'Reflexión de la mañana', announcement: 'Aviso destacado' };
   return <><form className="mt-4 space-y-2" onSubmit={async (e) => { e.preventDefault(); setErr(''); try { await rest('content_items', { method: 'POST', prefer: 'return=minimal', body: { ...f, updated_by: getSession()!.user.id } }); setF(empty); setN(n + 1); } catch (x) { setErr((x as Error).message); } }}>
     <p className="text-sm text-muted">Sustituye el contenido automático del inicio en la fecha indicada.</p>
-    <select aria-label="Tipo" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="min-h-12 w-full rounded-xl border border-line bg-paper px-3 text-ink">{Object.entries(K).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <textarea required rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Texto" aria-label="Texto" className="w-full rounded-xl border border-line bg-paper p-3 text-[16px] text-ink" />
+    <select aria-label="Tipo" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="min-h-12 w-full rounded-xl bg-surface px-3 text-ink">{Object.entries(K).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <textarea required rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Texto" aria-label="Texto" className="w-full rounded-xl bg-surface p-3 text-[16px] text-ink" />
     <Input required type="date" aria-label="Fecha de publicación" value={f.publish_on} onChange={(e) => setF({ ...f, publish_on: e.target.value })} />
     {err && <Notice tone="error">{err}</Notice>}<Button className="w-full">Publicar</Button></form>
     <ul className="mt-5">{list.data?.map((x) => <li key={x.id} className="flex items-start gap-2 border-b border-line py-3"><span className="min-w-0 flex-1"><span className="text-sm text-gold">{K[x.kind]}. {fullDate(x.publish_on)}</span><span className="mt-1 block line-clamp-3 text-sm">{x.body}</span></span><button aria-label="Borrar" className="grid size-11 place-items-center text-muted" onClick={async () => { await rest(`content_items?id=eq.${x.id}`, { method: 'DELETE' }); setN(n + 1); }}><Icon name="trash" size={18} /></button></li>)}</ul></>;
@@ -290,5 +303,5 @@ void config;
 
 function PassportRow() {
   const n = useStore((s) => Object.values(s.pasaporte ?? {}).filter((v) => !v.removed).length);
-  return <Row icon="passport" to="/perfil/pasaporte" title="Pasaporte de iglesias" detail={n ? `${n} ${n === 1 ? 'sello' : 'sellos'}` : 'Sella las iglesias que visitas'} />;
+  return <Row icon="stamp" area="yo" to="/perfil/pasaporte" title="Pasaporte de iglesias" detail={n ? `${n} ${n === 1 ? 'sello' : 'sellos'}` : 'Sella las iglesias que visitas'} />;
 }

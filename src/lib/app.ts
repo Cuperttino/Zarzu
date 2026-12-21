@@ -6,6 +6,8 @@ import { getState, saveProfile, type Reminder } from './store.ts';
 import { remindersIcs } from './reminders.ts';
 import { token, getSession } from './supabase.ts';
 import { b64ToBytes, store } from './local.ts';
+import { LOGO_CROSS, LOGO_FLAME, LOGO_WORD } from '../data/logo.ts';
+import { beadCentre, petalPath } from '../components/Rose.tsx';
 
 // ---------- rutas ----------
 const PREVIEW = typeof __PREVIEW__ !== 'undefined' && __PREVIEW__;
@@ -15,8 +17,8 @@ let depth = 0;
 const subs = new Set<() => void>();
 const current = () => (PREVIEW ? memPath : location.pathname + location.search);
 // Dirección del cambio de pantalla, para animarlo: pestaña a izquierda o derecha, avanzar, volver o fundido.
-const TAB_ORDER = ['', 'biblia', 'oracion', 'descubrir', 'perfil'];
-const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; return s === 'liturgia' ? 0 : s === 'grupos' || s === 'adviento' ? 2 : s === 'privacidad' ? 4 : TAB_ORDER.indexOf(s); };
+const TAB_ORDER = ['', 'oracion', 'biblia', 'descubrir', 'perfil', 'todo'];
+const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; return s === 'liturgia' ? 0 : s === 'grupos' || s === 'adviento' ? 1 : s === 'privacidad' ? 4 : TAB_ORDER.indexOf(s); };
 export type NavDir = 'left' | 'right' | 'forward' | 'back' | 'fade';
 export let navDir: NavDir = 'fade';
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,18 +178,23 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
 export async function shareImage(opts: { text: string; reference: string; kicker?: string; filename?: string }): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d')!;
-  await Promise.all([document.fonts.load('400 48px Newsreader'), document.fonts.load('900 44px Archivo'), document.fonts.load('500 30px Archivo')]).catch(() => {});
-  const accent = '#ffe14d'; x.fillStyle = '#2b3bff'; x.fillRect(0, 0, W, H); x.fillStyle = '#ff3d8b'; x.fillRect(84, 250, 10, 120);
-  // Llama arriba
-  x.save(); x.translate(84 - 30, 70 - 20); x.scale(.28, .28); x.translate(-100 + 100, 0); x.fillStyle = accent; x.fill(new Path2D('M262 76c14 66 -30 92 -58 130 -12 -14 -18 -32 -18 -50 -40 36 -66 84 -66 138 0 86 62 142 136 142s136-58 136-142c0-92-72-150-130-218Z')); x.restore();
+  await Promise.all([document.fonts.load('500 48px Literata'), document.fonts.load('800 44px Unbounded'), document.fonts.load('600 30px Onest')]).catch(() => {});
+  // Fondo de vidriera: el rosetón encendido asoma por la esquina de abajo.
+  x.fillStyle = '#5f1221'; x.fillRect(0, 0, W, H);
+  const glass = ['#f5cf62', '#abd3f7', '#f79a80', '#d3c2f5', '#a5dcb3', '#f79a80', '#a5dcb3', '#d3c2f5'];
+  x.save(); x.translate(W - 560, H - 520); x.scale(2.55, 2.55);
+  glass.forEach((c, i) => { x.fillStyle = c; x.fill(new Path2D(petalPath(i))); const b = beadCentre(i); x.fillStyle = '#7c2435'; x.beginPath(); x.arc(b.x, b.y, 9, 0, Math.PI * 2); x.fill(); });
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(170, 170, 43, 0, Math.PI * 2); x.fill();
+  x.translate(170 - 50 * 72 / 149.6, 134); x.scale(72 / 149.6, 72 / 149.6); x.fillStyle = '#d1a935'; x.fill(new Path2D(LOGO_CROSS)); x.fillStyle = '#6b1423'; x.fill(new Path2D(LOGO_FLAME)); x.restore();
   x.textAlign = 'left';
-  let size = 96, lines: string[] = [];
-  for (; size >= 44; size -= 2) { x.font = `400 ${size}px Newsreader, Georgia, serif`; lines = wrap(x, opts.text, W - 210); if (lines.length * size * 1.22 < 780) break; }
-  const lh = size * 1.22; let y = 250 + size * .85;
-  x.fillStyle = '#ffffff'; for (const l of lines) { x.fillText(l, 120, y); y += lh; }
-  x.font = '900 44px Archivo, Arial, sans-serif'; x.fillStyle = '#ffe14d'; x.fillText(opts.reference, 120, Math.min(y + 30, H - 180));
-  x.font = '900 60px Archivo, Arial, sans-serif'; x.fillStyle = '#ffffff'; x.fillText('Zarzu', 84, H - 88);
-  if (opts.kicker) { x.font = '500 28px Archivo, Arial, sans-serif'; x.fillStyle = '#c9ccff'; x.textAlign = 'right'; x.fillText(opts.kicker, W - 84, H - 92); }
+  let size = 88, lines: string[] = [];
+  for (; size >= 38; size -= 2) { x.font = `500 ${size}px Literata, Georgia, serif`; lines = wrap(x, opts.text, W - 168); if (lines.length * size * 1.3 < 640) break; }
+  let y = 96;
+  if (opts.kicker) { x.font = '600 34px Onest, Arial, sans-serif'; x.fillStyle = '#e3b9b6'; x.fillText(opts.kicker, 84, y + 26); y += 70; }
+  y += size;
+  x.font = `500 ${size}px Literata, Georgia, serif`; x.fillStyle = '#ffffff'; for (const l of lines) { x.fillText(l, 84, y); y += size * 1.3; }
+  x.font = '800 40px Unbounded, Arial, sans-serif'; x.fillStyle = '#f5cf62'; for (const l of wrap(x, opts.reference, W - 168).slice(0, 2)) { x.fillText(l, 84, y + 20); y += 52; }
+  x.save(); x.translate(84, H - 150); x.scale(2.3, 2.3); x.fillStyle = '#ffffff'; x.fill(new Path2D(LOGO_WORD)); x.restore();
   const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/png'));
   const file = new File([blob], opts.filename ?? 'zarzu.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {

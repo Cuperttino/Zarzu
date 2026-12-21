@@ -3,7 +3,7 @@ export type PrayDesign = 'vela' | 'cielo' | 'papel';
 export const PRAY_DESIGNS: { id: PrayDesign; label: string }[] = [{ id: 'vela', label: 'Vela' }, { id: 'cielo', label: 'Cielo' }, { id: 'papel', label: 'Papel' }];
 export interface PrayOptions { design: PrayDesign; to: string; why?: string; verse: string; reference: string; from?: string }
 
-const W = 1080, H = 1350, SERIF = 'Newsreader, Georgia, serif', SANS = 'Archivo, Arial, sans-serif';
+const W = 1080, H = 1350, SERIF = 'Literata, Georgia, serif', SANS = 'Unbounded, Arial, sans-serif';
 function wrap(x: CanvasRenderingContext2D, text: string, max: number): string[] {
   const out: string[] = []; let line = '';
   for (const w of text.split(/\s+/)) { const t = line ? `${line} ${w}` : w; if (x.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }
@@ -44,15 +44,15 @@ function paint(x: CanvasRenderingContext2D, d: PrayDesign) {
 }
 
 export async function drawPrayCard(c: HTMLCanvasElement, o: PrayOptions) {
-  await Promise.all([document.fonts.load(`italic 400 50px ${SERIF}`), document.fonts.load(`900 60px ${SANS}`)]).catch(() => {});
+  await Promise.all([document.fonts.load(`italic 400 50px ${SERIF}`), document.fonts.load(`800 60px ${SANS}`)]).catch(() => {});
   c.width = W; c.height = H;
   const x = c.getContext('2d')!; x.clearRect(0, 0, W, H);
   const p = paint(x, o.design); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   let y = p.top;
   x.font = `800 34px ${SANS}`; x.fillStyle = p.soft; x.fillText(o.to.trim() ? 'HOY REZO POR TI' : 'HOY REZO', W / 2, y); y += 30;
-  let ts = 130; x.font = `900 ${ts}px ${SANS}`;
+  let ts = 130; x.font = `800 ${ts}px ${SANS}`;
   const name = o.to.trim() || 'por ti';
-  while (x.measureText(name).width > W - 180 && ts > 60) { ts -= 4; x.font = `900 ${ts}px ${SANS}`; }
+  while (x.measureText(name).width > W - 180 && ts > 60) { ts -= 4; x.font = `800 ${ts}px ${SANS}`; }
   y += ts * .9; x.fillStyle = p.ink; x.fillText(name, W / 2, y);
   if (o.why?.trim()) { y += 62; x.font = `italic 400 42px ${SERIF}`; x.fillStyle = p.soft; for (const l of wrap(x, o.why.trim(), W - 220).slice(0, 2)) { x.fillText(l, W / 2, y); y += 50; } y -= 50; }
   // versículo
@@ -61,7 +61,7 @@ export async function drawPrayCard(c: HTMLCanvasElement, o: PrayOptions) {
   for (; size >= 32; size -= 2) { x.font = `italic 400 ${size}px ${SERIF}`; lines = wrap(x, `«${o.verse}»`, W - 220); if (lines.length * size * 1.3 + 60 <= room) break; }
   y += 80 + size; x.fillStyle = p.ink;
   for (const l of lines) { x.fillText(l, W / 2, y); y += size * 1.3; }
-  x.font = `900 30px ${SANS}`; x.fillStyle = p.accent === '#ffffff' ? p.soft : p.accent; x.fillText(o.reference.toUpperCase(), W / 2, y + 12);
+  x.font = `800 30px ${SANS}`; x.fillStyle = p.accent === '#ffffff' ? p.soft : p.accent; x.fillText(o.reference.toUpperCase(), W / 2, y + 12);
   if (o.from?.trim()) { x.font = `italic 400 42px ${SERIF}`; x.fillStyle = p.ink; x.fillText(`Con cariño, ${o.from.trim()}`, W / 2, H - 150); }
   x.font = `700 22px ${SANS}`; x.fillStyle = p.soft; x.globalAlpha = .8; x.fillText('Hecho con Zarzu', W / 2, H - 84); x.globalAlpha = 1;
 }

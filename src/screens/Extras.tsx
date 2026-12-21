@@ -19,7 +19,7 @@ export const parishFrom = (m: MisasChurch): MyParish => ({ id: m.id, name: m.nam
 export function ParishButton({ church }: { church: MisasChurch }) {
   const mine = useStore((s) => s.parish?.id === church.id);
   return <button onClick={() => setState({ parish: mine ? null : parishFrom(church) })} aria-pressed={mine}
-    className={`press mt-3 flex min-h-10 items-center gap-2 rounded-xl border px-3.5 text-[14.5px] font-medium transition-colors ${mine ? 'border-transparent bg-pop-soft text-gold' : 'border-line bg-paper text-ink-2 hover:border-muted/50'}`}>
+    className={`press mr-2 mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition-colors ${mine ? 'bg-pop-soft text-gold' : 'bg-paper'}`}>
     <Icon name={mine ? 'check' : 'church'} size={17} />{mine ? 'Es tu parroquia' : 'Fijar como mi parroquia'}
   </button>;
 }
@@ -32,7 +32,7 @@ export function MyParishCard() {
   const ador = useCached<MisasResult>(p ? `parroquia.a.${p.id}.${today()}` : null, p ? `/api/misas?kind=adorations&${q}` : null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
-  if (!p) return <Link to="/descubrir/misas" className="press tile reveal mt-10 flex items-center gap-3.5 rounded-2xl border border-line bg-paper p-4">
+  if (!p) return <Link to="/descubrir/misas" className="press tile mt-11 flex items-center gap-3.5 rounded-3xl p-5">
     <span className="niche"><Icon name="church" size={20} /></span>
     <span className="flex-1"><span className="block text-[15.5px] font-semibold">Elige tu parroquia</span><span className="block text-[13.5px] leading-snug text-muted">Búscala en el radar y verás aquí sus misas cada día.</span></span><Icon name="chevron" size={16} className="text-muted" />
   </Link>;
@@ -40,11 +40,11 @@ export function MyParishCard() {
   const times = m ? Object.entries(m.masses).flatMap(([day, ts]) => ts.map((t) => { const [y, mo, d] = day.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, d, h, mi); })).filter((d) => d.getTime() > now.getTime() - 5 * 60000).slice(0, 4) : [];
   const adorToday = a ? (a.adorations[today()] ?? []) : [];
   const day = (d: Date) => (d.toDateString() === now.toDateString() ? '' : 'mañana ');
-  return <section aria-label="Mi parroquia" className="reveal mt-10 rounded-2xl border border-line p-5">
+  return <section aria-label="Mi parroquia" className="mt-3 rounded-3xl bg-surface p-6 first:mt-11 [*+&]:mt-8">
     <p className="flex items-center gap-1.5 text-[13px] font-medium text-muted"><Icon name="church" size={15} className="text-gold" />Mi parroquia</p>
-    <h2 className="mt-1.5 text-[1.25rem] font-semibold leading-tight tracking-[-.015em]">{p.name}</h2>
+    <h2 className="mt-2 text-[1.15rem]">{p.name}</h2>
     {masses.loading && !masses.data ? <p className="pulse-soft mt-4 h-12 rounded-xl" />
-      : times.length ? <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">{times.map((d, i) => <span key={d.getTime()} className="rise" style={{ animationDelay: `${i * 60}ms` }}><span className="block text-[12px] text-muted">{i === 0 ? 'Próxima' : day(d) || 'Hoy'}</span><span className={`tabular block font-semibold tracking-[-.02em] ${i === 0 ? 'text-[1.9rem] leading-none text-gold' : 'text-[1.15rem] text-ink-2'}`}>{i === 0 && day(d)}{hm(d)}</span></span>)}</div>
+      : times.length ? <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">{times.map((d, i) => <span key={d.getTime()} className="rise" style={{ animationDelay: `${i * 60}ms` }}><span className="block text-[12px] text-muted">{i === 0 ? 'Próxima' : day(d) || 'Hoy'}</span><span className={`tabular block font-semibold tracking-[-.02em] ${i === 0 ? 'display text-[1.9rem]' : 'text-[1.15rem] text-ink-2'}`}>{i === 0 && day(d)}{hm(d)}</span></span>)}</div>
       : <p className="mt-3 text-[15px] text-muted">{masses.error ? 'No se han podido cargar los horarios ahora.' : 'Según misas.org no hay más misas hoy ni mañana.'}</p>}
     {adorToday.length > 0 && <p className="mt-4 text-[14.5px] text-ink-2"><span className="font-semibold text-ink">Adoración hoy:</span> {adorToday.map((x) => x.type === 'perpetua' ? 'perpetua, día y noche' : `${x.begin}–${x.end}${x.note ? ` (${x.note})` : ''}`).join(', ')}</p>}
     <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[14.5px] font-medium">
@@ -59,12 +59,12 @@ export function MyParishCard() {
 export function CountdownStrip() {
   const saint = useStore((s) => s.mySaint);
   const list = useMemo(() => countdowns(today(), saint).slice(0, 5), [saint]);
-  return <section className="reveal mt-12" aria-label="Cuenta atrás">
-    <h2 className="text-[1.15rem] font-semibold tracking-[-.01em]">Cuenta atrás</h2>
-    <div tabIndex={0} role="group" aria-label="Próximas fechas" className="no-bar -mx-5 mt-3 overflow-x-auto px-5"><div className="flex w-max divide-x divide-line rounded-2xl border border-line">{list.map((c, i) => <div key={c.id} className="w-36 shrink-0 p-4">
-      {c.days === 0 ? <p className="text-[2rem] font-semibold leading-none tracking-[-.03em] text-gold">¡Hoy!</p> : <p className={`tabular text-[2.4rem] font-semibold leading-none tracking-[-.04em] ${i === 0 ? 'text-gold' : ''}`}>{c.days}<span className="ml-1 text-[13px] font-medium tracking-normal text-muted">{c.days === 1 ? 'día' : 'días'}</span></p>}
-      <p className="mt-3 text-[14.5px] font-semibold leading-tight">{c.id === 'santo' ? 'Tu santo' : c.label}</p>
-      <p className="mt-0.5 text-[13px] text-muted first-letter:uppercase">{longDate(c.date)}</p>
+  return <section className="mt-11" aria-label="Cuenta atrás">
+    <h2 className="text-[1.15rem]">Cuenta atrás</h2>
+    <div tabIndex={0} role="group" aria-label="Próximas fechas" className="no-bar -mx-5 mt-3 overflow-x-auto px-5"><div className="flex w-max gap-2.5">{list.map((c, i) => <div key={c.id} className="w-40 shrink-0 rounded-2xl p-4 text-tinta" style={{ background: ['var(--sol)', 'var(--lila)', 'var(--hoja)', 'var(--cielo)', 'var(--fuego)'][i] }}>
+      {c.days === 0 ? <p className="display text-[1.8rem]">¡Hoy!</p> : <p className={'display tabular text-[2.1rem]'}>{c.days}<span className="ml-1 font-sans text-[14px] font-medium tracking-normal">{c.days === 1 ? 'día' : 'días'}</span></p>}
+      <p className="mt-4 text-[15px] font-bold leading-tight">{c.id === 'santo' ? 'Tu santo' : c.label}</p>
+      <p className="mt-1 text-[13px] first-letter:uppercase">{longDate(c.date)}</p>
     </div>)}</div></div>
   </section>;
 }
@@ -73,11 +73,11 @@ export function CountdownStrip() {
 export function PopeIntention() {
   const now = new Date(), text = intentionFor(now);
   if (!text) return null;
-  return <section className="reveal mt-12 border-l-2 border-gold pl-5" aria-label="Intención del Papa">
-    <p className="text-[13px] font-medium text-muted">Intención del Papa para {MONTHS[now.getMonth()]}</p>
-    <p className="scripture mt-1.5 text-[1.4rem] leading-[1.25]">{text}</p>
-    <p className="mt-2 text-[14px] text-muted">Reza este mes con el Papa y con la Iglesia de todo el mundo.</p>
-    <a href={POPE_PRAYER_URL} target="_blank" rel="noopener" className="mt-1 inline-flex min-h-10 items-center gap-1 text-[14.5px] font-medium text-gold">Texto completo y vídeo del Papa<Icon name="chevron" size={15} /></a>
+  return <section className="mt-11 rounded-3xl bg-lila p-6 text-tinta" aria-label="Intención del Papa">
+    <h2 className="text-[1.05rem]">Intención del Papa para {MONTHS[now.getMonth()]}</h2>
+    <p className="scripture mt-3 text-[1.25rem] font-medium leading-[1.4]">{text}</p>
+    <p className="mt-3 text-[14.5px]">Reza este mes con el Papa y con la Iglesia de todo el mundo.</p>
+    <a href={POPE_PRAYER_URL} target="_blank" rel="noopener" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold underline decoration-2 underline-offset-4">Texto completo y vídeo del Papa<Icon name="chevron" size={15} /></a>
   </section>;
 }
 
@@ -85,9 +85,9 @@ export function PopeIntention() {
 export function SaintCongrats() {
   const saint = useStore((s) => s.mySaint), name = useStore((s) => s.name);
   if (!saint || saint.date !== today().slice(5)) return null;
-  return <Link to="/perfil/santo" className="press tile rise mt-6 flex items-center gap-3.5 rounded-2xl border border-line bg-tile-sol p-4 text-ink">
-    <span className="niche !bg-paper text-flame" aria-hidden="true"><Icon name="flame" size={20} /></span>
-    <span className="flex-1"><span className="block text-[1.1rem] font-semibold leading-tight">¡Feliz santo{name ? `, ${name}` : ''}!</span><span className="text-[14px] text-ink-2">Hoy es {saint.name}. Pide su intercesión.</span></span><Icon name="chevron" size={16} className="text-muted" />
+  return <Link to="/perfil/santo" className="press mt-8 flex items-center gap-3.5 rounded-3xl bg-sol p-5 text-tinta">
+    <span className="niche !bg-white/60" aria-hidden="true"><Icon name="flame" size={20} /></span>
+    <span className="flex-1"><span className="block text-[1.1rem] font-semibold leading-tight">¡Feliz santo{name ? `, ${name}` : ''}!</span><span className="text-[14.5px]">Hoy es {saint.name}. Pide su intercesión.</span></span><Icon name="chevron" size={16} className="text-muted" />
   </Link>;
 }
 
@@ -100,7 +100,7 @@ export function MySaintScreen() {
   const choose = (name: string, date: string) => { setState({ mySaint: { name, date } }); scrollTo({ top: 0, behavior: 'smooth' }); };
   const next = saint ? nextDateOf(saint.date, today()) : null;
   return <Page title="Tu santo" back="/perfil" subtitle="El día de tu santo, tu onomástica">
-    {saint && next && <div className="rise rounded-2xl border border-line p-5">
+    {saint && next && <div className="rise rounded-2xl bg-surface p-5">
       <p className="text-[13px] font-medium text-muted">Tu santo</p>
       <p className="mt-1 text-[1.5rem] font-semibold leading-tight tracking-[-.02em]">{saint.name}</p>
       <p className="mt-1 text-ink-2">{mdLabel(saint.date)}. {diffDays(next, today()) === 0 ? '¡Es hoy! Felicidades.' : `Faltan ${diffDays(next, today())} días.`}</p>
@@ -113,12 +113,12 @@ export function MySaintScreen() {
       <span className="min-w-0 flex-1 text-[15.5px] font-medium leading-tight">{r.name}</span><span className="shrink-0 text-sm text-muted">{mdLabel(r.date)}</span></button></li>)}</ul>
       : <p className="mt-2 text-[15px] text-muted">No lo encontramos en nuestro santoral. Puedes añadirlo a mano.</p>)}
     {!manual ? <button className="mt-4 min-h-11 text-[14.5px] font-medium text-gold" onClick={() => setManual(true)}>Añadirlo a mano</button>
-      : <form className="sheet mt-4 space-y-2 rounded-2xl border border-line p-4" onSubmit={(e) => { e.preventDefault(); if (mName.trim() && mDate) choose(mName.trim(), mDate.slice(5)); }}>
+      : <form className="sheet mt-4 space-y-2 rounded-2xl bg-surface p-4" onSubmit={(e) => { e.preventDefault(); if (mName.trim() && mDate) choose(mName.trim(), mDate.slice(5)); }}>
         <Input value={mName} onChange={(e) => setMName(e.target.value)} placeholder="Nombre del santo" aria-label="Nombre del santo a mano" required />
         <Input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} aria-label="Día de su fiesta" required />
         <Button className="w-full">Guardar</Button>
       </form>}
-    <p className="mt-6 text-sm text-muted">{synced ? 'Se sincroniza con tu cuenta de Puter.' : 'Se guarda en este dispositivo.'} El día de tu santo te felicitaremos en Inicio y aparecerá en la cuenta atrás.</p>
+    <p className="mt-6 text-sm text-muted">{synced ? 'Se sincroniza con tu cuenta de Puter.' : 'Se guarda en este dispositivo.'} El día de tu santo te felicitaremos en Hoy y aparecerá en la cuenta atrás.</p>
   </Page>;
 }
 
@@ -148,7 +148,7 @@ export function JournalScreen() {
     <p className="text-[13px] font-medium text-muted first-letter:uppercase">{longDate(d)}. {litDay(d).title}</p>
     <label className="scripture mt-2 block text-[1.5rem] leading-tight" htmlFor="diario">¿Qué te ha dicho Dios hoy?</label>
     <p className="mt-1 text-[14px] text-muted">Una frase del Evangelio, algo que agradeces, alguien por quien rezar…</p>
-    <textarea id="diario" ref={area} value={text} onChange={(e) => onChange(e.target.value)} onBlur={() => save(text)} rows={8} placeholder="Escribe aquí…" className="reading mt-4 w-full resize-y rounded-2xl border border-line bg-paper p-4 text-ink outline-none transition-[border-color,box-shadow] focus:border-pop focus:shadow-[0_0_0_4px_var(--pop-soft)]" />
+    <textarea id="diario" ref={area} value={text} onChange={(e) => onChange(e.target.value)} onBlur={() => save(text)} rows={8} placeholder="Escribe aquí…" className="reading mt-4 w-full resize-y rounded-2xl bg-surface p-4 text-ink outline-none focus:shadow-[inset_0_0_0_2.5px_var(--ink)]" />
     <p className="mt-1 h-5 text-sm text-muted" aria-live="polite">{saved ? 'Guardado en este dispositivo' : ''}</p>
     <Link to="/liturgia" className="inline-flex min-h-10 items-center gap-1.5 text-[14.5px] font-medium text-gold"><Icon name="book" size={16} />Leer el Evangelio de hoy</Link>
 
@@ -163,7 +163,7 @@ export function JournalScreen() {
         </div>}
       </li>)}</ul></section>}
 
-    <div className="mt-8"><Notice>{cloudUser ? <><b>Tu diario se sincroniza con tu cuenta de Puter</b> ({cloudUser}) para tenerlo en todos tus dispositivos. Solo tú puedes verlo.</> : <><b>Tu diario no sale de este dispositivo:</b> no se sube a ningún servidor ni se sincroniza con tu cuenta. Si borras los datos de la app o cambias de móvil, se pierde. Descárgalo para guardar una copia, o conecta Puter en Perfil para tenerlo en todos tus dispositivos.</>}</Notice></div>
+    <div className="mt-8"><Notice>{cloudUser ? <><b>Tu diario se sincroniza con tu cuenta de Puter</b> ({cloudUser}) para tenerlo en todos tus dispositivos. Solo tú puedes verlo.</> : <><b>Tu diario no sale de este dispositivo:</b> no se sube a ningún servidor ni se sincroniza con tu cuenta. Si borras los datos de la app o cambias de móvil, se pierde. Descárgalo para guardar una copia, o conecta Puter en Yo para tenerlo en todos tus dispositivos.</>}</Notice></div>
     {Object.values(journal).some((e) => e.text) && <Button kind="ghost" className="mt-3 w-full" onClick={download}><Icon name="download" size={18} />Descargar mi diario</Button>}
   </Page>;
 }

@@ -21,7 +21,7 @@ function Setup({ all }: { all: Ch[] }) {
   const [months, setMonths] = useState(12), [mode, setMode] = useState<ReadingPlan['mode']>('app'), [order, setOrder] = useState<ReadingPlan['order']>('empezar');
   const end = endFor(today(), months);
   const card = (k: ReadingPlan['mode'], icon: string, title: string, text: string) => <button onClick={() => setMode(k)} aria-pressed={mode === k}
-    className={`press flex w-full items-start gap-3 rounded-2xl border-2 p-4 text-left ${mode === k ? 'border-[var(--edge)] bg-pop-soft shadow-[3px_3px_0_var(--edge)]' : 'border-line'}`}>
+    className={`press flex w-full items-start gap-3 rounded-2xl p-4 text-left transition-colors ${mode === k ? 'bg-area text-tinta [&_*]:!text-tinta' : 'bg-surface'}`}>
     <Icon name={icon} size={26} className="mt-0.5 text-gold" /><span><b className="block text-[16.5px] font-bold">{title}</b><span className="mt-0.5 block text-[14px] leading-snug text-muted">{text}</span></span>
   </button>;
   return <>
@@ -44,21 +44,21 @@ function Setup({ all }: { all: Ch[] }) {
 function Today({ plan, all }: { plan: ReadingPlan; all: Ch[] }) {
   const list = readingFor(plan, all), done = list.filter((c) => plan.read[c.key]).length, all_done = list.length > 0 && done === list.length;
   return <div className="brut rounded-2xl bg-paper p-5">
-    <p className="text-[13px] font-bold uppercase tracking-wide text-gold">Hoy · {longDate(today())}</p>
-    <h2 className="display mt-1 text-[2rem] leading-none">{all_done ? '¡Hecho por hoy!' : ranges(list).join(' · ') || 'Nada pendiente'}</h2>
+    <p className="text-[13px] font-semibold text-gold">Hoy · {longDate(today())}</p>
+    <h2 className="display mt-1 text-[1.24rem] leading-none">{all_done ? '¡Hecho por hoy!' : ranges(list).join(' · ') || 'Nada pendiente'}</h2>
     <p className="mt-2 text-[14px] text-muted">{list.length} {list.length === 1 ? 'capítulo' : 'capítulos'} · unos {minutes(list)} minutos</p>
-    <ul className="mt-4 divide-y divide-line border-y border-line">{list.map((c) => {
+    <ul className="mt-4 divide-y divide-line">{list.map((c) => {
       const read = !!plan.read[c.key];
       return <li key={c.key} className="flex items-center gap-3 py-2.5">
         <button onClick={() => markRead([c.key], !read)} aria-pressed={read} aria-label={`${c.name} ${c.c}: ${read ? 'leído' : 'sin leer'}`}
-          className={`press grid size-8 shrink-0 place-items-center rounded-full border-2 ${read ? 'border-[var(--edge)] bg-pop text-[#111]' : 'border-line'}`}>{read && <Icon name="check" size={16} />}</button>
+          className={`press grid size-8 shrink-0 place-items-center rounded-[50%_50%_50%_22%] ${read ? 'bg-area text-tinta' : 'bg-sand'}`}>{read && <Icon name="check" size={16} />}</button>
         {plan.mode === 'app'
           ? <Link to={`/biblia/${c.book}/${c.c}`} className={`flex min-h-10 flex-1 items-center justify-between text-[16px] font-semibold ${read ? 'text-muted line-through' : ''}`}>{c.name} {c.c}<Icon name="chevron" size={16} className="text-muted/70" /></Link>
           : <span className={`flex-1 text-[16px] font-semibold ${read ? 'text-muted line-through' : ''}`}>{c.name} {c.c}</span>}
       </li>;
     })}</ul>
-    {plan.mode === 'app' && !all_done && list[0] && <Link to={`/biblia/${(list.find((c) => !plan.read[c.key]) ?? list[0]).book}/${(list.find((c) => !plan.read[c.key]) ?? list[0]).c}`} className="brut press mt-4 flex min-h-13 items-center justify-center gap-2 rounded-xl bg-pop py-3 text-[16.5px] font-extrabold text-[#111]"><Icon name="book" size={19} />Leer ahora</Link>}
-    {plan.mode === 'papel' && !all_done && <button onClick={() => markRead(list.map((c) => c.key))} className="brut press mt-4 flex w-full min-h-13 items-center justify-center gap-2 rounded-xl bg-pop py-3 text-[16.5px] font-extrabold text-[#111]"><Icon name="check" size={19} />Lo he leído todo</button>}
+    {plan.mode === 'app' && !all_done && list[0] && <Link to={`/biblia/${(list.find((c) => !plan.read[c.key]) ?? list[0]).book}/${(list.find((c) => !plan.read[c.key]) ?? list[0]).c}`} className="brut press mt-4 flex min-h-13 items-center justify-center gap-2 rounded-xl bg-pop py-3 text-[16.5px] font-extrabold text-tinta"><Icon name="book" size={19} />Leer ahora</Link>}
+    {plan.mode === 'papel' && !all_done && <button onClick={() => markRead(list.map((c) => c.key))} className="brut press mt-4 flex w-full min-h-13 items-center justify-center gap-2 rounded-xl bg-pop py-3 text-[16.5px] font-extrabold text-tinta"><Icon name="check" size={19} />Lo he leído todo</button>}
     {plan.mode === 'papel' && <p className="mt-3 text-[12.5px] text-muted">Algunas Biblias numeran los salmos de otra forma: si no te cuadra, puede variar en uno.</p>}
   </div>;
 }
@@ -85,7 +85,7 @@ export function PlanScreen() {
       <div>{p.finished ? <Notice><b>¡Has leído la Biblia entera!</b> Que la Palabra siga dando fruto en ti.</Notice> : <Today plan={plan} all={all} />}</div>
       <div className="mt-6 lg:mt-0">
         <div className="rounded-2xl bg-surface p-5">
-          <p className="display text-[3rem] leading-none">{Math.floor(p.pct * 1000) / 10}%</p>
+          <p className="display text-[1.86rem] leading-none">{Math.floor(p.pct * 1000) / 10}%</p>
           <p className="mt-1 text-[14px] text-muted">{p.chaptersRead} de {p.total} capítulos</p>
           <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-paper">
             <div className="h-full rounded-full bg-pop" style={{ width: `${p.pct * 100}%` }} />

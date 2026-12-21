@@ -2,96 +2,132 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Zarzu, sistema visual «Vigilia».
- * Cartel de concierto y fanzine impreso en riso: rosa flúor, azul eléctrico y amarillo subrayador
- * sobre papel blanco, con bordes de tinta y sombras duras de pegatina.
- * Archivo estrecha y muy negra para titular; Newsreader para la Palabra.
- * El color litúrgico del día sigue siendo una cinta de misal.
+ * Zarzu, sistema visual «Vidriera».
+ * El granate y el oro del logo (la cruz y la zarza ardiente) y el rosetón de una iglesia: planos de color lisos,
+ * formas de pétalo y arco, sin bordes ni sombras. Cada apartado tiene su cristal: Hoy oro, Rezar lila,
+ * Biblia cielo, Iglesia hoja, Yo coral. El color dice dónde estás.
+ * Unbounded para titular, Onest para la interfaz, Literata para la Palabra.
  */
-@font-face { font-family: Archivo; src: url('/fonts/Archivo.woff2') format('woff2'); font-weight: 400 900; font-stretch: 62% 100%; font-display: swap; }
-@font-face { font-family: Newsreader; src: url('/fonts/Newsreader.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
-@font-face { font-family: Newsreader; src: url('/fonts/Newsreader-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: Unbounded; src: url('/fonts/Unbounded.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: Onest; src: url('/fonts/Onest.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Literata; src: url('/fonts/Literata.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: Literata; src: url('/fonts/Literata-Italic.woff2') format('woff2'); font-weight: 200 900; font-style: italic; font-display: swap; }
 
 :root {
-  --paper: #ffffff; --surface: #f3f3f1; --sand: #e7e7e3; --line: #e2e2de;
-  --ink: #111111; --ink-2: #333333; --muted: #6b6b6b;
-  --gold: #d0005e; --pop: #ff3d8b; --pop-soft: #ffe2ee; --blue: #2b3bff; --sun: #ffe14d; --flame: #ff5a1f;
-  --tile-lila: var(--pop-soft); --tile-sol: #fff6c2; --radar-glow: var(--sun);
-  --gold-soft: var(--ink); --pop-ink: var(--ink); --navy: var(--blue); --on-navy: #fff; --on-navy-muted: #c9ccff;
-  --lit: var(--gold); --on-lit: #fff; --danger: #d92d20; --ok: #12805c; --warn: #b54708; --reading-scale: 1;
-  --edge: var(--ink); --hard: 4px 4px 0 var(--edge);
-  --shadow-float: 6px 6px 0 var(--edge);
+  /* Cristales: tonos de vidriera que casan con el granate y el oro del logo */
+  --fuego: #f79a80; --lila: #d3c2f5; --cielo: #abd3f7; --hoja: #a5dcb3; --sol: #f5cf62;
+  --tinta: #2e0a13; /* letra sobre cualquier cristal, en claro y en oscuro */
+  --deep: #5f1221; --deep-2: #7c2435; --on-deep: #fff4ec; --on-deep-2: #e3b9b6;
+  --paper: #ffffff; --surface: #f8f0ef; --sand: #ecdddc; --line: #efe2e1;
+  --ink: #2e0a13; --ink-2: #57323a; --muted: #7d5e64;
+  --pop: #e0b13a; --gold: #8d1b32; --pop-soft: #fbebc5; --sun: var(--sol); --flame: #ef6a3a; --tile-sol: #fcefc9;
+  --area: var(--pop); --band: var(--area); --on-band: var(--tinta);
+  --radar-glow: var(--sol); --gold-soft: var(--ink); --pop-ink: var(--tinta); --navy: var(--deep); --blue: var(--deep); --on-navy: #fff; --on-navy-muted: var(--on-deep-2);
+  --lit: var(--gold); --on-lit: #fff; --danger: #c02a1a; --ok: #1d7a48; --warn: #94500a; --reading-scale: 1;
+  --edge: transparent; --hard: 0 0 0 transparent; --shadow-float: 0 14px 34px -10px rgb(60 10 20 / .45);
+  --dock: calc(5.6rem + env(safe-area-inset-bottom));
 }
 .dark {
-  --paper: #0d0d0e; --surface: #18181a; --sand: #252528; --line: #2a2a2d;
-  --ink: #f6f6f2; --ink-2: #d2d2cc; --muted: #94948f;
-  --gold: #ff7ab3; --pop: #ff3d8b; --pop-soft: #3b1426; --blue: #5d6bff; --sun: #ffe14d; --flame: #ff7a3d;
-  --tile-sol: #2c2810; --radar-glow: var(--sun);
-  --danger: #f97066; --ok: #47cd89; --warn: #fdb022;
-  --edge: #f6f6f2;
+  --paper: #1d060c; --surface: #331019; --sand: #4c1c28; --line: #431822;
+  --ink: #fdf0ee; --ink-2: #e8cdcd; --muted: #be9a9d;
+  --deep: #6d1829; --deep-2: #8b2d40;
+  --gold: #f0c860; --pop-soft: #4a3510; --tile-sol: #463410;
+  --band: #6b4c07; --on-band: color-mix(in oklab, var(--area) 45%, #fff);
+  --danger: #ff8f7f; --ok: #6ed59c; --warn: #ffb866;
   color-scheme: dark;
 }
+[data-area="hoy"] { --area: var(--pop); }
+[data-area="rezar"] { --area: var(--lila); }
+[data-area="biblia"] { --area: var(--cielo); }
+[data-area="iglesia"] { --area: var(--hoja); }
+[data-area="yo"] { --area: var(--fuego); }
+[data-area="todo"] { --area: var(--deep); --band: var(--deep); --on-band: var(--on-deep); }
+.dark[data-area="rezar"] { --band: #43317e; } .dark[data-area="biblia"] { --band: #16486f; } .dark[data-area="iglesia"] { --band: #17593a; } .dark[data-area="yo"] { --band: #7d3220; } .dark[data-area="todo"] { --band: var(--deep); --on-band: var(--on-deep); }
 
-/* Color de acento elegido por el usuario (rosa por defecto). --blue es el color del cartel del versículo, que siempre contrasta con el acento. */
-html[data-accent="azul"] { --pop: #3d6bff; --gold: #1f3fd6; --pop-soft: #e3eaff; --blue: #ff3d8b; }
-html[data-accent="lima"] { --pop: #b6f03c; --gold: #3d7a00; --pop-soft: #eefbd5; --blue: #5a2bff; }
-html[data-accent="naranja"] { --pop: #ff6a1f; --gold: #c2410c; --pop-soft: #ffe7da; --blue: #1d4fd6; }
-html[data-accent="violeta"] { --pop: #9b6bff; --gold: #6a2bd9; --pop-soft: #efe6ff; --blue: #e6326f; }
-html.dark[data-accent="azul"] { --gold: #8fa6ff; --pop-soft: #18204a; }
-html.dark[data-accent="lima"] { --gold: #c7f56b; --pop-soft: #233311; }
-html.dark[data-accent="naranja"] { --gold: #ff9a63; --pop-soft: #3a1d0e; }
-html.dark[data-accent="violeta"] { --gold: #c3a6ff; --pop-soft: #271a45; }
+/* Color elegido por el usuario: cambia los botones y el fondo profundo de la vidriera. */
+html[data-accent="azul"] { --pop: #6b9dff; --flame: #ffb020; --gold: #1c4fc0; --pop-soft: #dce8ff; --deep: #0c2a63; --deep-2: #1a4290; --on-deep-2: #a9c0ec; --tinta: #0b1c3f; --ink: #0b1c3f; --ink-2: #2b3d63; --muted: #55627f; --surface: #e9f0fb; --sand: #d3dff3; --line: #dbe5f4; --on-deep: #eef4ff; }
+html[data-accent="lima"] { --pop: #b4ea3a; --flame: #ff7a2e; --gold: #3f6d00; --pop-soft: #eaf8c4; --deep: #1f4212; --deep-2: #33601f; --on-deep-2: #b9d3a9; --tinta: #12260a; --ink: #12260a; --ink-2: #344a2a; --muted: #5a6c50; --surface: #edf4e6; --sand: #d9e6cd; --line: #e0ead6; --on-deep: #f4fbe9; }
+html[data-accent="naranja"] { --pop: #ffa227; --gold: #96500a; --pop-soft: #ffe9c7; --deep: #5a2410; --deep-2: #7a381f; --on-deep-2: #ecc3ae; --tinta: #32150a; --ink: #32150a; --ink-2: #5b3728; --muted: #7b5f52; --surface: #f7eee6; --sand: #ebdbcd; --line: #efe1d5; --on-deep: #fff3ea; }
+html[data-accent="violeta"] { --pop: #b18bff; --flame: #ffb020; --gold: #5d2cc4; --pop-soft: #ece2ff; --deep: #2d1660; --deep-2: #462a86; --on-deep-2: #c6b4ec; --tinta: #1f0f45; --ink: #1f0f45; --ink-2: #43346d; --muted: #655a81; --surface: #f1ecfb; --sand: #e0d7f3; --line: #e5ddf5; --on-deep: #f5f0ff; }
+html.dark[data-accent="azul"] { --gold: #9dbcff; --pop-soft: #16305f; --ink: #ebf2ff; --ink-2: #c8d5ee; --muted: #94a6ca; --paper: #071430; --surface: #11244b; --sand: #1d3768; --line: #1b325f; --deep: #12397f; --deep-2: #1f4d9f; }
+html.dark[data-accent="lima"] { --gold: #c9f266; --pop-soft: #2b4310; --ink: #f0f9e6; --ink-2: #cfdec2; --muted: #9cb08d; --paper: #0c1a06; --surface: #1a2f10; --sand: #2a461c; --line: #263f19; --deep: #28521a; --deep-2: #3a6c29; }
+html.dark[data-accent="naranja"] { --gold: #ffc070; --pop-soft: #46280a; --ink: #fff1e8; --ink-2: #e9d1c5; --muted: #c19f91; --paper: #1e0e07; --surface: #371c11; --sand: #4f2b1c; --line: #47271a; --deep: #6b2f18; --deep-2: #8a4126; }
+html.dark[data-accent="violeta"] { --gold: #cdb4ff; --pop-soft: #362163; --ink: #f4efff; --ink-2: #d9cff1; --muted: #a99bcb; --paper: #140b2c; --surface: #251746; --sand: #372464; --line: #31205a; --deep: #3f2186; --deep-2: #5632a5; }
 
 @theme inline {
   --color-paper: var(--paper); --color-surface: var(--surface); --color-sand: var(--sand); --color-line: var(--line); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-muted: var(--muted);
   --color-gold: var(--gold); --color-gold-soft: var(--gold-soft); --color-navy: var(--navy); --color-on-navy: var(--on-navy); --color-on-navy-muted: var(--on-navy-muted); --color-blue: var(--blue);
   --color-lit: var(--lit); --color-on-lit: var(--on-lit); --color-danger: var(--danger); --color-ok: var(--ok); --color-warn: var(--warn); --color-pop-ink: var(--pop-ink); --color-pop: var(--pop); --color-pop-soft: var(--pop-soft); --color-sun: var(--sun); --color-flame: var(--flame); --color-tile-sol: var(--tile-sol);
-  --font-sans: Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-serif: Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-text: Newsreader, 'Iowan Old Style', Georgia, serif;
+  --color-tinta: var(--tinta); --color-deep: var(--deep); --color-deep-2: var(--deep-2); --color-on-deep: var(--on-deep); --color-on-deep-2: var(--on-deep-2); --color-area: var(--area); --color-band: var(--band); --color-on-band: var(--on-band);
+  --color-fuego: var(--fuego); --color-lila: var(--lila); --color-cielo: var(--cielo); --color-hoja: var(--hoja); --color-sol: var(--sol);
+  --font-sans: Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-serif: Unbounded, Onest, -apple-system, 'Segoe UI', sans-serif;
+  --font-text: Literata, 'Iowan Old Style', Georgia, serif;
+  --radius-xl: 1.15rem; --radius-2xl: 1.6rem; --radius-3xl: 2.25rem;
 }
 
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'kern'; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { min-height: 100dvh; overflow-x: hidden; font-size: 16px; line-height: 1.5; }
-::selection { background: color-mix(in srgb, var(--pop) 22%, transparent); }
-:focus-visible { outline: 2px solid var(--pop); outline-offset: 2px; border-radius: 10px; }
+::selection { background: color-mix(in srgb, var(--pop) 30%, transparent); }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 12px; }
+.bg-deep :focus-visible, .dock :focus-visible { outline-color: var(--sol); }
+input:focus-visible, textarea:focus-visible { outline: none; }
 button { cursor: pointer; }
-@layer base { h1, h2, h3 { font-family: var(--font-sans); font-weight: 850; font-stretch: 68%; letter-spacing: -.005em; line-height: 1; text-wrap: balance; } }
-/* Titular de cartel: estrecho, negrísimo y apretado. */
-.display { font-weight: 900; font-stretch: 62%; letter-spacing: -.01em; line-height: .9; }
-.condensed { font-stretch: 72%; font-weight: 800; letter-spacing: 0; }
-.font-serif { font-weight: 700; letter-spacing: -.01em; }
+@layer base { h1, h2, h3 { font-family: Unbounded, Onest, sans-serif; font-weight: 700; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; } }
+.display { font-family: Unbounded, Onest, sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: 1.04; }
+.condensed { font-weight: 700; letter-spacing: -.01em; }
 /* Texto sagrado: lecturas, oraciones, versículos. */
-.scripture { font-family: var(--font-text); font-weight: 400; letter-spacing: -.005em; font-optical-sizing: auto; }
-.reading { font-family: var(--font-text); font-size: calc(1.2rem * var(--reading-scale)); line-height: 1.6; font-optical-sizing: auto; }
+.scripture { font-family: var(--font-text); font-weight: 400; letter-spacing: -.008em; }
+.reading { font-family: var(--font-text); font-size: calc(1.14rem * var(--reading-scale)); line-height: 1.68; }
 .reading p + p { margin-top: .9em; }
-.tabular { font-variant-numeric: tabular-nums; }
+.tabular { font-variant-numeric: proportional-nums; }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .safe-t { padding-top: calc(env(safe-area-inset-top) + .5rem); }
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
 
-/* Icono en cuadrado redondeado (estilo ajustes). */
-.niche { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .6rem; background: var(--pop-soft); color: var(--gold); }
-.c-ink .niche, .c-sun .niche { background: var(--paper); }
-.c-ink { background: var(--pop-soft) !important; color: var(--ink) !important; }
-.c-sun { background: var(--tile-sol) !important; color: var(--ink) !important; }
+/* Hoja: la forma de cada icono es un pétalo de la vidriera, del color del apartado. */
+.niche { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50% 50% 50% 22%; background: var(--area); color: var(--tinta); }
+[data-area="todo"] .niche:not([style]) { background: var(--surface); color: var(--ink); }
 .soft-hero { background: var(--paper); color: var(--ink); }
 
-/* Lista agrupada: un único bloque gris con separadores finos, en lugar de muchas tarjetas. */
-.list { background: var(--paper); border: 2px solid var(--edge); border-radius: 1rem; overflow: hidden; }
+/* Listas: filas sueltas separadas por un filete, sin caja. */
 .list > * + * { box-shadow: inset 0 1px 0 var(--line); }
-.list .row { padding-inline: .875rem; }
-.list .row-icon + * { position: relative; }
+.list .row { padding-inline: .125rem; }
 :not(.list) > .row + .row { box-shadow: inset 0 1px 0 var(--line); }
 
+/* Banda de color de cada pantalla, con un trozo de rosetón recortado en la esquina. */
+.band { position: relative; background: var(--band); color: var(--on-band); }
+.band-bar { background: var(--band); color: var(--on-band); }
+.band-rose { position: absolute; right: -2.75rem; top: .25rem; width: 15rem; height: 15rem; pointer-events: none; color: var(--on-band); opacity: .13; }
+.sheet-top { position: relative; background: var(--paper); border-radius: 2rem 2rem 0 0; }
+
+/* Cristal: plano de color liso. */
+.pane { display: block; border-radius: 1.75rem; }
+.arch { border-radius: 999px 999px 1.75rem 1.75rem; }
+
+/* Barra de abajo flotante: cinco apartados y, aparte, el botón de todas las funciones. */
+.dock { background: var(--deep); color: var(--on-deep); box-shadow: var(--shadow-float), inset 0 0 0 1px rgb(255 255 255 / .1); }
+.dock-pill { position: absolute; inset-block: 0; left: 0; width: 20%; padding: 0; transition: transform .42s var(--ease-spring); pointer-events: none; }
+.dock-pill span { display: block; height: 100%; border-radius: 1.35rem; background: var(--area); transition: background-color .3s ease; }
+
+/* Rosetón de Hoy. */
+.petal { cursor: pointer; outline: none; }
+.petal > .glass { transition: fill .5s ease; }
+.petal:focus-visible > .glass { stroke: var(--sol); stroke-width: 4; }
+.petal-glow { transform-box: view-box; transform-origin: 170px 170px; }
+.intro .petal-glow { animation: petal-on .7s var(--ease-spring) backwards; }
+@keyframes petal-on { from { opacity: 0; transform: scale(.45); } }
+.rose-ray { animation: ray 9s ease-in-out infinite; }
+@keyframes ray { 50% { opacity: .55; } }
+
 /* Cinta de misal con el color litúrgico del día. */
-.ribbon { display: inline-block; width: .55rem; height: 1rem; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+.ribbon { display: inline-block; width: .7rem; height: .7rem; border-radius: 50% 50% 50% 18%; }
 
 /* Cargando: brillo que recorre el bloque. */
 .pulse-soft { background: linear-gradient(90deg, var(--surface) 0%, var(--sand) 50%, var(--surface) 100%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; color: transparent; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.spinner { width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 2px solid var(--sand); border-top-color: var(--pop); animation: spin .8s linear infinite; }
+.spinner { width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 3px solid var(--sand); border-top-color: var(--pop); animation: spin .8s linear infinite; }
 
 /* Radar de misas. */
 .radar-sweep { background: conic-gradient(from 0deg, transparent 0 82%, color-mix(in srgb, var(--pop) 14%, transparent) 100%); animation: sweep 4s linear infinite; }
@@ -120,7 +156,7 @@ button { cursor: pointer; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
 .fade-in { animation: fade-in .25s var(--ease-out) both; }
 .vt .nav-anim { animation: none; }
-.tabbar { view-transition-name: tabbar; }
+.dock-wrap { view-transition-name: dock; }
 /* La pantalla nueva entra deslizándose y opaca sobre la anterior, que desaparece al momento:
    así nunca se ven las dos medio transparentes a la vez (eso parecía un recargo de la página). */
 ::view-transition-group(root) { animation: none; }
@@ -133,37 +169,19 @@ html[data-nav="left"]::view-transition-new(root), html[data-nav="back"]::view-tr
 @keyframes vt-in-left { from { transform: translateX(-18px); opacity: .8; } }
 html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
-/* Barra de pestañas: una píldora que se desliza hasta la pestaña activa. */
-.tab-pill { position: absolute; left: 0; top: .3rem; bottom: .15rem; width: 20%; transition: transform .38s var(--ease-spring); pointer-events: none; }
-.tab-pill span { display: block; margin: 0 auto; width: min(4.25rem, 92%); height: 100%; border-radius: .9rem; background: var(--pop); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); }
 .tab-pop { display: inline-block; animation: tab-pop .32s var(--ease-spring); }
-@keyframes tab-pop { from { transform: scale(.86); } }
+@keyframes tab-pop { from { transform: scale(.8); } }
 
-/* Al bajar, cada bloque entra con un desplazamiento corto. */
-@supports (animation-timeline: view()) {
-  .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
-  @keyframes reveal { from { opacity: 0; translate: 0 16px; } }
-  .snap-card { animation: card-focus linear both; animation-timeline: view(inline); animation-range: cover 0% cover 100%; }
-  @keyframes card-focus { 0%, 100% { opacity: .55; } 30%, 70% { opacity: 1; } }
-}
 /* Título pequeño en la barra superior cuando el grande sale de la vista. */
 .page-mini { opacity: 0; }
 .page-mini::after { content: attr(data-title); }
 @supports (animation-timeline: scroll()) {
-  .page-mini { animation: mini-title linear both; animation-timeline: scroll(root); animation-range: 36px 84px; }
+  .page-mini { animation: mini-title linear both; animation-timeline: scroll(root); animation-range: 56px 110px; }
   @keyframes mini-title { from { opacity: 0; transform: translateY(calc(-50% + 6px)); } to { opacity: 1; transform: translateY(-50%); } }
-  .page-bar { animation: bar-line linear both; animation-timeline: scroll(root); animation-range: 0 48px; }
-  @keyframes bar-line { from { box-shadow: 0 1px 0 transparent; } to { box-shadow: 0 1px 0 var(--line); } }
 }
-.flicker { }
-/* Tarjetas: borde que se marca y un desplazamiento mínimo al pasar el ratón. */
-.tile { border: 2px solid var(--edge) !important; box-shadow: 0 0 0 var(--edge); transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out), background-color .2s ease; }
-@media (hover: hover) { .tile:hover { transform: translate(-2px, -2px); box-shadow: var(--hard); } }
-.tile:active { transform: translate(0, 0); box-shadow: 0 0 0 var(--edge); }
 .theme-spin { display: grid; animation: theme-spin .4s var(--ease-out); }
 @keyframes theme-spin { from { rotate: -60deg; opacity: 0; } }
-.medal-on { background: var(--sun); color: #111; box-shadow: inset 0 0 0 2px #111, 3px 3px 0 var(--edge); }
-.dark .medal-on { color: #111; }
+.medal-on { background: var(--sun); color: var(--tinta); }
 .medal-spin { }
 @keyframes spin { to { rotate: 360deg; } }
 .medal-in { animation: medal-in .6s var(--ease-spring) both; }
@@ -185,51 +203,27 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @keyframes cell-in { from { opacity: 0; scale: .6; } }
 .grow-x { transform-origin: left; animation: grow-x .9s var(--ease-out) .1s backwards; }
 @keyframes grow-x { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .reveal, .snap-card { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
-/* Bloque destacado (rosario, radar): cartel rosa con borde de tinta y sombra de pegatina. */
-.feature { background: var(--pop); color: #111; border: 2px solid var(--edge); box-shadow: var(--hard); transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out); }
-.feature:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--edge); }
-.feature-btn { background: #111; color: #fff; }
-
-/* Botón y bloque «pegatina»: borde de tinta y sombra dura que se hunde al pulsar. */
-.brut { border: 2px solid var(--edge); box-shadow: var(--hard); transition: transform .14s var(--ease-out), box-shadow .14s var(--ease-out), filter .2s; }
-.brut:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--edge); }
-@media (hover: hover) { .brut:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--edge); } }
-.brut:disabled { box-shadow: none; }
-
-/* Grano de impresión riso sobre los bloques de color. */
-.grain { isolation: isolate; }
+/* Tarjetas y botones: planos lisos que se hunden un poco al pulsarlos. */
+.tile { background: var(--surface); border: 0 !important; transition: transform .16s var(--ease-out), background-color .2s ease; }
+@media (hover: hover) { .tile:hover { background: var(--sand); } }
+.brut { transition: transform .14s var(--ease-out), filter .2s; }
+.brut.bg-paper { background: var(--surface); }
+.bg-surface .brut.bg-paper, .bg-surface .bg-surface { background: var(--paper); }
+@media (hover: hover) { .brut:hover:not(:disabled) { filter: brightness(.96); } }
+.feature { background: var(--deep); color: var(--on-deep); transition: transform .16s var(--ease-out); }
+.feature-btn { background: var(--pop); color: var(--tinta); }
+.poster { background: var(--deep); color: var(--on-deep); }
+.sticker { display: inline-flex; }
+.marker { color: inherit; }
 .grain:not(.fixed, .absolute) { position: relative; }
-.grain::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .22; mix-blend-mode: multiply; border-radius: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
-/* Cartel del versículo: azul eléctrico, letra blanca. */
-.poster { background: var(--blue); color: #fff; border: 2px solid var(--edge); box-shadow: var(--hard); }
-
-/* Cinta de rodaje con el día litúrgico. */
-.tape { overflow: hidden; border-block: 2px solid var(--edge); background: var(--sun); color: #111; }
-.tape-track { display: flex; width: max-content; animation: tape 26s linear infinite; }
-.tape-track > span { padding: .45rem 0; white-space: nowrap; }
-@keyframes tape { to { transform: translateX(-50%); } }
-
-/* Pegatina: ligeramente girada, entra de un golpe. */
-.sticker { display: inline-flex; rotate: -3deg; border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); }
-.slap { animation: slap .45s var(--ease-spring) backwards; }
-@keyframes slap { from { scale: 1.5; opacity: 0; rotate: 8deg; } }
-
-/* Subrayado de rotulador amarillo. */
-.marker { background: linear-gradient(transparent 58%, var(--sun) 58%, var(--sun) 92%, transparent 92%); color: inherit; }
-.dark .marker { background: linear-gradient(transparent 58%, color-mix(in srgb, var(--sun) 45%, transparent) 58%, color-mix(in srgb, var(--sun) 45%, transparent) 92%, transparent 92%); }
 
 /* ---------- Dios te habla ---------- */
-.gs-room { background: #111; overflow-x: clip; animation: fade-in .3s var(--ease-out) both; }
+.gs-room { background: var(--deep); overflow-x: clip; animation: fade-in .3s var(--ease-out) both; }
 .gs-room > * { flex-shrink: 0; }
-.gs-mini-card { position: absolute; inset: 0 .5rem; border-radius: .55rem; border: 2px solid #111; box-shadow: 2px 2px 0 #111; transition: rotate .3s var(--ease-spring), translate .3s var(--ease-spring); }
-@media (hover: hover) { .group:hover .gs-mini-card:nth-child(1) { rotate: -22deg !important; } .group:hover .gs-mini-card:nth-child(3) { rotate: 18deg !important; } }
 .gs-stage { --w: min(76vw, 19.5rem, max(14rem, calc((100dvh - 15rem) / 1.44))); position: relative; z-index: 1; height: calc(var(--w) * 1.44 + 2.5rem); perspective: 1400px; overflow-x: clip; overflow-y: visible; }
-.gs-card { position: absolute; left: 50%; top: 1rem; width: var(--w); aspect-ratio: 5 / 7.2; margin-left: calc(var(--w) / -2); border-radius: 1.25rem;
+.gs-card { position: absolute; left: 50%; top: 1rem; width: var(--w); aspect-ratio: 5 / 7.2; margin-left: calc(var(--w) / -2); border-radius: 1.9rem;
   transform: translateX(var(--off)) translateY(2.5rem) rotate(var(--fan)) scale(.7); transform-origin: 50% 100%;
   transition: transform .62s var(--ease-spring), opacity .4s ease; animation: gs-deal .6s var(--ease-spring) backwards; animation-delay: calc(var(--i) * 70ms); }
 @keyframes gs-deal { from { transform: translateY(70vh) rotate(0deg) scale(.6); opacity: 0; } }
@@ -242,18 +236,17 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 .gs-card.is-gone { transform: translateX(calc(var(--off) * 3)) translateY(80vh) rotate(calc(var(--fan) * 3)); opacity: 0; pointer-events: none; }
 .gs-flip { position: absolute; inset: 0; display: block; transform-style: preserve-3d; transition: transform .8s var(--ease-spring); }
 .gs-flip.is-flipped { transform: rotateY(180deg); }
-.gs-face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; border: 2px solid #111; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 5px 5px 0 #fff; }
-.gs-card .gs-face { border-radius: 1.25rem; }
-.gs-back { align-items: center; justify-content: center; background-color: var(--pop);
-  background-image: radial-gradient(circle at 1px 1px, rgba(17, 17, 17, .28) 1.2px, transparent 1.6px); background-size: 14px 14px; }
-.gs-back::before { content: ''; position: absolute; inset: .7rem; border: 2px solid #111; border-radius: .8rem; }
-.gs-front { transform: rotateY(180deg); background: #fff; padding: 1.25rem 1.25rem 1.1rem; text-align: left; border-left: 10px solid var(--pop); }
+.gs-face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 10px 30px -12px rgb(0 0 0 / .5); }
+.gs-card .gs-face { border-radius: 1.9rem; }
+.gs-back { align-items: center; justify-content: center; background: var(--fuego); }
+.gs-card:nth-child(2) .gs-back { background: var(--lila); } .gs-card:nth-child(3) .gs-back { background: var(--sol); } .gs-card:nth-child(4) .gs-back { background: var(--cielo); } .gs-card:nth-child(5) .gs-back { background: var(--hoja); }
+.gs-front { transform: rotateY(180deg); background: #fffaf6; padding: 1.5rem 1.4rem 1.3rem; text-align: left; }
 .gs-stage.is-open .gs-card.is-chosen { animation: gs-glow 1.2s .5s var(--ease-out) both; }
 @keyframes gs-glow { from { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 36px color-mix(in srgb, var(--sun) 70%, transparent)); } to { filter: drop-shadow(0 0 0 transparent); } }
 .gs-after { position: relative; z-index: 2; padding-top: .5rem; animation: rise .5s .45s var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) { .gs-flip { transition: none; } .gs-card { transition: opacity .2s; } }
 .gs-text { min-height: 0; padding-bottom: 1.5rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent); }
-.calm .rise, .calm .slap, .calm .cell-in, .calm .grow-x, .calm .tile.reveal { animation: none; }
+.calm .rise, .calm .cell-in, .calm .grow-x { animation: none; }
 
 /* Corona de Adviento: llamas que tiemblan y la que se acaba de encender */
 .flame { animation: flicker 2.4s ease-in-out infinite; }
@@ -261,44 +254,24 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.04, .96) rotate(-2deg); } 60% { transform: scale(.97, 1.04) rotate(2deg); } }
 @keyframes flame-on { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } }
 
-/* Tema navideño (8 de diciembre – 6 de enero): dorado de Navidad y azul de la noche de Belén.
-   Tiene prioridad sobre el color elegido mientras dura; el 7 de enero vuelve el de siempre. */
-/* Navidad en blanco y oro (los colores litúrgicos del tiempo): oro cálido en lugar de amarillo, azul noche de Belén. */
-html[data-navidad][data-accent] { --pop: #e9bd55; --sun: #f0d27e; --gold: #7c570e; --pop-soft: #f6ebd1; --blue: #15265e; --on-navy-muted: #c9d1ee; --tile-sol: #f8f0dc; --lit: #7c570e; --radar-glow: #e9bd55; }
-html.dark[data-navidad][data-accent] { --pop: #e9bd55; --sun: #f0d27e; --gold: #f0cf7e; --pop-soft: #2b2311; --blue: #24398a; --tile-sol: #252012; --lit: #f0cf7e; }
+/* Tema navideño (8 de diciembre a 6 de enero): granate, oro y verde abeto, con las estrellas de Belén en el cielo de Hoy.
+   Tiene prioridad sobre el color elegido; el 7 de enero vuelve el de siempre. */
+html[data-navidad][data-accent] { --tinta: #2e0a13; --ink: #2e0a13; --ink-2: #57323a; --muted: #7d5e64; --paper: #ffffff; --surface: #f8f0ef; --sand: #ecdddc; --line: #efe2e1; --pop: #e6b53c; --flame: #ffce54; --sol: #f7d36a; --hoja: #8fd3a4; --gold: #8d1b32; --pop-soft: #fbebc5; --deep: #640f20; --deep-2: #832538; --on-deep: #fff4e4; --on-deep-2: #ecc2b8; }
+html.dark[data-navidad][data-accent] { --ink: #fdf0ee; --ink-2: #e8cdcd; --muted: #be9a9d; --paper: #1d060c; --surface: #331019; --sand: #4c1c28; --line: #431822; --gold: #f0c860; --pop-soft: #4a3510; --deep: #701427; --deep-2: #902b40; }
+html[data-navidad] .hero { isolation: isolate; }
+html[data-navidad] .hero::before { content: ''; z-index: -1; position: absolute; inset: 14rem 0 11rem; pointer-events: none; background-image: radial-gradient(circle, #f7d36a 1.4px, transparent 1.8px), radial-gradient(circle, rgb(255 255 255 / .75) 1px, transparent 1.4px), radial-gradient(circle, rgb(247 211 106 / .7) 1px, transparent 1.4px); background-size: 150px 170px, 110px 130px, 190px 120px; background-position: 20px 90px, 70px 30px, 130px 60px; }
+@media (min-width: 1024px) { html[data-navidad] .hero::before { inset: 0 0 0 48%; } }
 .belen { background: linear-gradient(#0b1240, #2a2f86 70%, #1a1238 87%); }
 .twinkle { animation: twinkle 3.2s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
-.portal-glow { animation: portal 4s ease-in-out infinite; transform-origin: 240px 168px; }
-@keyframes portal { 0%, 100% { opacity: 1; } 50% { opacity: .8; } }
-
-/* Tema navideño en toda la app: fondo crema (claro) o azul noche de Belén (oscuro), estrella en el logo,
-   guirnalda de estrellas en cada apartado y estrella sobre la pestaña activa. */
-html[data-navidad]:not(.dark) { --paper: #fbf8f2; --surface: #f3eee3; --sand: #e9e1d1; --line: #e6ddcb; --muted: #6c6457; }
-html.dark[data-navidad] { --paper: #0a0e1f; --surface: #121831; --sand: #1b2242; --line: #232b4d; --muted: #9aa0bd; }
-/* En oscuro, un cielo de estrellas muy tenue arriba (fijo y estático: no distrae ni se mueve). */
-html.dark[data-navidad] body { background-image: radial-gradient(1px 1px at 12% 8%, rgba(240,207,126,.55) 50%, transparent 51%), radial-gradient(1px 1px at 37% 3%, rgba(255,255,255,.45) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 68% 11%, rgba(240,207,126,.5) 50%, transparent 51%), radial-gradient(1px 1px at 86% 5%, rgba(255,255,255,.4) 50%, transparent 51%), radial-gradient(1px 1px at 54% 16%, rgba(255,255,255,.3) 50%, transparent 51%), radial-gradient(1px 1px at 24% 19%, rgba(240,207,126,.35) 50%, transparent 51%); background-repeat: no-repeat; background-size: 100% 520px; }
-.mark-star, .xmas-only { display: none; }
-html[data-navidad] .mark-flame { display: none; }
-html[data-navidad] .mark-star { display: inline; }
+.xmas-only { display: none; }
 html[data-navidad] .xmas-only { display: block; }
-/* Rótulo del día: estrella de Belén, texto en cursiva con serifa y un filete dorado que se desvanece. */
-html[data-navidad] .xmas-rule { display: flex; align-items: center; gap: .5rem; margin: .9rem 0 -.35rem; color: var(--gold); }
+html[data-navidad] .xmas-rule { display: flex; align-items: center; gap: .5rem; }
 .xmas-rule-star { flex-shrink: 0; fill: currentColor; }
-.xmas-rule-text { flex-shrink: 0; font-family: Newsreader, Georgia, serif; font-style: italic; font-size: 15.5px; letter-spacing: .005em; }
-.xmas-rule-line { flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, currentColor 70%, transparent), transparent); }
-/* Pestaña activa: una pequeña estrella dorada dibujada (no un carácter de texto). */
-html[data-navidad] .tab-pill span { position: relative; }
-html[data-navidad] .tab-pill span::after { content: ''; position: absolute; top: -7px; right: -6px; width: 15px; height: 15px; background: var(--gold);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0 L13.7 8.3 L18 6 L15.7 10.3 L24 12 L15.7 13.7 L18 18 L13.7 15.7 L12 24 L10.3 15.7 L6 18 L8.3 13.7 L0 12 L8.3 10.3 L6 6 L10.3 8.3 Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0 L13.7 8.3 L18 6 L15.7 10.3 L24 12 L15.7 13.7 L18 18 L13.7 15.7 L12 24 L10.3 15.7 L6 18 L8.3 13.7 L0 12 L8.3 10.3 L6 6 L10.3 8.3 Z'/%3E%3C/svg%3E") center / contain no-repeat; }
-/* Belén del Inicio: marco dorado fino, como un cuadro. */
-html[data-navidad] .belen::after { content: ''; position: absolute; inset: 9px; border: 1px solid rgba(240,207,126,.75); border-radius: 10px; pointer-events: none; }
-html[data-navidad] .mark-star { fill: var(--gold); }
 
 /* ---------- Pasaporte de iglesias ---------- */
 .pp-book { perspective: 2200px; }
-.pp-cover { background: radial-gradient(120% 90% at 30% 20%, #6b1b2b 0%, #4a1020 55%, #2e0913 100%); box-shadow: inset 0 0 0 2px #2a0710, inset 7px 0 10px -4px rgba(0,0,0,.55), 0 18px 34px -14px rgba(0,0,0,.6);
+.pp-cover { background: radial-gradient(120% 90% at 30% 20%, #7d1c30 0%, #5a0f1f 55%, #360710 100%); box-shadow: inset 0 0 0 2px #2f060e, inset 7px 0 10px -4px rgba(0,0,0,.55), 0 18px 34px -14px rgba(0,0,0,.6);
   background-blend-mode: multiply; }
 .pp-cover::after { content: ''; position: absolute; inset: 14px; border: 1.5px solid rgba(226,184,94,.55); border-radius: 8px; pointer-events: none; }
 .pp-cover::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: .35; mix-blend-mode: overlay; pointer-events: none;
@@ -310,9 +283,9 @@ html[data-navidad] .mark-star { fill: var(--gold); }
   background-image: repeating-radial-gradient(circle at 50% 120%, transparent 0 9px, rgba(160,130,70,.07) 9px 10px), repeating-linear-gradient(115deg, transparent 0 13px, rgba(160,130,70,.05) 13px 14px);
   box-shadow: inset 10px 0 14px -10px rgba(70,50,20,.35), 0 18px 34px -16px rgba(0,0,0,.55); }
 .pp-paper-back { background: #f6edd6; box-shadow: inset -10px 0 14px -10px rgba(70,50,20,.35); border-radius: 14px 6px 6px 14px; }
-.pp-endpaper { background: #3a0d16 repeating-linear-gradient(45deg, rgba(226,184,94,.08) 0 2px, transparent 2px 9px); border-radius: 16px 10px 10px 16px; }
+.pp-endpaper { background: #430b17 repeating-linear-gradient(45deg, rgba(226,184,94,.08) 0 2px, transparent 2px 9px); border-radius: 16px 10px 10px 16px; }
 .pp-stack { position: absolute; inset: 3px -5px -4px 3px; border-radius: 6px 14px 14px 6px; background: repeating-linear-gradient(90deg, #efe3c4 0 1px, #e2d3ae 1px 2px); box-shadow: 0 16px 30px -14px rgba(0,0,0,.5); }
-.pp-stack-closed { inset: 2px -3px -3px 2px; background: #2e0913; }
+.pp-stack-closed { inset: 2px -3px -3px 2px; background: #360710; }
 /* La hoja que se pasa: giro plano (sin 3D ni perspectiva, que Safari en iPhone pinta mal).
    La hoja se estrecha hacia el lomo, se da la vuelta y se abre hacia el otro lado, con una sombra que la acompaña. */
 .pp-leaf { position: absolute; inset: 0; transform-origin: left center; z-index: 2; animation-fill-mode: both; animation-timing-function: linear; will-change: transform; }

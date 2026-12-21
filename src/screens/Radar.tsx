@@ -119,13 +119,13 @@ export function RadarScreen() {
   const otherDay = !!day && day !== today() && day !== addDays(today(), 1);
   const heading = mode === 'perpetua' ? 'Adoración perpetua' : day ? `${mode === 'misa' ? 'Misas' : 'Adoración'} del ${longDate(day)}` : mode === 'misa' ? 'Próximas misas' : 'Adoración hoy y mañana';
 
-  return <Page wide title="Radar de misas" back="/" subtitle="Misas y adoración del Santísimo a tu alrededor">
+  return <Page wide title="Radar de misas" back="/descubrir" subtitle="Misas y adoración del Santísimo a tu alrededor">
     <div role="tablist" aria-label="Qué buscar" className="no-bar -mx-5 mb-2 flex gap-2 overflow-x-auto px-5">
       {MODES.map((m) => <Chip key={m.id} role="tab" aria-selected={mode === m.id} active={mode === m.id} onClick={() => changeMode(m.id)}>{m.label}</Chip>)}
     </div>
     {mode !== 'perpetua' && <div className="no-bar -mx-5 mb-2 flex items-center gap-2 overflow-x-auto px-5">
       <Chip active={!day} onClick={() => setDay('')}>Hoy y mañana</Chip>
-      <label className={`press relative flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors duration-200 focus-within:ring-4 focus-within:ring-pop-soft ${day ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink-2 hover:border-muted/50'}`}>
+      <label className={`press relative flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[14.5px] font-semibold transition-colors duration-200 focus-within:ring-2 focus-within:ring-ink ${day ? 'bg-ink text-paper' : 'bg-surface text-ink-2'}`}>
         <Icon name="calendar" size={16} />{day ? longDate(day).replace(/^./, (c) => c.toUpperCase()) : 'Otro día'}
         <input type="date" aria-label="Elegir día" min={today()} max={addDays(today(), 60)} value={day} onChange={(e) => setDay(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
@@ -151,7 +151,7 @@ export function RadarScreen() {
       {selected?.m && <MisasCard it={selected} now={now} mode={mode} onClose={() => setSel(null)} />}
 
       <h2 className="mt-8 text-[1.3rem] font-semibold leading-tight tracking-[-.015em]">{heading}</h2>
-      {upcoming.length ? <ul className="mt-3 overflow-hidden rounded-2xl border border-line">{(showAll ? upcoming : upcoming.slice(0, 8)).map(({ it, s }) => {
+      {upcoming.length ? <ul className="mt-3 overflow-hidden rounded-2xl bg-surface">{(showAll ? upcoming : upcoming.slice(0, 8)).map(({ it, s }) => {
         const open = isOpen(s, now), soon = minsTo(s, now) <= SOON;
         const big = s.perpetual ? '24 h' : s.end ? `${hhmm(s.minutes)}` : hhmm(s.minutes);
         const until = otherDay ? '' : untilLabel(s.at, now);
@@ -189,7 +189,7 @@ function RadarView({ origin, items, radius, now, selected, onSelect, scanning, m
       <text x={C} y={C - R + 14} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--muted)">N</text>
       {origin && [1, 2, 3].map((k) => <text key={k} x={C + 4} y={C - (R * k) / 3 - 3} fontSize="9.5" fill="var(--muted)">{fmtKm((radius * k) / 3)}</text>)}
     </svg>
-    {(scanning || origin) && <div aria-hidden="true" className="radar-sweep absolute inset-[3.1%] rounded-full" />}
+    {(scanning || origin) && <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-full"><div aria-hidden="true" className="radar-sweep absolute inset-[3.1%] rounded-full" /></span>}
     <svg viewBox="0 0 320 320" className="absolute inset-0 size-full">
       {origin && items.map((it) => {
         const a = bearing(origin, it), r = Math.min(1, it.d / radius) * (R - 8);
@@ -219,7 +219,7 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
   const dayName = (day: string) => { const t = new Date(now.getTime() + 86_400_000); return dayDate(day).toDateString() === now.toDateString() ? 'Hoy' : dayDate(day).toDateString() === t.toDateString() ? 'Mañana' : longDate(day).replace(/^./, (c) => c.toUpperCase()); };
   const past = (day: string, t: string) => dayDate(day, t).getTime() < now.getTime() - 5 * 60000;
   const masses = Object.entries(m.masses), adorations = Object.entries(m.adorations);
-  return <article className="sheet mt-4 rounded-2xl border border-line bg-paper p-5 shadow-[var(--shadow-float)]" aria-label={m.name}>
+  return <article className="sheet mt-4 rounded-2xl bg-surface p-5 shadow-[var(--shadow-float)]" aria-label={m.name}>
     <div className="flex items-start justify-between gap-3">
       <div><h3 className="text-[1.25rem] font-semibold leading-tight tracking-[-.015em]">{m.name}</h3><p className="mt-1 text-[13.5px] text-muted">{[m.address, m.town].filter(Boolean).join(', ')}. A {fmtKm(it.d)}.</p></div>
       <button onClick={onClose} aria-label="Cerrar" className="press hoverable -mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full"><Icon name="close" size={20} /></button>

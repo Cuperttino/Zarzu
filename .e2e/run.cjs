@@ -88,16 +88,17 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   const verseText = await p.locator('blockquote').first().innerText(); ok(verseText.length > 20, 'versículo con texto real');
   await p.waitForTimeout(500); await shot('01-inicio');
   { // El carrusel de noticias encaja con el margen, no pegado al borde
+    await p.goto(`${BASE}/descubrir`); await p.getByText('Titular de prueba número 1 sobre la Iglesia').first().waitFor();
     const sc = p.locator('.snap-x').first(); await sc.scrollIntoViewIfNeeded();
     await sc.evaluate((el) => el.scrollBy({ left: 400 })); await p.waitForTimeout(900);
     const lefts = await sc.evaluate((el) => [...el.children].map((c) => Math.round(c.offsetLeft - el.scrollLeft + el.getBoundingClientRect().left - el.offsetLeft + (el.offsetParent === c.offsetParent ? 0 : 0))));
     ok(lefts.some((x) => x >= 16 && x <= 24) && !lefts.some((x) => x >= -2 && x < 12), `noticias: las tarjetas encajan con el margen (${lefts.join(',')})`);
-    await sc.evaluate((el) => el.scrollTo({ left: 0 })); await p.waitForTimeout(600);
+    await sc.evaluate((el) => el.scrollTo({ left: 0 })); ok(await p.getByText('Titular de prueba número 1 sobre la Iglesia').count() > 0, 'noticias en Iglesia'); await p.goto(BASE); await p.locator('blockquote').first().waitFor();
   }
   { const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Compartir como imagen' }).first().click()]); await dl.saveAs(`${OUT}/share.png`); ok(true, 'imagen para compartir'); }
   await p.getByRole('button', { name: /Empieza tu día/ }).click(); await p.waitForTimeout(800); await shot('01c-historia'); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.waitForTimeout(500); await shot('01d-historia-evangelio'); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.getByRole('dialog').click({ position: { x: 330, y: 120 } }); await p.waitForTimeout(700); await shot('01e-historia-racha'); ok(await p.getByRole('dialog').getByText('Rezar un Padre nuestro').isVisible(), 'historias completas'); await p.getByRole('button', { name: 'Terminar', exact: true }).click();
   await p.screenshot({ path: `${OUT}/01b-inicio-entero.png`, fullPage: true });
-  ok(await p.getByText('Titular de prueba número 1 sobre la Iglesia').count() > 0, 'noticias en inicio');
+  ok(await p.getByRole('button', { name: /^Evangelio de hoy/ }).count() === 1, 'rosetón: un cristal por cosa que rezar');
   await p.reload(); await p.getByText('Versículo de hoy').waitFor(); await p.waitForTimeout(300);
   ok((await p.locator('blockquote').first().innerText()) === verseText, 'el versículo no cambia al recargar');
 
@@ -108,7 +109,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok(await p.getByText('Hoy no hay segunda lectura.').isVisible(), 'sin segunda lectura cuando no corresponde');
 
   // Biblia
-  await p.goto(`${BASE}/biblia`); await p.getByText('Pentateuco').waitFor(); await shot('03-biblia');
+  await p.goto(`${BASE}/biblia`); await p.getByRole('tab', { name: 'Antiguo Testamento' }).click(); await p.getByText('Pentateuco').waitFor(); await shot('03-biblia');
   ok(await p.getByRole('link', { name: /Sabiduría/ }).count() > 0, 'incluye deuterocanónicos');
   await p.goto(`${BASE}/biblia/JHN/3?v=16`); await p.getByText(/así amó Dios al mundo/).waitFor(); await p.waitForTimeout(700); await shot('04-lector'); ok(true, 'lector con versículo destacado');
   // Narrador
@@ -141,7 +142,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok(await p.getByText('Oración terminada').isVisible(), `rosario completo tras ${n} pasos`);
 
   // Descubrir
-  await p.goto(`${BASE}/descubrir`); await p.getByText('Radar de misas').first().waitFor(); await shot('08-descubrir');
+  await p.goto(`${BASE}/descubrir`); await p.getByRole('link', { name: /Radar\s*de misas/ }).first().waitFor(); await shot('08-descubrir');
   await p.goto(`${BASE}/descubrir/noticias`); await p.getByText('Titular de prueba número 1').first().waitFor(); await shot('09-noticias');
   await p.getByRole('button', { name: 'Vaticano', exact: true }).click(); ok((await p.getByText(/Titular de prueba/).count()) === 1, 'filtro de noticias');
   await p.goto(`${BASE}/descubrir/calendario`); await p.getByText('Calendario litúrgico').first().waitFor(); await shot('10-calendario');
@@ -260,10 +261,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await c4.close();
 
   // Dios te habla
-  await p.goto(BASE); await p.getByRole('button', { name: /Dios te habla/ }).click();
+  await p.goto(BASE); await p.getByRole('link', { name: /Dios te habla/ }).click();
   await p.getByRole('button', { name: 'Sacar la tarjeta 5' }).click(); await p.getByText(/^(Dios te dice|Te dice un santo)$/).waitFor();
   const gs1 = await p.locator('.is-chosen .gs-front .scripture').innerText(); ok(gs1.length > 10, 'Dios te habla: sale una tarjeta con texto');
-  await p.getByRole('button', { name: 'Cerrar' }).click(); await p.getByRole('button', { name: /Dios te habla/ }).click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Cerrar' }).click(); await p.getByRole('link', { name: /Dios te habla/ }).click(); await p.waitForTimeout(300);
   ok(await p.locator('.is-chosen .gs-front .scripture').innerText() === gs1, 'Dios te habla: una tarjeta al día');
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('.gs-room')).position) === 'fixed', 'Dios te habla ocupa toda la pantalla');
   ok(await p.evaluate(() => document.querySelector('.gs-after').getBoundingClientRect().top >= document.querySelector('.is-chosen').getBoundingClientRect().bottom), 'Dios te habla: el texto queda debajo de la tarjeta');
@@ -275,13 +276,13 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   // Volver a Inicio sin parpadeo: el versículo ya está y no se repite la entrada animada
   await p.goto(BASE); await p.locator('blockquote').first().waitFor();
   await p.getByRole('navigation', { name: 'Principal' }).getByText('Biblia', { exact: true }).click(); await p.waitForTimeout(400);
-  await p.getByRole('navigation', { name: 'Principal' }).getByText('Inicio', { exact: true }).click(); await p.waitForTimeout(30);
-  const back = await p.evaluate(() => ({ verse: !!document.querySelector('.poster blockquote'), loading: !!document.querySelector('[aria-label="Versículo del día"] .pulse-soft'), anim: getComputedStyle(document.querySelector('h1.display')).animationName }));
+  await p.getByRole('navigation', { name: 'Principal' }).getByText('Hoy', { exact: true }).click(); await p.waitForTimeout(30);
+  const back = await p.evaluate(() => ({ verse: !!document.querySelector('blockquote.scripture'), loading: !!document.querySelector('[aria-label="Versículo del día"] .pulse-soft'), anim: getComputedStyle(document.querySelector('h1.display')).animationName }));
   ok(back.verse && !back.loading, 'al volver a Inicio el versículo aparece al instante');
   ok(back.anim === 'none', 'al volver a Inicio no se repite la animación de entrada');
-  for (const tab of ['Oración', 'Descubrir']) {
+  for (const tab of ['Rezar', 'Iglesia']) {
     await p.getByRole('navigation', { name: 'Principal' }).getByText(tab, { exact: true }).click(); await p.waitForTimeout(500);
-    await p.getByRole('navigation', { name: 'Principal' }).getByText('Inicio', { exact: true }).click(); await p.waitForTimeout(400);
+    await p.getByRole('navigation', { name: 'Principal' }).getByText('Hoy', { exact: true }).click(); await p.waitForTimeout(400);
     await p.getByRole('navigation', { name: 'Principal' }).getByText(tab, { exact: true }).click(); await p.waitForTimeout(30);
     ok(await p.evaluate(() => getComputedStyle(document.querySelector('h1')).animationName) === 'none', `al volver a ${tab} no se repite la animación de entrada`);
   }
@@ -295,7 +296,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
   ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');
   await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el color se recuerda');
-  await p.getByRole('radio', { name: 'Rosa' }).click();
+  await p.getByRole('radio', { name: 'Zarzu', exact: true }).click();
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
   // Sincronización con Puter entre dos dispositivos

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { shortName, stampDate, stampLook, twoLines, type StampIcon } from '../lib/pasaporte.ts';
 import type { Visit } from '../lib/store.ts';
 
-const FONT = 'Archivo, Arial, sans-serif';
+const FONT = 'Onest, Arial, sans-serif';
 
 function Glyph({ icon, x, y, s = 1, ink }: { icon: StampIcon; x: number; y: number; s?: number; ink: string }) {
   const t = `translate(${x - 12 * s} ${y - 12 * s}) scale(${s})`;

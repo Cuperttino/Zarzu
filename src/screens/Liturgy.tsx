@@ -17,7 +17,7 @@ export function useGospel(date: string) { return useCached<Liturgy>(`lit.${date}
 export function GospelTeaser({ date }: { date: string }) {
   const q = useCached<Liturgy>(`lit.${date}`, `/api/liturgy?date=${date}`);
   const g = q.data?.readings.find((r) => r.key === 'GSP');
-  return <Link to="/liturgia" className="press tile reveal block rounded-2xl border border-line bg-paper p-5">
+  return <Link to="/liturgia" className="press tile block rounded-2xl bg-surface p-5">
     <span className="flex items-center justify-between text-[13px] font-medium text-muted"><span className="flex items-center gap-2"><Icon name="book" size={16} className="text-gold" />Evangelio de hoy</span><Icon name="chevron" size={16} /></span>
     <span className="mt-3 block text-[1.2rem] font-semibold leading-snug tracking-[-.015em]">{g ? g.reference : q.loading ? <span className="pulse-soft inline-block h-6 w-40 rounded-md" /> : 'Las lecturas de hoy'}</span>
     {g ? <span className="scripture mt-1.5 line-clamp-3 block text-[1.05rem] leading-[1.5] text-ink-2">{firstSentences(g.text, 200)}</span> : !q.loading && <span className="mt-1 block text-[14.5px] text-muted">Primera lectura, salmo y Evangelio del día.</span>}
@@ -39,7 +39,7 @@ export function LiturgyScreen({ date }: { date?: string }) {
     <header className="mt-6 pb-1">
       <p className="text-[14px] font-medium text-muted first-letter:uppercase">{fullDate(d)}</p>
       <h2 className="mt-1 flex gap-3 text-[1.5rem] leading-[1.15]"><Ribbon color={lit.color} className="mt-[7px]" /><span>{q.data?.title || lit.title}</span></h2>
-      <dl className="mt-5 grid grid-cols-2 gap-x-2 overflow-hidden rounded-xl border-2 border-[var(--edge)] bg-paper text-[14px] [&>div]:px-3.5 [&>div]:py-2.5 [&_dd]:font-medium [&_dt]:text-[12.5px] [&_dt]:text-muted">
+      <dl className="mt-5 grid grid-cols-2 gap-x-2 overflow-hidden rounded-xl bg-paper text-[14px] [&>div]:px-3.5 [&>div]:py-2.5 [&_dd]:font-medium [&_dt]:text-[12.5px] [&_dt]:text-muted">
         <div><dt>Tiempo litúrgico</dt><dd>{lit.seasonLabel}</dd></div>
         <div><dt>Color</dt><dd className="flex items-center gap-1.5"><LitDot color={lit.color} />{COLOR_LABEL[lit.color]}</dd></div>
         <div><dt>Grado</dt><dd>{lit.rankLabel}</dd></div>

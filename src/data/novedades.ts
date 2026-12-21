@@ -4,6 +4,11 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-vidriera', date: '2026-12-21', items: [
+    { icon: 'home', title: 'Zarzu estrena diseño', text: 'Una vidriera que se enciende con lo que rezas cada día. Tus datos, tu novena y tus grupos siguen igual.', to: '/' },
+    { icon: 'search', title: 'Todo a mano', text: 'Toca «Todo», abajo a la derecha, y encuentra cualquier función, oración o santo.', to: '/todo' },
+    { icon: 'compass', title: '¿Dónde está cada cosa?', text: 'Hoy, Rezar, Biblia, Iglesia y Yo: un color para cada apartado. El tour te lo enseña.', to: '/perfil/ajustes?tour=1' },
+  ] },
   { id: '2026-12-mejoras', date: '2026-12-21', items: [
     { icon: 'book', title: 'Una Biblia más clara', text: 'Zarzu estrena la traducción católica de Straubinger, completa y con un lenguaje más cercano.', to: '/biblia' },
     { icon: 'flame', title: 'Más rápida y sin cortes', text: 'Abre antes, también con mala cobertura, y lo que rezas sin conexión se suma luego a tu grupo.', to: '/grupos' },

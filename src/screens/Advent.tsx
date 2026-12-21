@@ -20,7 +20,7 @@ export function AdventScreen() {
   return <Page title={christ ? 'Navidad' : 'Corona de Adviento'} back="/" subtitle={s ? (christ ? 'Del 25 de diciembre a la Epifanía' : `${s.week}.ª semana de Adviento`) : 'El Adviento empieza cuatro domingos antes de Navidad'}>
     <div className="grid place-items-center py-4"><Wreath lit={lit} christ={christ} size={300} glowing={pop} /></div>
     {info && <section className="mt-2">
-      <p className="text-[13px] font-bold uppercase tracking-wide text-gold">{christ ? 'Vela de Cristo' : `Vela de la ${info.name.toLowerCase()}`}</p>
+      <p className="text-[13px] font-semibold text-gold">{christ ? 'Vela de Cristo' : `Vela de la ${info.name.toLowerCase()}`}</p>
       <p className="mt-1 text-[16px] leading-relaxed text-ink-2">{info.idea}</p>
       {current && !litNow && <Button className="mt-4 w-full !min-h-14 text-[17px]" onClick={light}><Icon name="flame" size={20} />Encender la vela de esta semana</Button>}
       <blockquote className="reading mt-5 rounded-2xl bg-surface p-5"><p className="text-[1.15rem] leading-relaxed">{info.text}</p><footer className="mt-2 text-[14px] font-semibold text-gold">{info.reference}</footer></blockquote>
@@ -34,8 +34,8 @@ export function AdventScreen() {
 
     <Section title="Las velas">
       <ol className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">{[...CANDLES.map((c, i) => ({ name: c.name, color: c.color === 'rosa' ? PINK : PURPLE, on: i < lit, label: `${i + 1}.ª semana` })), { name: 'Cristo', color: '#fff', on: christ, label: 'Navidad' }].map((c) =>
-        <li key={c.name} className={`flex items-center gap-3 rounded-2xl border border-line p-3 ${c.on ? '' : 'opacity-60'}`}>
-          <span className="h-9 w-3.5 shrink-0 rounded-[4px] border-2 border-[var(--edge)]" style={{ background: c.color }} aria-hidden="true" />
+        <li key={c.name} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 ${c.on ? '' : 'opacity-80'}`}>
+          <span className="h-9 w-3.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden="true" />
           <span><b className="block text-[15px] font-semibold">{c.name}</b><span className="text-[12.5px] text-muted">{c.label}{c.on ? ' · encendida' : ''}</span></span>
         </li>)}</ol>
       <p className="mt-3 text-[13px] text-muted">Tres velas son moradas, el color del Adviento; la tercera es rosa por el domingo «Gaudete», de la alegría. En Navidad se enciende la vela blanca de Cristo.</p>
@@ -69,14 +69,14 @@ export function NovenaScreen() {
     <div className="flex items-center gap-1.5" role="img" aria-label={`${done.size} de 9 días rezados`}>{NOVENA.map((d) => <span key={d.day} className={`h-2.5 flex-1 rounded-full ${done.has(d.day) ? 'bg-pop' : 'bg-surface'}`} />)}</div>
     <p className="mt-2 text-[14px] text-muted">{done.size === 9 ? '¡Has rezado la novena completa!' : `${done.size} de 9 días rezados.`}</p>
     <ol className="list mt-5">{NOVENA.map((d) => <li key={d.day}><Link to={`/adviento/novena/${d.day}`} className={`hoverable flex items-center gap-3 px-4 py-3.5 ${nd === d.day ? 'bg-tile-sol' : ''}`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-full border-2 border-[var(--edge)] text-[14px] font-bold ${done.has(d.day) ? 'bg-pop text-pop-ink' : 'bg-paper'}`}>{done.has(d.day) ? <Icon name="check" size={16} /> : d.day}</span>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-[50%_50%_50%_22%] text-[14px] font-bold ${done.has(d.day) ? 'bg-pop text-pop-ink' : 'bg-surface'}`}>{done.has(d.day) ? <Icon name="check" size={16} /> : d.day}</span>
       <span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">{d.title}</b><span className="text-[13px] text-muted">{+d.date.slice(3)} de diciembre{nd === d.day ? ' · hoy' : ''} · {d.reference}</span></span>
       <Icon name="chevron" size={16} className="text-muted/70" />
     </Link></li>)}</ol>
     <Section title="Que no se te pase">
       <p className="text-[15px] text-ink-2">Añade los nueve días a tu calendario y te avisará cada día a la hora que elijas.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        <label className="flex items-center gap-2 text-[15px]">Hora <input type="time" value={time} onChange={(e) => setTime(e.target.value || '21:00')} className="min-h-11 rounded-xl border border-line bg-paper px-3 text-[16px]" /></label>
+        <label className="flex items-center gap-2 text-[15px]">Hora <input type="time" value={time} onChange={(e) => setTime(e.target.value || '21:00')} className="min-h-11 rounded-xl bg-surface px-3 text-[16px]" /></label>
         <Button onClick={addToCalendar}><Icon name="bell" size={18} />Añadir al calendario</Button>
       </div>
       {added && <div className="mt-3"><Notice><b>Ábrelo y pulsa «Añadir todo».</b> Tendrás un aviso cada día del 16 al 24 de diciembre.</Notice></div>}
@@ -113,11 +113,11 @@ export function GreetingScreen() {
   return <Page wide title="Felicita la Navidad" back="/adviento" subtitle="Crea una tarjeta con un versículo y mándala por WhatsApp">
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-10">
       <div className="mx-auto w-full max-w-sm lg:order-2 lg:sticky lg:top-6">
-        <canvas ref={canvas} width={1080} height={1350} className="block aspect-[4/5] w-full rounded-2xl border-2 border-[var(--edge)] shadow-[var(--shadow-float)]" aria-label="Vista previa de la felicitación" role="img" />
+        <canvas ref={canvas} width={1080} height={1350} className="block aspect-[4/5] w-full rounded-2xl shadow-[var(--shadow-float)]" aria-label="Vista previa de la felicitación" role="img" />
       </div>
       <div className="lg:order-1">
         <Section title="Diseño"><div className="flex flex-wrap gap-2">{CARD_DESIGNS.map((d) => <Chip key={d.id} active={design === d.id} onClick={() => setDesign(d.id)}>{d.label}</Chip>)}</div></Section>
-        <Section title="Versículo"><ul className="space-y-2">{CARD_VERSES.map((x) => <li key={x.id}><button onClick={() => setVerse(x.id)} aria-pressed={verse === x.id} className={`press w-full rounded-2xl border-2 p-3.5 text-left ${verse === x.id ? 'border-[var(--edge)] bg-pop-soft' : 'border-line hover:bg-surface'}`}>
+        <Section title="Versículo"><ul className="space-y-2">{CARD_VERSES.map((x) => <li key={x.id}><button onClick={() => setVerse(x.id)} aria-pressed={verse === x.id} className={`press w-full rounded-2xl p-4 text-left transition-colors ${verse === x.id ? 'bg-area text-tinta [&_*]:!text-tinta' : 'bg-surface'}`}>
           <span className="reading block text-[15.5px] leading-snug">{x.text}</span><span className="mt-1 block text-[13px] font-semibold text-gold">{x.reference}</span></button></li>)}</ul></Section>
         <Section title="Texto">
           <div className="grid gap-3 sm:grid-cols-2">

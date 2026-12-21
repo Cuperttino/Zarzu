@@ -1,9 +1,9 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Icon, Link, Spinner, useTitle, Wordmark } from './components/ui.tsx';
+import { Button, Icon, Link, Spinner, useTitle, Wordmark, type Area } from './components/ui.tsx';
 import { markUpdateReady, navDir, navigate, setPrepare, usePath } from './lib/app.ts';
 import { configReady, consumeAuthRedirect } from './lib/supabase.ts';
-import { initSync, pull } from './lib/store.ts';
+import { initSync, paintStatusBar, pull } from './lib/store.ts';
 import { initPuterSync } from './lib/puter.ts';
 import { NarratorBar } from './components/Narrator.tsx';
 import { Home, Onboarding } from './screens/Home.tsx';
@@ -20,7 +20,7 @@ const S = {
   profile: part(() => import('./screens/Profile.tsx')), advent: part(() => import('./screens/Advent.tsx')), radar: part(() => import('./screens/Radar.tsx')),
   temples: part(() => import('./screens/Temples.tsx')), passport: part(() => import('./screens/Pasaporte.tsx')), wallpaper: part(() => import('./screens/Wallpaper.tsx')),
   rezo: part(() => import('./screens/Rezo.tsx')), music: part(() => import('./screens/Music.tsx')), badges: part(() => import('./screens/Badges.tsx')),
-  extras: part(() => import('./screens/Extras.tsx')), welcome: part(() => import('./components/Welcome.tsx')),
+  extras: part(() => import('./screens/Extras.tsx')), todo: part(() => import('./screens/Todo.tsx')), god: part(() => import('./screens/GodSpeaks.tsx')), welcome: part(() => import('./components/Welcome.tsx')),
 };
 type View = { part: Part<unknown>; el: () => ReactNode } | null;
 const view = <T,>(p: Part<T>, el: (m: T) => ReactNode): View => ({ part: p, el: () => el(p.now()!) });
@@ -31,6 +31,7 @@ function match(path: string): View | undefined {
   const [p, qs] = path.split('?'), seg = segments(p), q = new URLSearchParams(qs);
   switch (seg[0]) {
     case undefined: return null;
+    case 'todo': return view(S.todo, (m) => <m.TodoScreen />);
     case 'liturgia': return view(S.liturgy, (m) => <m.LiturgyScreen date={seg[1]} />);
     case 'biblia':
       if (seg[1] === 'buscar') return view(S.bible, (m) => <m.BibleSearch initial={q.get('q') ?? ''} />);
@@ -41,6 +42,7 @@ function match(path: string): View | undefined {
       if (seg[1]) return view(S.bible, (m) => <m.BibleBook code={seg[1]} />);
       return view(S.bible, (m) => <m.BibleHome />);
     case 'oracion':
+      if (seg[1] === 'dios-te-habla') return view(S.god, (m) => <m.GodSpeaksScreen />);
       if (seg[1] === 'rezo-por-ti') return view(S.rezo, (m) => <m.RezoScreen />);
       return view(S.prayer, (m) => {
         switch (seg[1]) {
@@ -103,7 +105,7 @@ setPrepare((path) => { const v = match(path); return v && !v.part.now() ? v.part
 
 const Message = ({ kicker, title, text, children }: { kicker?: string; title: string; text?: string; children: ReactNode }) => {
   useTitle(title);
-  return <main className="mx-auto max-w-md px-6 py-24 text-center">{kicker && <p className="text-sm font-medium text-muted">{kicker}</p>}<h1 className="mt-2 text-[2.2rem]">{title}</h1>{text && <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{text}</p>}<div className="mt-7 flex flex-wrap justify-center gap-2.5">{children}</div></main>;
+  return <main className="mx-auto max-w-md px-6 py-24 text-center">{kicker && <p className="text-sm font-medium text-muted">{kicker}</p>}<h1 className="display mt-3 text-[1.8rem]">{title}</h1>{text && <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{text}</p>}<div className="mt-7 flex flex-wrap justify-center gap-2.5">{children}</div></main>;
 };
 function Loading({ v }: { v: NonNullable<View> }) {
   const { mod, failed } = usePart(v.part);
@@ -131,10 +133,10 @@ class Safe extends Component<{ children: ReactNode; quiet?: boolean }, { failed:
   }
 }
 
-const TABS = [
-  { to: '/', icon: 'home', label: 'Inicio', match: (s: string) => s === '' || s === 'liturgia' }, { to: '/biblia', icon: 'book', label: 'Biblia', match: (s: string) => s === 'biblia' },
-  { to: '/oracion', icon: 'rosary', label: 'Oración', match: (s: string) => s === 'oracion' || s === 'grupos' || s === 'adviento' }, { to: '/descubrir', icon: 'church', label: 'Descubrir', match: (s: string) => s === 'descubrir' },
-  { to: '/perfil', icon: 'user', label: 'Perfil', match: (s: string) => s === 'perfil' || s === 'privacidad' },
+const TABS: { to: string; icon: string; label: string; area: Area; match: (s: string) => boolean }[] = [
+  { to: '/', icon: 'home', label: 'Hoy', area: 'hoy', match: (s) => s === '' || s === 'liturgia' }, { to: '/oracion', icon: 'pray', label: 'Rezar', area: 'rezar', match: (s) => s === 'oracion' || s === 'grupos' || s === 'adviento' },
+  { to: '/biblia', icon: 'book', label: 'Biblia', area: 'biblia', match: (s) => s === 'biblia' }, { to: '/descubrir', icon: 'church', label: 'Iglesia', area: 'iglesia', match: (s) => s === 'descubrir' },
+  { to: '/perfil', icon: 'user', label: 'Yo', area: 'yo', match: (s) => s === 'perfil' || s === 'privacidad' },
 ];
 
 /** Las animaciones de entrada escalonadas solo se ven en la primera pantalla al abrir la app.
@@ -143,7 +145,7 @@ let booted = false;
 function Screen({ path, children }: { path: string; children: ReactNode }) {
   const [first] = useState(() => !booted);
   useEffect(() => { booted = true; }, [path]);
-  return <div className={`nav-anim nav-${navDir} min-w-0 flex-1 ${first ? '' : 'calm'}`}>{children}</div>;
+  return <div className={`nav-anim nav-${navDir} min-w-0 ${first ? '' : 'calm'}`}>{children}</div>;
 }
 
 function App() {
@@ -169,16 +171,28 @@ function App() {
     const t = setTimeout(() => void preload().then(refreshOffline), 1200); return () => clearTimeout(t);
   }, []);
   const seg = path.split('?')[0].split('/')[1] ?? '';
-  const active = TABS.findIndex((t) => t.match(seg));
+  const active = TABS.findIndex((t) => t.match(seg)), todo = seg === 'todo';
+  // El color del apartado se pone antes de pintar la pantalla: banda, iconos y barra cambian a la vez.
+  document.documentElement.dataset.area = todo ? 'todo' : TABS[active]?.area ?? 'hoy';
+  useEffect(paintStatusBar, [seg]);
   const reading = /^\/biblia\/[^/]+\/\d+/.test(path) && path.includes('zen=1');
-  return <div className="md:flex">
-    {!reading && <nav aria-label="Principal" className="tabbar safe-b fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--edge)] bg-paper/90 backdrop-blur-xl backdrop-saturate-150 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-r-2 md:border-t-0 md:bg-paper md:px-4 md:py-6">
-      <Wordmark className="mb-8 hidden px-3 !text-[2.2rem] md:flex" />
-      <ul className="relative grid grid-cols-5 md:flex md:flex-col md:gap-0.5">
-        {active >= 0 && <li aria-hidden="true" className="tab-pill md:hidden" style={{ transform: `translateX(${active * 100}%)` }}><span /></li>}
-        {TABS.map((t, i) => { const on = i === active; return <li key={t.to} className="relative"><Link to={t.to} current={on} className={`flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10.5px] font-bold transition-colors duration-200 md:flex-row md:gap-3 md:rounded-xl md:border-2 md:px-3 md:py-2 md:text-[15px] ${on ? 'text-[#111] md:border-[var(--edge)] md:bg-pop md:shadow-[3px_3px_0_var(--edge)]' : 'text-muted hover:text-ink md:border-transparent md:hover:bg-surface'}`}><span key={on ? 'on' : 'off'} className={on ? 'tab-pop' : ''}><Icon name={t.icon} size={22} /></span><span>{t.label}</span></Link></li>; })}
-      </ul>
-    </nav>}
+  return <div>
+    {!reading && <>
+      {/* Móvil y tablet: barra flotante y, aparte, el botón de todas las funciones. */}
+      <nav aria-label="Principal" className="dock-wrap pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center gap-2 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] md:hidden">
+        <ul className="dock pointer-events-auto relative grid h-[4.25rem] max-w-[24rem] flex-1 grid-cols-5 rounded-[1.75rem] p-1.5">
+          <li aria-hidden="true" className="absolute inset-1.5"><span className="dock-pill" style={{ transform: `translateX(${Math.max(0, active) * 100}%)`, opacity: active < 0 ? 0 : 1 }}><span /></span></li>
+          {TABS.map((t, i) => { const on = i === active; return <li key={t.to} className="relative"><Link to={t.to} current={on} className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors duration-200 ${on ? 'text-tinta' : 'text-on-deep'}`}><span key={on ? 'on' : 'off'} className={on ? 'tab-pop' : ''}><Icon name={t.icon} size={24} fill={on} /></span><span>{t.label}</span></Link></li>; })}
+        </ul>
+        <Link to="/todo" current={todo} label="Buscar en todas las funciones" className={`press pointer-events-auto grid size-[4.25rem] shrink-0 place-items-center rounded-[1.75rem] shadow-[var(--shadow-float)] ${todo ? 'bg-on-deep text-deep' : 'bg-pop text-tinta'}`}><span className="grid place-items-center text-[11px] font-semibold"><Icon name="search" size={24} />Todo</span></Link>
+      </nav>
+      {/* Ordenador: barra de arriba. */}
+      <nav aria-label="Principal" className="sticky top-0 z-30 hidden bg-deep text-on-deep md:block"><div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-8">
+        <Wordmark tone="deep" className="mr-auto" />
+        {TABS.map((t, i) => { const on = i === active; return <Link key={t.to} to={t.to} area={t.area} current={on} className={`press flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors ${on ? 'bg-area text-tinta' : 'hover:bg-deep-2'}`}><Icon name={t.icon} size={20} fill={on} />{t.label}</Link>; })}
+        <Link to="/todo" current={todo} className="press ml-2 flex h-11 items-center gap-2 rounded-full bg-pop px-5 text-[15px] font-bold text-tinta"><Icon name="search" size={18} />Todo</Link>
+      </div></nav>
+    </>}
     <Screen key={path.split('?')[0]} path={path.split('?')[0]}>
       {__PREVIEW__ && <p className="border-b border-line px-4 py-2 text-center text-xs leading-snug text-muted">Vista previa sin servidor. Lecturas, noticias y cuentas se activan al publicar la app.</p>}
       <Safe><Router path={path} /></Safe>

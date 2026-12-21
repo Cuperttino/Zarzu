@@ -80,7 +80,7 @@ export function TemplesScreen() {
     {!origin && !busy && !err && <div className="rise mt-8"><h2 className="text-[1.6rem] font-semibold leading-tight tracking-[-.025em]">Encuentra dónde ir a misa o rezar</h2><p className="mt-2 text-[15px] leading-snug text-muted">Solo pedimos tu ubicación si pulsas el botón, y no la guardamos. También puedes buscar por localidad o código postal.</p><Button className="mt-4" onClick={locate}><Icon name="target" size={18} />Usar mi ubicación</Button></div>}
     {origin && <>
       <div className="no-bar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">{RADII.map((r) => <Chip key={r} active={radius === r} onClick={() => setRadius(r)}>{r} km</Chip>)}</div>
-      <div className="mt-3 h-[42dvh] min-h-64 overflow-hidden rounded-2xl border border-line"><MapView tileUrl={config().tileUrl} center={mapCenter ?? origin} zoom={radius <= 2 ? 14.5 : radius <= 5 ? 13 : radius <= 10 ? 12 : 11} me={me} selected={sel} onSelect={setSel} markers={sorted.map(({ p, id }) => ({ id, lat: p.lat, lon: p.lon, label: p.name }))} /></div>
+      <div className="mt-3 h-[42dvh] min-h-64 overflow-hidden rounded-2xl bg-surface"><MapView tileUrl={config().tileUrl} center={mapCenter ?? origin} zoom={radius <= 2 ? 14.5 : radius <= 5 ? 13 : radius <= 10 ? 12 : 11} me={me} selected={sel} onSelect={setSel} markers={sorted.map(({ p, id }) => ({ id, lat: p.lat, lon: p.lon, label: p.name }))} /></div>
       <div className="mt-3 flex items-center justify-between gap-2 text-[13.5px] text-muted"><span className="min-w-0 truncate">{list ? `${sorted.length} ${sorted.length === 1 ? 'templo' : 'templos'} ${origin.name === 'Tu ubicación' ? 'cerca de ti' : `cerca de ${origin.name.split(',')[0]}`}` : ''}</span>
         <button className="min-h-10 shrink-0 font-medium text-gold" onClick={() => saveProfile({ place: fav && fav.lat === origin.lat ? null : { name: origin.name.split(',').slice(0, 2).join(','), lat: origin.lat, lon: origin.lon } })}>{fav && fav.lat === origin.lat ? 'Localidad favorita' : 'Guardar localidad'}</button></div>
       {selected && <ChurchCard key={selected.id} m={selected.p} distance={selected.d} onClose={() => setSel(null)} />}
@@ -105,7 +105,7 @@ function Schedule({ title, s, website, name }: { title: string; s: ScheduleInfo;
   </div>;
 }
 export function PlaceCard({ place: p, distance, onClose }: { place: Place; distance: number; onClose: () => void }) {
-  return <article className="sheet mt-3 overflow-hidden rounded-2xl border border-line bg-paper shadow-[var(--shadow-float)]">
+  return <article className="sheet mt-3 overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-float)]">
     {p.photo && <img src={p.photo} alt={p.name} loading="lazy" className="h-48 w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
     <div className="p-4">
       <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-[13px] font-medium text-gold">{KIND[p.kind]}. A {fmtKm(distance)}</p><h3 className="mt-0.5 text-[1.25rem] font-semibold leading-snug tracking-[-.015em]">{p.name}</h3></div>
@@ -146,7 +146,7 @@ function ReportForm({ place: p }: { place: Place }) {
     try { await rest('mass_reports', { method: 'POST', prefer: 'return=minimal', body: { osm_ref: p.id, church_name: p.name, schedule: schedule.trim(), source_url: src.trim() || null, note: note.trim() || null } }); setState('ok'); }
     catch (x) { setState((x as Error).message); }
   }}>
-    <label className="block text-[13px] font-medium text-muted">Horario de misas<textarea required minLength={4} maxLength={600} rows={3} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder={'Lunes a sábado 19:00\nDomingos 10:00 y 12:00'} className="mt-1 w-full rounded-xl border border-line bg-paper p-3 text-[16px] font-normal text-ink outline-none transition-[border-color,box-shadow] focus:border-pop focus:shadow-[0_0_0_4px_var(--pop-soft)]" /></label>
+    <label className="block text-[13px] font-medium text-muted">Horario de misas<textarea required minLength={4} maxLength={600} rows={3} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder={'Lunes a sábado 19:00\nDomingos 10:00 y 12:00'} className="mt-1 w-full rounded-xl bg-surface p-3 text-[16px] font-normal text-ink outline-none transition-[border-color,box-shadow] focus:border-pop focus:shadow-[0_0_0_4px_var(--pop-soft)]" /></label>
     <Input type="url" value={src} onChange={(e) => setSrc(e.target.value)} placeholder="Enlace donde lo has visto (opcional)" aria-label="Enlace a la fuente" />
     <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Nota: lo vi en el tablón, en verano cambia…" aria-label="Nota" />
     {state && state !== 'busy' && <Notice tone="error">{state}</Notice>}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Button, Chip, FavoriteButton, Icon, Input, LIT_SWATCH, Link, List, Notice, Page, Row, Section, ShareButton, Spinner, Tile, useWide } from '../components/ui.tsx';
-import { COLOR_LABEL, keys, litDay, yearSpans, type LitDay } from '../lib/calendar.ts';
+import { Button, Chip, FavoriteButton, Icon, Input, LIT_SWATCH, Link, List, Notice, Page, Ribbon, Row, Section, ShareButton, Spinner, Tile, useWide } from '../components/ui.tsx';
+import { MyParishCard } from './Extras.tsx';
+import { useStore } from '../lib/store.ts';
+import { COLOR_LABEL, keys, litDay, upcoming, yearSpans, type LitDay } from '../lib/calendar.ts';
 import { fullDate, iso, monthName, relativeTime, shortDate, today } from '../lib/dates.ts';
 import { downloadIcs, navigate, useCached, usePromise } from '../lib/app.ts';
 import { BIOS, MARTYROLOGY, QUOTES, findBio } from '../data/saints.ts';
@@ -10,25 +12,41 @@ import { saintOfDay } from '../lib/daily.ts';
 import { NewsCard, type NewsResult } from '../components/NewsCard.tsx';
 
 export function DiscoverHome() {
-  const d = today(), saint = saintOfDay(d), q = QUOTES[hash(d) % QUOTES.length];
-  return <Page wide title="Descubrir">
-    <Link to="/descubrir/misas" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
-      <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-10 -top-10 size-48 opacity-30" aria-hidden="true" fill="none" stroke="currentColor">{[18, 34, 50].map((r) => <circle key={r} cx="60" cy="60" r={r} strokeWidth=".8" />)}<circle cx="60" cy="60" r="3" fill="currentColor" /><circle cx="82" cy="44" r="2.5" fill="var(--sun)" stroke="none" /><circle cx="40" cy="78" r="2" fill="currentColor" stroke="none" /></svg>
-      <span className="relative"><span className="block text-[13px] font-bold opacity-80">Misas y adoración cerca de ti</span><span className="display mt-1.5 block text-[2.3rem]">Radar de misas</span></span>
-      <span className="relative grid size-11 shrink-0 place-items-center rounded-full feature-btn transition-transform duration-300 group-hover:translate-x-0.5"><Icon name="chevron" size={18} /></span>
-    </Link>
-    <div className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-      <Tile to="/descubrir/templos" icon="church" title="Templos en el mapa" sub="Parroquias, catedrales y santuarios" className="col-span-2 !min-h-0" />
-      <Tile to="/descubrir/noticias" icon="news" title="Noticias" sub="Vaticano, España y diócesis" />
-      <Tile to="/descubrir/calendario" icon="calendar" title="Calendario" sub="Todo el año litúrgico" />
-      <Tile to="/descubrir/santos" icon="saint" title="Santos" sub="Busca y conoce sus vidas" />
-      <Tile to="/descubrir/reflexiones" icon="flame" title="Reflexiones" sub="Para distintos momentos" />
-      <Tile to="/biblia/fondo" icon="image" title="Fondos de pantalla" sub="Con un versículo para tu móvil" />
-      <Tile to="/descubrir/musica" icon="headphones" title="Música católica" sub="Hakuna, Trigo 13 y más" />
+  const d = today(), saint = saintOfDay(d), q = QUOTES[hash(d) % QUOTES.length], news = useCached<NewsResult>('news', '/api/news'), parish = useStore((s) => s.parish);
+  return <Page wide title="Iglesia">
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Link to="/descubrir/misas" className="press feature relative block min-h-[17rem] overflow-hidden rounded-3xl p-6">
+        <svg viewBox="0 0 200 200" className="pointer-events-none absolute -right-10 -top-10 size-64" aria-hidden="true" fill="none"><circle cx="100" cy="100" r="92" fill="var(--deep-2)" fillOpacity=".55" /><circle cx="100" cy="100" r="62" fill="var(--deep-2)" /><circle cx="100" cy="100" r="30" fill="var(--hoja)" /><path d="M100 86v28M92 94h16" stroke="var(--tinta)" strokeWidth="5" strokeLinecap="round" />{[[150, 66, 'var(--sol)', 9], [58, 134, 'var(--fuego)', 8], [122, 168, 'var(--lila)', 7], [54, 74, 'var(--cielo)', 6]].map(([x, y, c, r]) => <circle key={c as string} cx={x} cy={y} r={r} fill={c as string} />)}</svg>
+        <span className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-3"><span><span className="display block text-[1.75rem]">Radar<br />de misas</span><span className="mt-2 block text-[15px] font-medium text-on-deep-2">Misas y adoración cerca de ti</span></span><span className="feature-btn grid size-14 shrink-0 place-items-center rounded-full"><Icon name="send" size={22} /></span></span>
+      </Link>
+      <div className="grid grid-cols-2 gap-3">
+        <Tile to="/descubrir/templos" area="biblia" icon="map" title="Templos en el mapa" sub="Parroquias, catedrales y santuarios" />
+        <Tile to="/perfil/pasaporte" area="yo" icon="stamp" title="Pasaporte" sub="Sella las iglesias que visitas" />
+        <Tile to="/descubrir/calendario" area="rezar" icon="calendar" title="Calendario" sub="Todo el año litúrgico" />
+        <Tile to="/descubrir/santos" area="hoy" icon="saint" title="Santos" sub="Busca y conoce sus vidas" />
+      </div>
     </div>
-    {saint && <List title="Santo de hoy" className="mt-10"><Row icon="saint" to={`/descubrir/santos/${encodeURIComponent(saint)}`} title={saint} detail="Biografía y datos" /></List>}
-    <Section title="Frase de hoy" action={<Link to="/descubrir/frases" className="text-[14px] font-medium text-gold">Más frases</Link>}>
-      <blockquote className="scripture text-[1.6rem] leading-[1.25]">«{q.text}»</blockquote><p className="mt-3 text-[14px] text-muted">{q.author}. {q.source}.</p>
+    {parish && <MyParishCard />}
+    {saint && <Link to={`/descubrir/santos/${encodeURIComponent(saint)}`} className="press mt-3 flex items-center gap-4 rounded-3xl bg-area p-5 text-tinta"><Icon name="saint" size={44} /><span className="min-w-0 flex-1"><span className="block text-[14px] font-medium">Santo de hoy</span><b className="display mt-1 block text-[1.15rem] !leading-tight">{saint}</b></span><Icon name="chevron" size={18} /></Link>}
+
+    <Section title="Noticias de la Iglesia" action={<Link to="/descubrir/noticias" className="shrink-0 pl-2 text-[14.5px] font-semibold text-gold">Ver todas</Link>}>
+      {news.stale && <p className="mb-2 text-sm text-warn">Sin conexión: pueden no ser las más recientes.</p>}
+      {news.data ? <div className="no-bar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0">{news.data.items.slice(0, 6).map((n) => <div key={n.id} className="w-[78%] max-w-80 shrink-0 snap-start lg:w-auto lg:max-w-none lg:[&:nth-child(n+4)]:hidden"><NewsCard item={n} /></div>)}</div>
+        : news.loading ? <p className="pulse-soft h-56 rounded-2xl" /> : <p className="text-[15px] text-muted">Las noticias no están disponibles ahora. {news.error}</p>}
+    </Section>
+
+    <div className="lg:grid lg:grid-cols-2 lg:gap-x-12">
+      <Section title="Lo que viene" action={<Link to="/descubrir/calendario" className="shrink-0 pl-2 text-[14.5px] font-semibold text-gold">Calendario</Link>}>
+        <ul className="list">{upcoming(d, 4).map((u) => <li key={u.date}><Link to={`/liturgia/${u.date}`} className="press flex min-h-14 items-center gap-3 py-2.5"><Ribbon color={u.color} /><span className="min-w-0 flex-1 text-[15.5px] font-semibold leading-snug">{u.title}</span><time dateTime={u.date} className="shrink-0 text-[14px] text-muted tabular">{shortDate(u.date)}</time></Link></li>)}</ul>
+      </Section>
+      <Section title="Para conocer más"><div className="list">
+        <Row to="/descubrir/reflexiones" area="iglesia" icon="plant" title="Reflexiones" detail="Para distintos momentos" />
+        <Row to="/descubrir/musica" area="yo" icon="music" title="Música católica" detail="Hakuna, Trigo 13 y más" />
+        <Row to="/biblia/fondo" area="biblia" icon="image" title="Fondos de pantalla" detail="Con un versículo para tu móvil" />
+      </div></Section>
+    </div>
+    <Section title="Frase de hoy" action={<Link to="/descubrir/frases" className="text-[14.5px] font-semibold text-gold">Más frases</Link>}>
+      <blockquote className="scripture text-[1.4rem] font-medium leading-[1.35]">«{q.text}»</blockquote><p className="mt-3 text-[14.5px] text-muted">{q.author}. {q.source}.</p>
     </Section>
   </Page>;
 }
@@ -75,7 +93,7 @@ export function CalendarScreen() {
 }
 function DayDetail({ l }: { l: LitDay }) {
   const saint = saintOfDay(l.date, l);
-  return <div key={l.date} className="rise mt-5 rounded-2xl border border-line p-5">
+  return <div key={l.date} className="rise mt-5 rounded-2xl bg-surface p-5">
     <p className="text-[13px] text-muted first-letter:uppercase">{fullDate(l.date)}</p><h3 className="mt-1 text-[1.3rem] font-semibold leading-tight tracking-[-.015em]">{l.title}</h3>
     <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[14.5px] text-ink-2"><span className="ribbon" style={{ background: SWATCH[l.color] }} />{COLOR_LABEL[l.color]}. {l.rankLabel}. {l.seasonLabel}.</p>
     {l.optional.length > 0 && <p className="mt-1 text-[15px] text-muted">También: {l.optional.join(', ')}.</p>}
@@ -190,7 +208,7 @@ export function SaintDetail({ name }: { name: string }) {
       {k > 0 && w.image && <SaintImage src={w.image} alt={w.title} className="mb-4" />}
       <p className="reading whitespace-pre-line">{w.extract}</p><p className="mt-3 text-xs text-muted">Texto de <a className="underline" target="_blank" rel="noreferrer" href={w.url}>Wikipedia: {w.title}</a>, bajo licencia CC BY-SA.</p></Section>)}
     {!bio && !wiki.loading && !wiki.data && <Notice>No tenemos una biografía contrastada de {name}. <a className="text-gold underline" target="_blank" rel="noreferrer" href={`https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`}>Buscar en Wikipedia</a></Notice>}
-    {QUOTES.filter((q) => bio && q.author.includes(bio.name)).map((q) => <figure key={q.text} className="mt-6 border-l-2 border-gold pl-4"><blockquote className="scripture text-[1.2rem] leading-[1.3]">{q.text}</blockquote><figcaption className="mt-1 text-sm text-muted">{q.source}</figcaption></figure>)}
+    {QUOTES.filter((q) => bio && q.author.includes(bio.name)).map((q) => <figure key={q.text} className="mt-6 rounded-2xl bg-surface p-5"><blockquote className="scripture text-[1.2rem] leading-[1.3]">{q.text}</blockquote><figcaption className="mt-1 text-sm text-muted">{q.source}</figcaption></figure>)}
   </Page>;
 }
 export function QuotesScreen() {
@@ -200,6 +218,6 @@ export const ThemedList = () => <Page title="Reflexiones" back="/descubrir"><Lis
 export function ThemedDetail({ id }: { id: string }) {
   const t = THEMED.find((x) => x.id === id);
   if (!t) return <Page title="Reflexiones" back="/descubrir/reflexiones"><Notice>Esa reflexión no existe.</Notice></Page>;
-  return <Page title={t.title} back="/descubrir/reflexiones"><p className="text-[1.05rem] text-ink-2">{t.intro}</p><div className="reading mt-4">{t.body.map((p, i) => <p key={i}>{p}</p>)}</div><p className="mt-8 border-t border-line pt-4 text-[13px] font-medium text-muted">Para leer en la Biblia</p><div className="mt-2 flex flex-wrap gap-2">{t.refs.map((r) => <Link key={r} to={`/biblia/buscar?q=${encodeURIComponent(r.replace(/\s*\(\d+\)/, ''))}`} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line px-3.5 text-[14.5px] font-medium transition-colors hover:border-pop hover:text-gold"><Icon name="book" size={16} />{r}</Link>)}</div></Page>;
+  return <Page title={t.title} back="/descubrir/reflexiones"><p className="text-[1.05rem] text-ink-2">{t.intro}</p><div className="reading mt-4">{t.body.map((p, i) => <p key={i}>{p}</p>)}</div><p className="mt-8 border-t border-line pt-4 text-[13px] font-medium text-muted">Para leer en la Biblia</p><div className="mt-2 flex flex-wrap gap-2">{t.refs.map((r) => <Link key={r} to={`/biblia/buscar?q=${encodeURIComponent(r.replace(/\s*\(\d+\)/, ''))}`} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-surface px-3.5 text-[14.5px] font-medium transition-colors hover:border-pop hover:text-gold"><Icon name="book" size={16} />{r}</Link>)}</div></Page>;
 }
 void ShareButton;

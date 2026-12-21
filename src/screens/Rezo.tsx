@@ -15,7 +15,7 @@ export function RezoScreen() {
   return <Page wide title="Rezo por ti" back="/oracion" subtitle="Dile a alguien que lo tienes presente en tu oración">
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-12">
       <div className="mx-auto w-full max-w-sm lg:order-2 lg:sticky lg:top-6">
-        <canvas ref={canvas} width={1080} height={1350} className="block aspect-[4/5] w-full rounded-2xl border-2 border-[var(--edge)] shadow-[var(--shadow-float)]" role="img" aria-label="Vista previa de la tarjeta" />
+        <canvas ref={canvas} width={1080} height={1350} className="block aspect-[4/5] w-full rounded-2xl shadow-[var(--shadow-float)]" role="img" aria-label="Vista previa de la tarjeta" />
       </div>
       <div className="lg:order-1">
         <Section title="¿Por quién rezas?">
@@ -25,7 +25,7 @@ export function RezoScreen() {
             <label className="block sm:col-span-2"><span className="text-[13px] font-medium text-muted">De (opcional)</span><Input value={from} maxLength={24} onChange={(e) => setFrom(e.target.value)} /></label>
           </div>
         </Section>
-        <Section title="Versículo"><ul className="space-y-2">{REZO_VERSES.map((x) => <li key={x.id}><button onClick={() => setVerse(x.id)} aria-pressed={verse === x.id} className={`press w-full rounded-2xl border-2 p-3.5 text-left ${verse === x.id ? 'border-[var(--edge)] bg-pop-soft' : 'border-line hover:bg-surface'}`}>
+        <Section title="Versículo"><ul className="space-y-2">{REZO_VERSES.map((x) => <li key={x.id}><button onClick={() => setVerse(x.id)} aria-pressed={verse === x.id} className={`press w-full rounded-2xl p-4 text-left transition-colors ${verse === x.id ? 'bg-area text-tinta [&_*]:!text-tinta' : 'bg-surface'}`}>
           <span className="reading block text-[15.5px] leading-snug">{x.text}</span><span className="mt-1 block text-[13px] font-semibold text-gold">{x.reference}</span></button></li>)}</ul></Section>
         <Section title="Diseño"><div className="flex flex-wrap gap-2">{PRAY_DESIGNS.map((d) => <Chip key={d.id} active={design === d.id} onClick={() => setDesign(d.id)}>{d.label}</Chip>)}</div></Section>
         <Button className="mt-8 w-full !min-h-14 text-[17px]" onClick={share}><Icon name="send" size={20} />Enviar por WhatsApp</Button>

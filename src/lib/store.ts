@@ -23,8 +23,8 @@ export interface Examen { day: ISODate; items: string[]; note: string; confessed
 /** Color de acento que elige cada usuario. */
 export type Accent = 'rosa' | 'azul' | 'lima' | 'naranja' | 'violeta';
 export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
-  { id: 'rosa', label: 'Rosa', swatch: '#ff3d8b' }, { id: 'azul', label: 'Azul', swatch: '#3d6bff' }, { id: 'lima', label: 'Lima', swatch: '#b6f03c' },
-  { id: 'naranja', label: 'Naranja', swatch: '#ff6a1f' }, { id: 'violeta', label: 'Violeta', swatch: '#9b6bff' },
+  { id: 'rosa', label: 'Zarzu', swatch: '#8d1b32' }, { id: 'azul', label: 'Azul', swatch: '#6b9dff' }, { id: 'lima', label: 'Lima', swatch: '#b4ea3a' },
+  { id: 'naranja', label: 'Naranja', swatch: '#ffa227' }, { id: 'violeta', label: 'Violeta', swatch: '#b18bff' },
 ];
 
 /** Pasaporte de iglesias: un sello por visita que el usuario declara (nunca automático). */
@@ -117,6 +117,14 @@ function scheduleMidnight() {
   if (!visHooked) { visHooked = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { applyTheme(); subs.forEach((f) => f()); } }); }
   midnight = setTimeout(() => { midnight = undefined; applyTheme(); subs.forEach((f) => f()); }, next.getTime() - n.getTime());
 }
+/** La barra de estado del móvil toma el color de la banda de la pantalla en la que estás. */
+let painted = '';
+export function paintStatusBar() {
+  const r = document.documentElement, k = [r.className.includes('dark'), r.dataset.accent, r.dataset.area, r.hasAttribute('data-navidad')].join();
+  if (k === painted) return; painted = k;
+  const c = document.createElement('i'); c.style.cssText = 'position:absolute;visibility:hidden;color:var(--band)'; document.documentElement.append(c);
+  const color = getComputedStyle(c).color; c.remove(); if (color) document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
+}
 export function applyTheme() {
   const t = state.settings.theme;
   const host = document.documentElement.dataset.theme;
@@ -127,7 +135,7 @@ export function applyTheme() {
   const xmas = state.settings.navidad !== 'off' && christmasThemeOn();
   document.documentElement.toggleAttribute('data-navidad', xmas);
   scheduleMidnight();
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', xmas ? (dark ? '#0a0e1f' : '#fbf8f2') : dark ? '#0d0d0e' : '#ffffff');
+  paintStatusBar();
 }
 
 // ---------- cola de operaciones pendientes con Supabase ----------

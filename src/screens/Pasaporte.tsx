@@ -1,6 +1,7 @@
 // Pasaporte de iglesias: un libro que se hojea, con un sello por cada iglesia en la que dices que has estado.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { LOGO_CROSS, LOGO_FLAME } from '../data/logo.ts';
 import { Button, Icon, Link, Notice, Page } from '../components/ui.tsx';
 import { Sello } from '../components/Sello.tsx';
 import { addVisit, PER_PAGE, removeVisit, stampDate, stampedOn, stampLook, visitsOf } from '../lib/pasaporte.ts';
@@ -18,14 +19,14 @@ function buildPages(visits: Visit[]): PageDef[] {
 }
 
 // ---------- Páginas ----------
-/** Emblema del pasaporte (la llama de Zarzu), siempre igual aunque cambie el tema de la app. */
-const Mark = ({ className = '' }: { className?: string }) => <svg viewBox="100 66 312 374" fill="currentColor" aria-hidden="true" className={className}><path d="M262 76c14 66 -30 92 -58 130 -12 -14 -18 -32 -18 -50 -40 36 -66 84 -66 138 0 86 62 142 136 142s136-58 136-142c0-92-72-150-130-218Z" /></svg>;
+/** Emblema del pasaporte (el logo de Zarzu), siempre igual aunque cambie el tema de la app. */
+const Mark = ({ className = '' }: { className?: string }) => <svg viewBox="0 0 100 149.6" fill="currentColor" aria-hidden="true" className={className}><path d={LOGO_CROSS} fillOpacity=".75" /><path d={LOGO_FLAME} /></svg>;
 function Cover({ name }: { name: string }) {
   return <div className="pp-cover absolute inset-0 flex flex-col items-center justify-between rounded-[10px_16px_16px_10px] px-6 py-9 text-center">
     <div className="pp-foil text-[11px] font-bold tracking-[.32em]">ZARZU</div>
     <div className="flex flex-col items-center">
       <div className="pp-emblem grid size-28 place-items-center rounded-full"><Mark className="pp-foil-fill h-14 w-auto" /></div>
-      <div className="pp-foil display mt-6 text-[2.5rem] leading-none tracking-[.04em]">PASAPORTE</div>
+      <div className="pp-foil display mt-6 text-[1.55rem] leading-none tracking-[.04em]">PASAPORTE</div>
       <div className="pp-foil mt-2 text-[12.5px] font-bold tracking-[.38em]">DEL PEREGRINO</div>
     </div>
     <div className="pp-foil text-[10.5px] font-semibold tracking-[.28em]">{name ? name.toUpperCase() : 'IGLESIAS VISITADAS'}</div>
@@ -51,7 +52,7 @@ function Holder({ name, visits }: { name: string; visits: Visit[] }) {
     <div className="flex h-full flex-col">
       <div className="mt-3 flex items-center gap-3">
         <div className="grid size-16 shrink-0 place-items-center rounded-xl border-2 border-[#c9b98f] bg-[#f3e8cc]"><Mark className="h-8 w-auto text-[#a35a00]" /></div>
-        <div><p className="text-[9px] font-bold tracking-[.2em] text-[#8a7a5a]">NOMBRE</p><p className="display text-[1.7rem] leading-none text-[#2b2416]">{name || 'Peregrino'}</p></div>
+        <div><p className="text-[9px] font-bold tracking-[.2em] text-[#8a7a5a]">NOMBRE</p><p className="display text-[1.05rem] leading-none text-[#2b2416]">{name || 'Peregrino'}</p></div>
       </div>
       <div className="mt-3">
         {row('SELLOS', String(visits.length))}
@@ -125,9 +126,9 @@ function Book({ pages, name, visits, onOpen, start = 0 }: { pages: PageDef[]; na
       </div>}
     </div>
     <div className="mt-6 flex items-center gap-4">
-      <button onClick={() => go(i - 1)} disabled={i === 0 || !!flip} aria-label="Página anterior" className="press grid size-12 place-items-center rounded-full border-2 border-[var(--edge)] bg-paper disabled:opacity-30"><Icon name="back" size={20} /></button>
+      <button onClick={() => go(i - 1)} disabled={i === 0 || !!flip} aria-label="Página anterior" className="press grid size-12 place-items-center rounded-full bg-surface disabled:opacity-30"><Icon name="back" size={20} /></button>
       <div className="flex gap-1.5" aria-hidden="true">{pages.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === (flip ? flip.to : i) ? 'w-5 bg-ink' : 'w-1.5 bg-line'}`} />)}</div>
-      <button onClick={() => go(i + 1)} disabled={i === pages.length - 1 || !!flip} aria-label="Página siguiente" className="press grid size-12 place-items-center rounded-full border-2 border-[var(--edge)] bg-pop text-[#111] disabled:opacity-30"><Icon name="back" size={20} className="rotate-180" /></button>
+      <button onClick={() => go(i + 1)} disabled={i === pages.length - 1 || !!flip} aria-label="Página siguiente" className="press grid size-12 place-items-center rounded-full bg-pop text-tinta disabled:opacity-30"><Icon name="back" size={20} className="rotate-180" /></button>
     </div>
     <p className="mt-2 text-[13px] text-muted">{i === 0 ? 'Desliza o pulsa la flecha para abrirlo' : `${label(i)} · ${i + 1} de ${pages.length}`}</p>
   </div>;
@@ -242,10 +243,10 @@ function Ceremony({ v, onClose }: { v: Visit; onClose: () => void }) {
       </>}
     </div>
     <div className={`mt-7 text-center text-white transition-all duration-500 ${stage === 'done' ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}>
-      <p className="display text-[2.4rem] leading-none text-sun">¡Sellado!</p>
+      <p className="display text-[1.49rem] leading-none text-sun">¡Sellado!</p>
       <p className="mx-auto mt-2 max-w-xs text-[15px] leading-snug text-white/85">{v.church.name} · {longDate(v.date)}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-        <button onClick={() => { onClose(); navigate(`/perfil/pasaporte?p=${pageN + 2}`); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-[#111] bg-sun px-5 text-[15.5px] font-extrabold text-[#111] shadow-[3px_3px_0_#111]"><Icon name="passport" size={19} />Ver mi pasaporte</button>
+        <button onClick={() => { onClose(); navigate(`/perfil/pasaporte?p=${pageN + 2}`); }} className="press inline-flex min-h-12 items-center gap-2 rounded-xl bg-sun px-5 text-[15.5px] font-extrabold text-tinta"><Icon name="passport" size={19} />Ver mi pasaporte</button>
         <button onClick={onClose} className="press inline-flex min-h-12 items-center rounded-xl px-5 text-[15.5px] font-bold text-white/90">Hecho</button>
       </div>
     </div>
@@ -256,17 +257,17 @@ const stampLookInk = (v: Visit) => stampLook(v.church.id, v.id).ink;
 function ConfirmSheet({ church, onCancel, onConfirm }: { church: Visit['church']; onCancel: () => void; onConfirm: (d: ISODate) => void }) {
   const [when, setWhen] = useState<'hoy' | 'ayer' | 'otro'>('hoy'), [other, setOther] = useState(addDays(today(), -2));
   const date = when === 'hoy' ? today() : when === 'ayer' ? addDays(today(), -1) : other, already = stampedOn(church.id, date);
-  const chip = (k: typeof when, l: string) => <button onClick={() => setWhen(k)} aria-pressed={when === k} className={`press min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${when === k ? 'border-[var(--edge)] bg-pop text-[#111]' : 'border-line'}`}>{l}</button>;
+  const chip = (k: typeof when, l: string) => <button onClick={() => setWhen(k)} aria-pressed={when === k} className={`press min-h-11 rounded-full px-4 text-[15px] font-semibold ${when === k ? 'bg-ink text-paper' : 'bg-surface'}`}>{l}</button>;
   return createPortal(<div className="fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[3px] md:items-center md:p-6" role="dialog" aria-modal="true" aria-labelledby="pp-q" onClick={onCancel}>
     <div className="sheet w-full max-w-md rounded-t-3xl bg-paper p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-pop-soft text-gold"><Icon name="stamp" size={26} /></span>
-        <div><h2 id="pp-q" className="display text-[1.9rem] leading-none">¿Has estado aquí?</h2></div></div>
+        <div><h2 id="pp-q" className="display text-[1.18rem] leading-none">¿Has estado aquí?</h2></div></div>
       <p className="mt-4 text-[17px] font-semibold leading-snug">{church.name}</p>
       <p className="text-[14px] text-muted">{[church.address, church.town].filter(Boolean).join(', ')}</p>
       <p className="mt-5 text-[13px] font-medium text-muted">¿Cuándo?</p>
       <div className="mt-2 flex flex-wrap gap-2">{chip('hoy', 'Hoy')}{chip('ayer', 'Ayer')}{chip('otro', 'Otro día')}</div>
-      {when === 'otro' && <input type="date" value={other} max={today()} onChange={(e) => e.target.value && setOther(e.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-[16px]" />}
-      <button disabled={already} onClick={() => onConfirm(date)} className="press mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--edge)] bg-pop text-[17px] font-extrabold text-[#111] shadow-[3px_3px_0_var(--edge)] disabled:opacity-50">
+      {when === 'otro' && <input type="date" value={other} max={today()} onChange={(e) => e.target.value && setOther(e.target.value)} className="mt-3 min-h-11 w-full rounded-xl bg-surface px-3 text-[16px]" />}
+      <button disabled={already} onClick={() => onConfirm(date)} className="press mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-pop text-[17px] font-extrabold text-tinta disabled:opacity-50">
         <Icon name="stamp" size={20} />{already ? 'Ya está sellada ese día' : 'Sí, he estado. Sellar'}</button>
       <button onClick={onCancel} className="press mt-2 w-full rounded-xl py-3 text-[15px] font-semibold text-muted">Cancelar</button>
       <p className="mt-2 text-center text-[12.5px] text-muted">Sella solo las iglesias en las que hayas estado de verdad.</p>
@@ -281,7 +282,7 @@ export function SealButton({ church }: { church: Visit['church'] }) {
   const count = useStore((s) => Object.values(s.pasaporte ?? {}).filter((v) => !v.removed && v.church.id === church.id).length);
   return <>
     <button onClick={() => (todayDone ? navigate('/perfil/pasaporte') : setAsk(true))}
-      className={`press mt-3 ml-2 inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 text-[14.5px] font-medium ${todayDone ? 'border-transparent bg-pop-soft text-gold' : 'border-line'}`}>
+      className={`press mt-2 mr-2 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold ${todayDone ? 'bg-pop-soft text-gold' : 'bg-paper'}`}>
       <Icon name={todayDone ? 'check' : 'stamp'} size={17} />{todayDone ? 'Sellada hoy · ver pasaporte' : count ? `Sellar pasaporte (${count})` : 'Sellar pasaporte'}
     </button>
     {ask && <ConfirmSheet church={church} onCancel={() => setAsk(false)} onConfirm={(d) => { unlockAudio(); const v = addVisit(church, d); setAsk(false); if (v) setCer(v); }} />}

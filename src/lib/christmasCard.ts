@@ -6,7 +6,7 @@ export const CARD_DESIGNS: { id: CardDesign; label: string }[] = [
 export interface CardOptions { design: CardDesign; title: string; verse: string; reference: string; to?: string; from?: string }
 
 const W = 1080, H = 1350;
-const SERIF = 'Newsreader, Georgia, serif', SANS = 'Archivo, Arial, sans-serif';
+const SERIF = 'Literata, Georgia, serif', SANS = 'Unbounded, Arial, sans-serif';
 
 function wrap(x: CanvasRenderingContext2D, text: string, max: number): string[] {
   const out: string[] = []; let line = '';
@@ -49,7 +49,7 @@ type Palette = { ink: string; soft: string; accent: string; ref: string };
 function background(x: CanvasRenderingContext2D, d: CardDesign): Palette {
   const r = rnd(7);
   if (d === 'noche') {
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1240'); g.addColorStop(.7, '#1b2a7a'); g.addColorStop(1, '#2b3bff'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1240'); g.addColorStop(.7, '#1b2a7a'); g.addColorStop(1, '#3453c4'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) { x.globalAlpha = .25 + r() * .6; x.beginPath(); x.arc(r() * W, r() * H * .8, r() * 2.6 + .6, 0, Math.PI * 2); x.fill(); }
     x.globalAlpha = 1;
     const glow = x.createRadialGradient(W - 190, 190, 0, W - 190, 190, 200); glow.addColorStop(0, 'rgba(255,225,77,.55)'); glow.addColorStop(1, 'rgba(255,225,77,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 450);
@@ -84,7 +84,7 @@ function background(x: CanvasRenderingContext2D, d: CardDesign): Palette {
 
 /** Dibuja la felicitación en el lienzo indicado (1080×1350). */
 export async function drawCard(c: HTMLCanvasElement, o: CardOptions) {
-  await Promise.all([document.fonts.load(`italic 400 60px ${SERIF}`), document.fonts.load(`400 48px ${SERIF}`), document.fonts.load(`900 44px ${SANS}`), document.fonts.load(`600 30px ${SANS}`)]).catch(() => {});
+  await Promise.all([document.fonts.load(`italic 400 60px ${SERIF}`), document.fonts.load(`400 48px ${SERIF}`), document.fonts.load(`800 44px ${SANS}`), document.fonts.load(`600 30px ${SANS}`)]).catch(() => {});
   c.width = W; c.height = H;
   const x = c.getContext('2d')!; x.clearRect(0, 0, W, H); x.textBaseline = 'alphabetic';
   const p = background(x, o.design), classic = o.design === 'clasica', center = classic || o.design === 'belen';
@@ -93,8 +93,8 @@ export async function drawCard(c: HTMLCanvasElement, o: CardOptions) {
   let y = classic ? 300 : o.design === 'belen' ? 300 : 230;
   if (o.to) { x.font = `600 34px ${SANS}`; x.fillStyle = p.soft; x.fillText(`Para ${o.to}`, tx, y); y += 30; }
   // Título
-  let ts = 118; x.font = `900 ${ts}px ${SANS}`;
-  while (x.measureText(o.title).width > W - 160 && ts > 64) { ts -= 4; x.font = `900 ${ts}px ${SANS}`; }
+  let ts = 118; x.font = `800 ${ts}px ${SANS}`;
+  while (x.measureText(o.title).width > W - 160 && ts > 64) { ts -= 4; x.font = `800 ${ts}px ${SANS}`; }
   y += ts * .9; x.fillStyle = p.accent; x.fillText(o.title, tx, y);
   // Versículo: el tamaño se ajusta al hueco libre encima del dibujo
   const room = (classic ? H - 330 : o.design === 'belen' ? H - 560 : H - 520) - y - 90;
@@ -102,7 +102,7 @@ export async function drawCard(c: HTMLCanvasElement, o: CardOptions) {
   for (; size >= 34; size -= 2) { x.font = `italic 400 ${size}px ${SERIF}`; lines = wrap(x, `«${o.verse}»`, maxW); if (lines.length * size * 1.25 <= room) break; }
   y += 40 + size; x.fillStyle = p.ink;
   for (const l of lines) { x.fillText(l, tx, y); y += size * 1.25; }
-  x.font = `900 36px ${SANS}`; x.fillStyle = p.ref; x.fillText(o.reference, tx, y + 14);
+  x.font = `800 36px ${SANS}`; x.fillStyle = p.ref; x.fillText(o.reference, tx, y + 14);
   // Firma y marca
   x.textAlign = center ? 'center' : 'left';
   if (o.from) { x.font = `italic 400 44px ${SERIF}`; x.fillStyle = classic ? p.ink : '#ffffff'; x.fillText(`Con cariño, ${o.from}`, tx, classic ? H - 200 : y + 100); }

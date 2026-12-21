@@ -45,12 +45,12 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
   return <Page title="Grupos de oración" back="/oracion" subtitle="Reza con tus amigos y animaos unos a otros">
     {grupos.length > 0 && <ul className="space-y-2.5">{grupos.map((g) => { const c = cached(g.code); return <li key={g.code}>
       <Link to={`/grupos/${g.code}`} className="brut press flex items-center gap-3 rounded-2xl bg-paper p-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-pop text-[#111]"><Icon name="flame" size={24} /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-pop text-tinta"><Icon name="flame" size={24} /></span>
         <span className="min-w-0 flex-1"><b className="block text-[17px] font-bold">{g.name}</b><span className="text-[13.5px] text-muted">{c ? `${c.members.length} ${c.members.length === 1 ? 'persona' : 'personas'} · ${c.week.count} esta semana` : 'Abrir'}</span></span>
         <Icon name="chevron" size={16} />
       </Link></li>; })}</ul>}
     {!grupos.length && mode === 'none' && <div className="rounded-2xl bg-surface p-5 text-[15.5px] leading-relaxed">
-      <p className="display text-[1.8rem] leading-none">Rezar juntos anima</p>
+      <p className="display text-[1.12rem] leading-none">Rezar juntos anima</p>
       <p className="mt-2 text-ink-2">Crea un grupo con tus amigos, tu familia o tu grupo de la parroquia. Cada vez que alguien reza o lee la Biblia en Zarzu, suma para todos y los demás lo ven.</p>
     </div>}
     {mode === 'none' && <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
@@ -95,11 +95,11 @@ export function GroupScreen({ code }: { code: string }) {
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-10">
       <div>
         <div className="brut relative overflow-hidden rounded-2xl bg-blue p-5 text-white">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-sun">Esta semana</p>
-          <p className="mt-1 flex items-baseline gap-2"><span className="display text-[4.2rem] leading-none text-sun">{st.week.count}</span><span className="text-[17px] font-semibold">{st.week.count === 1 ? 'vez hemos rezado' : 'veces hemos rezado'}</span></p>
+          <p className="text-[13px] font-semibold text-sun">Esta semana</p>
+          <p className="mt-1 flex items-baseline gap-2"><span className="display text-[2.6rem] leading-none text-sun">{st.week.count}</span><span className="text-[17px] font-semibold">{st.week.count === 1 ? 'vez hemos rezado' : 'veces hemos rezado'}</span></p>
           <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-sun transition-all duration-700" style={{ width: `${pct * 100}%` }} /></div>
-          <p className="mt-2 text-[13.5px] text-[#dfe3ff]">{pct >= 1 ? '¡Meta de la semana cumplida! Seguid así.' : `Meta: ${st.week.goal} (una al día cada uno) · Desde que empezasteis: ${st.total}`}</p>
-          <p className="mt-1 text-[12.5px] text-[#dfe3ff]/80">Cada oración, rosario, evangelio o capítulo de la Biblia suma uno.</p>
+          <p className="mt-2 text-[13.5px] text-on-deep-2">{pct >= 1 ? '¡Meta de la semana cumplida! Seguid así.' : `Meta: ${st.week.goal} (una al día cada uno) · Desde que empezasteis: ${st.total}`}</p>
+          <p className="mt-1 text-[12.5px] text-on-deep-2/80">Cada oración, rosario, evangelio o capítulo de la Biblia suma uno.</p>
         </div>
         <Section title="Lo último">
           {!st.feed.length && <p className="text-[15px] text-muted">Todavía no hay nada. Reza algo en Zarzu y aparecerá aquí.</p>}
@@ -143,11 +143,11 @@ function CheerPush() {
 }
 
 function MemberRow({ m, code, me }: { m: GMember; code: string; me: boolean }) {
-  return <Link to={`/grupos/${code}/${m.id}`} className="press hoverable flex items-center gap-3 rounded-2xl border-2 border-line p-3">
+  return <Link to={`/grupos/${code}/${m.id}`} className="press hoverable flex items-center gap-3 rounded-2xl bg-surface p-3">
     <Avatar name={m.name} />
     <span className="min-w-0 flex-1"><b className="block truncate text-[15.5px] font-bold">{m.name}{me && <span className="font-medium text-muted"> (tú)</span>}</b>
       <span className="block truncate text-[13px] text-muted">{m.lastAt ? `${ago(m.lastAt)} · ${m.lastLabel}` : 'Aún no ha rezado en el grupo'}</span></span>
-    <span className="text-right"><b className="block text-[18px] font-black tabular">{m.week}</b><span className="text-[11px] text-muted">semana</span></span>
+    <span className="text-right"><b className="block text-[18px] font-extrabold tabular">{m.week}</b><span className="text-[11px] text-muted">semana</span></span>
   </Link>;
 }
 
@@ -173,14 +173,14 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
     <div className="flex items-center gap-4"><Avatar name={m.name} size={72} />
       <div className="grid flex-1 grid-cols-3 gap-2 text-center">
-        {[[m.week, 'esta semana'], [m.total, 'en total'], [m.streak, m.streak === 1 ? 'día seguido' : 'días seguidos']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[2rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
+        {[[m.week, 'esta semana'], [m.total, 'en total'], [m.streak, m.streak === 1 ? 'día seguido' : 'días seguidos']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[1.24rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
       </div>
     </div>
     <Section title="Lo último que ha leído de la Biblia">
       {m.reading ? <div className="brut rounded-2xl bg-pop-soft p-4">
-        <p className="display text-[2rem] leading-none">{m.reading.label}</p>
+        <p className="display text-[1.24rem] leading-none">{m.reading.label}</p>
         <p className="mt-1 text-[13.5px] text-muted">{ago(m.reading.at)}</p>
-        {!isMe && <Link to={`/biblia/${book}/${ch}`} className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-[var(--edge)] bg-paper px-4 text-[15px] font-bold"><Icon name="book" size={18} />Leerlo tú también</Link>}
+        {!isMe && <Link to={`/biblia/${book}/${ch}`} className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-paper px-4 text-[15px] font-bold"><Icon name="book" size={18} />Leerlo tú también</Link>}
       </div> : <p className="text-[15px] text-muted">{m.shareReading ? 'Todavía no ha leído la Biblia en Zarzu desde que está en el grupo.' : 'Ha preferido no compartir lo que lee de la Biblia.'}</p>}
     </Section>
     <Section title="Lo último que ha rezado">

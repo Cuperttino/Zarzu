@@ -39,11 +39,11 @@ export function WallpaperScreen() {
         <div className={`relative mx-auto overflow-hidden border-[7px] border-[#111] bg-[#111] shadow-[var(--shadow-float)] ${device === 'tablet' ? 'w-[min(80vw,21rem)] rounded-[1.6rem]' : 'w-[min(62vw,15.5rem)] rounded-[2.3rem]'}`} style={{ aspectRatio: `${w} / ${h}` }}>
           <canvas ref={canvas} className="block size-full" role="img" aria-label="Vista previa del fondo de pantalla" />
           {/* Así se verá el reloj de la pantalla de bloqueo (solo en la vista previa) */}
-          {story ? <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-3"><div className="flex gap-1"><span className="h-[3px] flex-1 rounded-full bg-white/90" /><span className="h-[3px] flex-1 rounded-full bg-white/35" /></div>
+          {story ? <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-3"><div className="flex gap-1"><span className="h-2 flex-1 rounded-full bg-white/90" /><span className="h-2 flex-1 rounded-full bg-white/35" /></div>
             <div className="mt-2 flex items-center gap-1.5"><span className="size-5 rounded-full border border-white/70 bg-white/25" /><span className="text-[10px] font-bold text-white">tu_cuenta</span></div></div>
           : <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 text-center ${design === 'papel' || (design === 'liturgico' && litColor === 'blanco') ? 'text-[#2a2214]/80' : 'text-white/90'}`} style={{ top: device === 'movil' ? '9%' : '12%' }}>
             <p className="text-[11px] font-semibold">{lockDate()}</p>
-            <p className="font-[Archivo] text-[3.6rem] font-bold leading-none tracking-tight" style={{ fontStretch: '80%' }}>9:41</p>
+            <p className="text-[3.6rem] font-semibold leading-none tracking-tight">9:41</p>
           </div>}
           {device === 'movil' && <span aria-hidden="true" className="absolute left-1/2 top-2.5 size-3 -translate-x-1/2 rounded-full bg-black" />}
         </div>
@@ -59,10 +59,10 @@ export function WallpaperScreen() {
           </div>
           {source === 'domingo' && (!gospel ? <Spinner /> : <>
             <p className="mt-4 text-[13.5px] text-muted">{gospel.reference} · evangelio del {longDate(sunday)}. Elige la frase que quieras:</p>
-            <ul className="mt-2 space-y-2">{sentences.map((s) => <li key={s}><button onClick={() => setPick(s)} aria-pressed={pick === s} className={`press w-full rounded-2xl border-2 p-3.5 text-left ${pick === s ? 'border-[var(--edge)] bg-pop-soft' : 'border-line hover:bg-surface'}`}><span className="reading block text-[15.5px] leading-snug">{s}</span></button></li>)}</ul>
+            <ul className="mt-2 space-y-2">{sentences.map((s) => <li key={s}><button onClick={() => setPick(s)} aria-pressed={pick === s} className={`press w-full rounded-2xl p-4 text-left transition-colors ${pick === s ? 'bg-area text-tinta [&_*]:!text-tinta' : 'bg-surface'}`}><span className="reading block text-[15.5px] leading-snug">{s}</span></button></li>)}</ul>
           </>)}
           {source === 'hoy' && (verse.data ? <p className="reading mt-4 rounded-2xl bg-surface p-4 text-[15.5px] leading-snug">{verse.data.text} <b className="font-sans text-[13px] text-gold">{verse.data.ref}</b></p> : <Spinner />)}
-          {source === 'guardados' && (saved.length ? <ul className="mt-4 space-y-2">{saved.map((f, i) => <li key={f.id}><button onClick={() => setFav(i)} aria-pressed={fav === i} className={`press w-full rounded-2xl border-2 p-3.5 text-left ${fav === i ? 'border-[var(--edge)] bg-pop-soft' : 'border-line hover:bg-surface'}`}><span className="reading block text-[15.5px] leading-snug">{f.body}</span><span className="mt-1 block text-[13px] font-semibold text-gold">{f.title}</span></button></li>)}</ul>
+          {source === 'guardados' && (saved.length ? <ul className="mt-4 space-y-2">{saved.map((f, i) => <li key={f.id}><button onClick={() => setFav(i)} aria-pressed={fav === i} className={`press w-full rounded-2xl p-4 text-left transition-colors ${fav === i ? 'bg-area text-tinta [&_*]:!text-tinta' : 'bg-surface'}`}><span className="reading block text-[15.5px] leading-snug">{f.body}</span><span className="mt-1 block text-[13px] font-semibold text-gold">{f.title}</span></button></li>)}</ul>
             : <div className="mt-4"><Notice>Aún no tienes versículos guardados. Toca el corazón de un versículo para guardarlo.</Notice></div>)}
           {source === 'este' && given && <p className="reading mt-4 rounded-2xl bg-surface p-4 text-[15.5px] leading-snug">{given.text} <b className="font-sans text-[13px] text-gold">{given.reference}</b></p>}
         </Section>

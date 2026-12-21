@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NovenaCard } from '../components/AdventCards.tsx';
-import { Button, Chip, FavoriteButton, Icon, Link, List, Notice, Page, Paragraphs, Row, Section, ShareButton, Tile } from '../components/ui.tsx';
+import { Button, Chip, FavoriteButton, Icon, Link, Notice, Page, Paragraphs, Row, Section, ShareButton, Tile } from '../components/ui.tsx';
 import { CATEGORIES, MYSTERIES, PRAYERS, chapletSteps, mysteriesOfDay, rosarySteps, type Step } from '../data/prayers.ts';
 import { logActivity, setState, useStore, getState } from '../lib/store.ts';
 import { CONFESSION_STEPS, EXAMEN, EXAMEN_INTRO, EXAMEN_PRAYER } from '../data/examen.ts';
@@ -9,22 +9,30 @@ import { useCloud } from '../lib/puter.ts';
 import type { Examen } from '../lib/store.ts';
 
 export function PrayerHome() {
-  const key = mysteriesOfDay(new Date().getDay()), m = MYSTERIES[key];
-  return <Page wide title="Oración">
-    <NovenaCard className="mb-5" />
-    <Link to="/oracion/rosario" className="press rise group relative flex items-end justify-between gap-4 overflow-hidden rounded-2xl p-5 feature">
-      <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-6 -top-6 size-40 opacity-25" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return <circle key={i} cx={60 + 48 * Math.cos(a)} cy={60 + 48 * Math.sin(a)} r={i % 5 === 0 ? 4.5 : 3} fill="currentColor" />; })}</svg>
-      <span className="relative"><span className="block text-[13px] font-bold opacity-80">Hoy, {m.name.toLowerCase()}</span><span className="display mt-1.5 block text-[2.3rem]">Rezar el rosario</span></span>
-      <span className="relative grid size-11 shrink-0 place-items-center rounded-full feature-btn transition-transform duration-300 group-hover:translate-x-0.5"><Icon name="play" size={18} /></span>
-    </Link>
-    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-      <Tile to="/oracion/coronilla" icon="sacred" title="Coronilla de la Misericordia" />
-      <Tile to="/oracion/examen" icon="candle" title="Examen de conciencia" sub="Para prepararte a la confesión" />
-      <Tile to="/grupos" icon="user" title="Grupos de oración" sub="Reza con tus amigos y animaos" />
-      <Tile to="/oracion/rezo-por-ti" icon="heart" title="Rezo por ti" sub="Díselo a alguien por WhatsApp" />
-      <Tile to="/descubrir/musica" icon="headphones" title="Música católica" sub="Para escuchar y rezar cantando" />
+  const key = mysteriesOfDay(new Date().getDay()), m = MYSTERIES[key], going = useStore((s) => ((s.rosary?.[`rosario-${key}`] as number | undefined) ?? 0) > 0);
+  const [cat, setCat] = useState<string>(CATEGORIES[0]);
+  return <Page wide title="Rezar">
+    <div className="lg:grid lg:grid-cols-2 lg:gap-x-10"><div>
+      <Link to="/oracion/rosario" className="press feature relative block overflow-hidden rounded-3xl p-6">
+        <svg viewBox="0 0 200 200" className="pointer-events-none absolute -right-12 -top-12 size-60" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - .4; return <circle key={i} cx={100 + 78 * Math.cos(a)} cy={100 + 78 * Math.sin(a)} r={i % 6 === 0 ? 9.5 : 6.5} fill={i % 6 === 0 ? 'var(--sol)' : 'var(--lila)'} fillOpacity={i % 6 === 0 ? 1 : .85} />; })}</svg>
+        <span className="display relative block max-w-[8ch] pt-24 text-[1.9rem]">{going ? 'Sigue tu rosario' : 'Rezar el rosario'}</span>
+        <span className="relative mt-4 flex items-center justify-between gap-3"><span className="text-[15px] font-medium text-on-deep-2">Hoy, {m.name.toLowerCase()}</span><span className="feature-btn grid size-14 shrink-0 place-items-center rounded-full"><Icon name="play" size={22} /></span></span>
+      </Link>
+      <NovenaCard className="mt-3" />
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Tile to="/oracion/dios-te-habla" area="yo" icon="chat" title="Dios te habla" sub="Saca tu tarjeta de hoy" />
+        <Tile to="/oracion/coronilla" area="hoy" icon="sacred" title="Coronilla de la Misericordia" />
+        <Tile to="/oracion/examen" area="rezar" icon="candle" title="Examen de conciencia" sub="Para prepararte a la confesión" />
+        <Tile to="/grupos" area="biblia" icon="users" title="Grupos de oración" sub="Reza con tus amigos y animaos" />
+        <Tile to="/oracion/rezo-por-ti" area="iglesia" icon="hand" title="Rezo por ti" sub="Díselo a alguien por WhatsApp" />
+        <Tile to="/descubrir/musica" area="yo" icon="music" title="Música católica" sub="Para escuchar y rezar cantando" />
+      </div>
     </div>
-    <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">{CATEGORIES.map((c) => <List key={c} title={c} className="mt-9">{PRAYERS.filter((p) => p.category === c).map((p) => <Row key={p.id} to={`/oracion/${p.id}`} title={p.title} />)}</List>)}</div>
+    <section className="mt-11 lg:mt-0" aria-label="Oraciones">
+      <h2 className="text-[1.15rem]">Oraciones</h2>
+      <div role="tablist" aria-label="Tipos de oración" className="no-bar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 md:-mx-8 md:px-8 lg:mx-0 lg:flex-wrap lg:px-0">{CATEGORIES.map((c) => <Chip key={c} role="tab" aria-selected={c === cat} active={c === cat} onClick={() => setCat(c)}>{c}</Chip>)}</div>
+      <div className="list mt-3">{PRAYERS.filter((p) => p.category === cat).map((p) => <Row key={p.id} to={`/oracion/${p.id}`} title={p.title} />)}</div>
+    </section></div>
   </Page>;
 }
 
@@ -44,11 +52,11 @@ function BeadRing({ beads, index, label, onPick }: { beads: Step[]; index: numbe
   return <div className="relative mx-auto aspect-square w-full max-w-[19rem]">
     <svg viewBox="0 0 300 300" className="absolute inset-0 size-full" aria-hidden="true">
       {beads.map((b, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2, x = C + R * Math.cos(a), y = C + R * Math.sin(a), big = b.bead === 'large', past = i < index, cur = i === index;
-        return <circle key={b.id} cx={x} cy={y} r={big ? 12 : 9} className="bead" style={{ transform: cur ? 'scale(1.45)' : undefined, fill: cur ? 'var(--pop)' : past ? 'var(--ink-2)' : 'var(--sand)' }} />; })}
+        return <circle key={b.id} cx={x} cy={y} r={big ? 12 : 9} className="bead" style={{ transform: cur ? 'scale(1.45)' : undefined, fill: cur ? 'var(--pop)' : past ? (big ? 'var(--gold)' : 'var(--lila)') : 'var(--sand)' }} />; })}
     </svg>
     {beads.map((b, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return <button key={b.id} aria-label={b.label} onClick={(e) => { e.stopPropagation(); onPick(i); }} className="absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${((C + R * Math.cos(a)) / 300) * 100}%`, top: `${((C + R * Math.sin(a)) / 300) * 100}%` }} />; })}
     <div className="pointer-events-none absolute inset-0 grid place-items-center text-center" aria-live="polite">
-      <div key={label} className="pop px-14">{m ? <><p className="display tabular text-[7rem]">{m[1]}</p><p className="mt-1 text-[14px] text-muted">de {m[2]}</p></> : <p className="display text-[2.2rem]">{label}</p>}</div>
+      <div key={label} className="pop px-14">{m ? <><p className="display tabular text-[5.2rem]">{m[1]}</p><p className="mt-1 text-[14px] text-muted">de {m[2]}</p></> : <p className="display text-[1.5rem]">{label}</p>}</div>
     </div>
   </div>;
 }
@@ -68,19 +76,19 @@ function BeadPrayer({ title, steps, storageKey, activity, subtitle, footer }: { 
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(i + 1); } if (e.key === 'ArrowLeft') go(i - 1); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
   if (finished) return <Page title="Oración terminada" back="/oracion"><div className="rise mb-6 grid size-16 place-items-center rounded-full bg-pop-soft text-gold"><Icon name="check" size={30} /></div><p className="reading">Queda en tu historial de hoy. Que la paz te acompañe.</p><div className="mt-6 flex flex-wrap gap-2.5"><Button kind="ghost" onClick={() => { setFinished(false); setI(0); }}>Rezar de nuevo</Button><Link to="/oracion"><Button>Volver a Oración</Button></Link></div></Page>;
   return <Page title={title} back="/oracion" subtitle={subtitle}>
-    <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i + 1} aria-label="Avance de la oración" className="h-[3px] overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-pop transition-[width] duration-500 ease-out" style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></div>
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i + 1} aria-label="Avance de la oración" className="h-2 overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-pop transition-[width] duration-500 ease-out" style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></div>
     <div onClick={() => go(i + 1)} className="mt-4 cursor-pointer select-none">
       <p className="text-center text-[13px] font-medium text-muted">{step.group}</p>
-      {beads.length > 1 ? <BeadRing beads={beads} index={Math.max(0, beadIndex)} label={step.label} onPick={(n) => go(steps.indexOf(beads[n]))} /> : <p key={step.id} className="display rise py-12 text-center text-[3.4rem]">{step.label}</p>}
+      {beads.length > 1 ? <BeadRing beads={beads} index={Math.max(0, beadIndex)} label={step.label} onPick={(n) => go(steps.indexOf(beads[n]))} /> : <p key={step.id} className="display rise py-12 text-center text-[2.1rem]">{step.label}</p>}
     </div>
     {step.mystery && <div className="mt-3 flex items-center gap-3">
-      <div className="min-w-0 border-l-2 border-gold pl-3"><h2 className="text-[1.2rem] font-semibold leading-tight">{step.mystery.title}</h2><p className="mt-0.5 text-[13.5px] text-muted">Fruto: {step.mystery.fruit.toLowerCase()}. {step.mystery.ref}</p></div>
+      <div className="min-w-0 pl-0"><h2 className="text-[1.2rem] font-semibold leading-tight">{step.mystery.title}</h2><p className="mt-0.5 text-[13.5px] text-muted">Fruto: {step.mystery.fruit.toLowerCase()}. {step.mystery.ref}</p></div>
     </div>}
     <div className="mt-4">
       <p className="text-[13px] font-medium text-muted">{step.label}</p>
       <div className="reading mt-1"><Paragraphs text={step.id.startsWith('mi-') ? 'Contempla este misterio un momento, en silencio.' : step.text} /></div>
     </div>
-    <div className="bottom-fade sticky bottom-[4.8rem] z-10 -mx-5 mt-5 flex gap-2 px-5 pb-2 pt-6 md:bottom-0 md:pb-4">
+    <div className="bottom-fade sticky bottom-[var(--dock)] z-10 -mx-5 mt-5 flex gap-2 px-5 pb-2 pt-6 md:bottom-0 md:pb-4">
       <Button kind="ghost" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Anterior"><Icon name="back" size={18} /></Button>
       <Button className="flex-1 !min-h-14 text-[17px]" onClick={() => go(i + 1)}>{i === steps.length - 1 ? 'Terminar' : 'Siguiente'}</Button>
     </div>
@@ -109,10 +117,10 @@ export function ExamenScreen() {
   const go = (n: number) => { setI(n); scrollTo({ top: 0, behavior: 'smooth' }); };
   const contrition = PRAYERS.find((p) => p.id === 'senor-mio');
   return <Page title="Examen de conciencia" back="/oracion" subtitle="Para prepararte a la confesión">
-    <div className="mb-6 h-[3px] overflow-hidden rounded-full bg-sand" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={i} aria-label="Progreso del examen"><div className="h-full rounded-full bg-pop transition-[width] duration-500" style={{ width: `${(i / total) * 100}%` }} /></div>
+    <div className="mb-6 h-2 overflow-hidden rounded-full bg-sand" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={i} aria-label="Progreso del examen"><div className="h-full rounded-full bg-pop transition-[width] duration-500" style={{ width: `${(i / total) * 100}%` }} /></div>
     {i === 0 && <div key="intro" className="slide">
       {EXAMEN_INTRO.map((p) => <p key={p} className="mt-3 text-[17px] leading-relaxed">{p}</p>)}
-      <blockquote className="scripture my-6 border-l-2 border-gold pl-4 text-[1.25rem] leading-snug">{EXAMEN_PRAYER}</blockquote>
+      <blockquote className="scripture my-6 rounded-2xl bg-surface p-5 text-[1.25rem] leading-snug">{EXAMEN_PRAYER}</blockquote>
       <Notice><b>Solo se guarda si tú quieres.</b> Al terminar podrás guardarlo para verlo más tarde; si no, se borra al salir de esta pantalla.</Notice>
       <Button className="mt-5 w-full !min-h-14 text-[17px]" onClick={() => go(1)}>Empezar</Button>
       {count > 0 && <Link to="/oracion/examen/anteriores" className="mt-2 block"><Button kind="ghost" className="w-full"><Icon name="book" size={18} />Exámenes anteriores ({count})</Button></Link>}
@@ -122,10 +130,10 @@ export function ExamenScreen() {
       <h2 className="mt-1 text-[1.7rem] font-semibold leading-[1.1] tracking-[-.025em]">{section.title}</h2>
       <ul className="list mt-5">{section.questions.map((q) => { const on = marked.has(q); return <li key={q}>
         <button onClick={() => toggle(q)} aria-pressed={on} className={`press flex w-full items-start gap-3 px-4 py-3.5 text-left text-[15.5px] leading-snug transition-colors duration-200 ${on ? 'bg-pop-soft' : 'hoverable'}`}>
-          <span className={`mt-px grid size-[1.35rem] shrink-0 place-items-center rounded-md border-[1.5px] transition-colors ${on ? 'border-pop bg-pop text-white' : 'border-muted/60'}`}>{on && <Icon name="check" size={13} className="medal-in" />}</span>{q}
+          <span className={`mt-px grid size-[1.35rem] shrink-0 place-items-center rounded-[50%_50%_50%_22%] border-2 transition-colors ${on ? 'border-pop bg-pop text-tinta' : 'border-muted'}`}>{on && <Icon name="check" size={13} className="medal-in" />}</span>{q}
         </button></li>; })}</ul>
       <p className="mt-3 text-[13.5px] text-muted">Marca lo que quieras recordar al confesarte.</p>
-      <div className="bottom-fade sticky bottom-[4.8rem] z-10 -mx-5 mt-5 flex gap-2 px-5 pb-2 pt-6 md:bottom-0 md:pb-4">
+      <div className="bottom-fade sticky bottom-[var(--dock)] z-10 -mx-5 mt-5 flex gap-2 px-5 pb-2 pt-6 md:bottom-0 md:pb-4">
         <Button kind="ghost" aria-label="Anterior" onClick={() => go(i - 1)}><Icon name="back" size={18} /></Button>
         <Button className="flex-1 !min-h-14 text-[17px]" onClick={() => go(i + 1)}>{i === EXAMEN.length ? 'Terminar' : 'Siguiente'}</Button>
       </div>
@@ -136,12 +144,12 @@ export function ExamenScreen() {
         : <p className="mt-3 text-[16px] leading-relaxed">No has marcado nada. Aun así, la confesión frecuente ayuda a crecer y da la gracia de Dios.</p>}
       <Section title="Guardarlo">
         <label className="block"><span className="text-[13px] font-medium text-muted">¿Algo más que quieras recordar? (opcional)</span>
-          <textarea value={note} onChange={(e) => { setNote(e.target.value); }} rows={3} maxLength={4000} className="mt-1 w-full rounded-xl border border-line bg-paper p-3 text-[16px] leading-snug text-ink" /></label>
+          <textarea value={note} onChange={(e) => { setNote(e.target.value); }} rows={3} maxLength={4000} className="mt-1 w-full rounded-xl bg-surface p-3 text-[16px] leading-snug text-ink" /></label>
         {savedId ? <div className="mt-3"><Notice><b>Guardado.</b> Lo tienes en «Exámenes anteriores». {note.trim() !== (getState().examenes[savedId]?.note ?? '') ? <button className="font-medium text-gold underline" onClick={save}>Guardar también la nota</button> : null}</Notice></div>
           : <Button className="mt-3 w-full" disabled={!marked.size && !note.trim()} onClick={save}><Icon name="check" size={18} />Guardar este examen</Button>}
         <Link to="/oracion/examen/anteriores" className="mt-2 block"><Button kind="ghost" className="w-full">Ver exámenes anteriores{count ? ` (${count})` : ''}</Button></Link>
       </Section>
-      <Section title="Cómo confesarte"><ol className="space-y-3">{CONFESSION_STEPS.map((s, n) => <li key={s.title} className="flex gap-3"><span className="tabular grid size-7 shrink-0 place-items-center rounded-full border border-line text-[13px] font-semibold text-gold">{n + 1}</span><span><b className="block font-semibold">{s.title}</b><span className="text-[15px] leading-snug text-muted">{s.text}</span></span></li>)}</ol></Section>
+      <Section title="Cómo confesarte"><ol className="space-y-3">{CONFESSION_STEPS.map((s, n) => <li key={s.title} className="flex gap-3"><span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-area text-[13px] font-bold text-tinta">{n + 1}</span><span><b className="block font-semibold">{s.title}</b><span className="text-[15px] leading-snug text-muted">{s.text}</span></span></li>)}</ol></Section>
       {contrition && <Section title="Acto de contrición"><p className="reading whitespace-pre-line">{contrition.text}</p></Section>}
       <div className="mt-8 flex flex-col gap-2">
         <Link to="/descubrir/templos"><Button className="w-full"><Icon name="church" size={18} />Buscar una iglesia cerca</Button></Link>
@@ -159,7 +167,7 @@ export function ExamenHistoryScreen() {
   const remove = (id: string) => { putExamen(id, { day: getState().examenes[id].day, items: [], note: '', confessed: false, updated: new Date().toISOString(), deleted: true }); setConfirm(null); setOpen(null); };
   return <Page title="Exámenes anteriores" back="/oracion/examen" subtitle="Solo los ves tú">
     {all.length === 0 ? <p className="text-[16px] leading-relaxed text-muted">Todavía no has guardado ningún examen. Al terminar un examen de conciencia, pulsa «Guardar este examen».</p>
-      : <ul className="space-y-3">{all.map(([id, e]) => { const on = open === id; return <li key={id} className="overflow-hidden rounded-2xl border border-line">
+      : <ul className="space-y-3">{all.map(([id, e]) => { const on = open === id; return <li key={id} className="overflow-hidden rounded-2xl bg-surface">
         <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="press hoverable flex w-full items-center gap-3 px-4 py-3.5 text-left">
           <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold">{fullDate(e.day)}</span><span className="text-[13px] text-muted">{e.items.length === 1 ? '1 cosa para recordar' : `${e.items.length} cosas para recordar`}{e.note ? ' y una nota' : ''}</span></span>
           {e.confessed && <span className="rounded-full bg-tile-sol px-2.5 py-1 text-[12px] font-bold text-gold">Confesado</span>}
