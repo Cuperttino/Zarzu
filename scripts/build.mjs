@@ -53,7 +53,7 @@ fs.writeFileSync(`${out}/assets/${cssName}`, css);
 fs.cpSync('public', out, { recursive: true });
 
 // Colores desde el primer instante (oscuro, color elegido y Navidad), antes de que cargue la app: sin destello.
-const BOOT = `(function(){var r=document.documentElement,h=r.dataset.theme,d=false,s={};try{s=JSON.parse(localStorage.getItem('zarzu.v2')||'{}').settings||{}}catch(e){}if(s.theme==='dark')d=true;if(s.theme==='auto')d=h?h==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)r.classList.add('dark');r.dataset.accent=s.accent||'rosa';var n=new Date(),m=n.getMonth(),x=n.getDate();if(s.navidad!=='off'&&((m===11&&x>=8)||(m===0&&x<=6)))r.setAttribute('data-navidad','')})()`;
+const BOOT = `(function(){var r=document.documentElement,h=r.dataset.theme,d=false,s={};try{s=JSON.parse(localStorage.getItem('zarzu.v2')||'{}').settings||{}}catch(e){}try{if(localStorage.getItem('zarzu.anim')==='off')r.classList.add('sin-anim')}catch(e){}if(s.theme==='dark')d=true;if(s.theme==='auto')d=h?h==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)r.classList.add('dark');r.dataset.accent=s.accent||'rosa';var n=new Date(),m=n.getMonth(),x=n.getDate();if(s.navidad!=='off'&&((m===11&&x>=8)||(m===0&&x<=6)))r.setAttribute('data-navidad','')})()`;
 const title = 'Zarzu: tu fe católica, un rato cada día';
 const desc = 'Evangelio y lecturas de cada día, versículos que no se repiten, rosario, santos, noticias de la Iglesia y templos cercanos.';
 const prefix = preview ? '' : '/';
@@ -85,7 +85,7 @@ ${preview ? `<script type="module">${jsText.replaceAll('</script', '<\\/script')
 fs.writeFileSync(`${out}/index.html`, html);
 
 if (!preview) {
-  const shell = ['/', ...js.outputFiles.map((f) => `/assets/${path.basename(f.path)}`), `/assets/${cssName}`, '/fonts/Unbounded.woff2', '/fonts/Onest.woff2', '/fonts/Literata.woff2', '/fonts/Literata-Italic.woff2', '/img/belen.webp', '/data/books.json', '/data/verses.json', '/icons/icon.svg', '/manifest.webmanifest'];
+  const shell = ['/', ...js.outputFiles.map((f) => `/assets/${path.basename(f.path)}`), `/assets/${cssName}`, '/fonts/Unbounded.woff2', '/fonts/Onest.woff2', '/fonts/Literata.woff2', '/fonts/Literata-Italic.woff2', '/img/belen.webp', '/img/vidrio.webp', '/data/books.json', '/data/verses.json', '/icons/icon.svg', '/manifest.webmanifest'];
   fs.writeFileSync(`${out}/sw.js`, fs.readFileSync('src/sw.js', 'utf8').replace('__VERSION__', hash(js.outputFiles.map((f) => f.path).join() + css + html + fs.readFileSync('public/data/books.json') + fs.readFileSync('public/data/verses.json'))).replace('__SHELL__', JSON.stringify(shell)));
   const routes = ['', 'biblia', 'oracion', 'oracion/rosario', 'descubrir', 'descubrir/noticias', 'descubrir/templos', 'descubrir/misas', 'descubrir/calendario', 'descubrir/santos', 'liturgia', 'privacidad'];
   if (SITE) fs.writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((r) => `<url><loc>${SITE}/${r}</loc></url>`).join('')}</urlset>`);

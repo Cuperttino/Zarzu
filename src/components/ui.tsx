@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { goBack, navigate, shareImage, isIOS, repaint } from '../lib/app.ts';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { goBack, navigate, navDir, shareImage, isIOS, repaint } from '../lib/app.ts';
+import { reduced } from '../lib/motion.ts';
 import { christmasKicker } from '../lib/advent.ts';
 import { ICONS, SOLID } from '../data/icons.ts';
 import { LOGO_CROSS, LOGO_FLAME, LOGO_WORD } from '../data/logo.ts';
@@ -43,10 +44,40 @@ export function useWide(): boolean {
 
 /** Una pantalla: banda del color del apartado con el título y, encima, la hoja con el contenido.
  *  En ordenador, las páginas de lectura van en una columna de ancho medio; las de cuadrículas o mapas («wide») ocupan todo el ancho. */
+/** Entrada suave de una pantalla: los bloques que se ven al llegar suben unos píxeles, uno detrás de otro.
+ *  Reglas para no repetir los fallos del iPhone: nunca se mueve la pantalla entera ni nada que lleve dentro algo fijo (barras, botones
+ *  flotantes); nada arranca invisible, así que si Safari tardara en pintar se vería igual; de los bloques muy altos solo se mueven sus partes;
+ *  y solo se ve la primera vez que se abre cada pantalla: al volver a ella (atrás o por la barra) aparece quieta, sin parecer una recarga. */
+const visited = new Set<string>();
+/** ¿Es la primera vez, desde que se abrió la app, que se ve esto? */
+export function useFirst(key = typeof location === 'undefined' ? '' : location.pathname): boolean {
+  const [first] = useState(() => navDir !== 'back' && !visited.has(key));
+  useEffect(() => { visited.add(key); }, []); // eslint-disable-line
+  return first;
+}
+export function useEntrance<T extends HTMLElement>(first: boolean): RefObject<T | null> {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (!ref.current || !first || reduced() || !ref.current.animate) return;
+    const h = innerHeight, blocks: HTMLElement[] = [];
+    // Si un bloque es muy alto o lleva dentro algo fijo, no se mueve él sino sus partes.
+    const pick = (box: Element, deep: number) => { for (const el of box.children) {
+      if (blocks.length > 7) return;
+      if (!(el instanceof HTMLElement) || el.matches(FLOATS)) continue;
+      const r = el.getBoundingClientRect(); if (!r.height || r.top > h) continue;
+      if (r.height > h * .9 || el.querySelector(FLOATS)) { if (deep < 3) pick(el, deep + 1); } else if (!getComputedStyle(el).display.startsWith('inline')) blocks.push(el);
+    } };
+    pick(ref.current, 0);
+    blocks.forEach((el, n) => el.animate([{ opacity: isIOS() ? .55 : .3, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: n * 38, easing: 'cubic-bezier(.22,.8,.24,1)', fill: 'backwards' }));
+  }, []);
+  return ref;
+}
+const FLOATS = '[class~="fixed"], [class~="sticky"], [class*=":fixed"], [class*=":sticky"]';
 export function Page({ title, back, right, children, subtitle, wide = false }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode; wide?: boolean }) {
   useTitle(title);
+  const enter = useFirst(), body = useEntrance<HTMLDivElement>(enter);
   const w = `mx-auto w-full max-w-2xl ${wide ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`;
-  return <main>
+  return <main className={enter ? 'entra' : ''}>
     <header className="band-bar safe-t sticky top-0 z-20 md:top-16">
       <div className={`${w} relative flex min-h-12 items-center justify-between gap-1 px-3 pb-1 md:px-6 lg:px-10`}>
         {back ? <button aria-label="Volver" className="press grid size-11 place-items-center rounded-full bg-[color-mix(in_srgb,var(--on-band)_10%,transparent)]" onClick={() => goBack(back)}><Icon name="back" size={20} /></button> : <Wordmark className="px-2 md:invisible" />}
@@ -62,7 +93,7 @@ export function Page({ title, back, right, children, subtitle, wide = false }: {
       </div>
     </div>
     {/* En ordenador la página es más ancha, pero los párrafos no pasan de un ancho cómodo de leer. */}
-    <div className="sheet-top z-[1] -mt-8 pb-32 pt-7 md:pb-20 md:pt-10"><div className={`${w} px-5 md:px-8 lg:px-12 lg:[&_p]:max-w-[70ch]`}>{children}</div></div>
+    <div className="sheet-top z-[1] -mt-8 pb-32 pt-7 md:pb-20 md:pt-10"><div ref={body} className={`${w} px-5 md:px-8 lg:px-12 lg:[&_p]:max-w-[70ch]`}>{children}</div></div>
   </main>;
 }
 /** Logo de Zarzu: la cruz dorada y la llama granate. `tone`: a color sobre blanco, sobre granate (llama clara) o en un solo color. */
@@ -127,7 +158,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const settings = getState().settings, next = dark ? 'light' : 'dark';
     const apply = () => saveProfile({ settings: { ...settings, theme: next } });
     const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } };
-    if (!doc.startViewTransition || isIOS() || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); repaint(); return; }
+    if (!doc.startViewTransition || isIOS() || reduced()) { apply(); repaint(); return; }
     const r = e.currentTarget.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.documentElement.dataset.nav = 'theme';
@@ -140,10 +171,13 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   </button>;
 }
 
+/** Al cambiar de tema, los colores se funden en lugar de saltar. */
+let softening: ReturnType<typeof setTimeout> | undefined;
+function softColors() { if (reduced()) return; const c = document.documentElement.classList; c.add('theming'); clearTimeout(softening); softening = setTimeout(() => c.remove('theming'), 480); }
 /** La lista de temas, con sus colores. */
 function ThemeList({ onPick }: { onPick: () => void }) {
   const accent = useStore((s) => s.settings.accent) ?? 'rosa';
-  return <div role="radiogroup" aria-label="Tema de la app" className="p-1.5">{ACCENTS.map((a) => { const on = a.id === accent; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={`${a.label}: ${a.detail}`} onClick={() => { saveProfile({ settings: { ...getState().settings, accent: a.id } }); onPick(); }}
+  return <div role="radiogroup" aria-label="Tema de la app" className="p-1.5">{ACCENTS.map((a) => { const on = a.id === accent; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={`${a.label}: ${a.detail}`} onClick={() => { softColors(); saveProfile({ settings: { ...getState().settings, accent: a.id } }); onPick(); }}
     className={`press flex min-h-[3.75rem] w-full items-center gap-3.5 rounded-2xl px-2 py-1.5 text-left ${on ? 'bg-paper' : 'hoverable'}`}><ThemeSwatch id={a.id} /><ThemeName a={a} />{on && <Icon name="check" size={18} className="mr-2 text-gold" />}</button>; })}</div>;
 }
 const ThemeName = ({ a }: { a: (typeof ACCENTS)[number] }) => <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{a.label}</span><span className="mt-0.5 block text-[13px] leading-snug text-muted">{a.detail}</span></span>;
@@ -158,7 +192,7 @@ export function ThemePicker() {
     <button ref={btn} type="button" aria-expanded={open} aria-controls={id} aria-label={`Tema: ${cur.label}. ${open ? 'Cerrar' : 'Cambiar'}`} onClick={() => setOpen(!open)} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-3.5 py-2.5 text-left">
       <ThemeSwatch id={cur.id} /><ThemeName a={cur} /><Icon name="chevron" size={17} className={`mr-1.5 text-muted transition-transform duration-200 ${open ? '-rotate-90' : 'rotate-90'}`} />
     </button>
-    {open && <div id={id} className="border-t border-line"><ThemeList onPick={close} /></div>}
+    {open && <div id={id} className="open-in border-t border-line"><ThemeList onPick={close} /></div>}
   </div>;
 }
 

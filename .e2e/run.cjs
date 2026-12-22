@@ -81,7 +81,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
   await p.goto(BASE); await p.getByRole('dialog').waitFor();
   await shot('00-bienvenida');
-  await shot('00-bienvenida'); await p.getByLabel('Tu nombre').fill('Santi'); await p.getByRole('button', { name: 'Empezar' }).click();
+  await shot('00-bienvenida'); await p.getByLabel('Tu nombre').fill('Santi'); await p.getByRole('button', { name: 'Empezar' }).click(); await p.getByRole('button', { name: 'Sí, con animaciones' }).click();
   await p.locator('blockquote').first().waitFor(); await p.waitForTimeout(600);
   const hero = await p.locator('h1').first().innerText(); ok(/Santi/.test(hero), `saludo personalizado: ${hero}`);
   ok(await p.getByText(/Tiempo Ordinario|Adviento|Navidad|Cuaresma|Pascua|Semana Santa/).first().isVisible(), 'día litúrgico visible');
@@ -246,7 +246,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
   // Dispositivo B: mismo versículo y mismos favoritos
   const c2 = await ctx(browser, { viewport: { width: 1280, height: 860 }, hasTouch: false }), p2 = await c2.newPage(); await badges(p2); p2.on('pageerror', (e) => errs.push(e.message));
-  await p2.goto(`${BASE}/perfil/entrar`); await p2.getByRole('dialog').getByRole('button', { name: 'Empezar' }).click();
+  await p2.goto(`${BASE}/perfil/entrar`); await p2.getByRole('dialog').getByRole('button', { name: 'Empezar' }).click(); await p2.getByRole('button', { name: 'Sí, con animaciones' }).click();
   await p2.getByLabel('Correo electrónico').fill('santi@test.es'); await p2.getByLabel('Contraseña').fill('contraseña1'); await p2.getByRole('button', { name: 'Entrar', exact: true }).click(); await p2.getByRole('button', { name: 'Cerrar sesión' }).waitFor();
   await p2.goto(BASE); await p2.getByText('Versículo de hoy').waitFor(); await p2.locator('blockquote').first().waitFor(); await p2.waitForTimeout(500);
   ok((await p2.locator('blockquote').first().innerText()) === vA, 'mismo versículo en otro dispositivo');
@@ -265,14 +265,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/perfil/estadisticas`); await p.waitForTimeout(700); await shot('18-estadisticas');
 
   // Otra persona no ve nada de la anterior
-  const c3 = await ctx(browser), p3 = await c3.newPage(); await badges(p3); await p3.goto(`${BASE}/perfil/entrar`); await p3.getByRole('button', { name: 'Empezar' }).click(); await p3.getByRole('button', { name: 'Crear una cuenta' }).click(); await p3.getByLabel('Correo electrónico').fill('otra@test.es'); await p3.getByLabel('Contraseña').fill('contraseña2'); await p3.getByRole('button', { name: 'Crear cuenta' }).click(); await p3.getByRole('button', { name: 'Cerrar sesión' }).waitFor(); await p3.waitForTimeout(400);
+  const c3 = await ctx(browser), p3 = await c3.newPage(); await badges(p3); await p3.goto(`${BASE}/perfil/entrar`); await p3.getByRole('button', { name: 'Empezar' }).click(); await p3.getByRole('button', { name: 'Sí, con animaciones' }).click(); await p3.getByRole('button', { name: 'Crear una cuenta' }).click(); await p3.getByLabel('Correo electrónico').fill('otra@test.es'); await p3.getByLabel('Contraseña').fill('contraseña2'); await p3.getByRole('button', { name: 'Crear cuenta' }).click(); await p3.getByRole('button', { name: 'Cerrar sesión' }).waitFor(); await p3.waitForTimeout(400);
   await p3.goto(`${BASE}/perfil/favoritos`); ok(await p3.getByText(vA.slice(0, 30)).count() === 0, 'los datos de cada usuario están separados');
   await p3.goto(`${BASE}/perfil/entrar`); await c3.close();
 
-  { const cd = await ctx(browser, { deviceScaleFactor: 3 }); const pd = await cd.newPage(); await badges(pd); await pd.goto(BASE); await pd.getByRole('button', { name: 'Empezar' }).click(); await pd.locator('blockquote').first().waitFor(); await pd.waitForTimeout(900); await pd.screenshot({ path: `${OUT}/dpr3-inicio.png` }); await pd.goto(`${BASE}/oracion/rosario`); await pd.waitForTimeout(700); await cd.close(); }
+  { const cd = await ctx(browser, { deviceScaleFactor: 3 }); const pd = await cd.newPage(); await badges(pd); await pd.goto(BASE); await pd.getByRole('button', { name: 'Empezar' }).click(); await pd.getByRole('button', { name: 'Sí, con animaciones' }).click(); await pd.locator('blockquote').first().waitFor(); await pd.waitForTimeout(900); await pd.screenshot({ path: `${OUT}/dpr3-inicio.png` }); await pd.goto(`${BASE}/oracion/rosario`); await pd.waitForTimeout(700); await cd.close(); }
 
   // Sin servicios: mensajes honestos y noticias guardadas
-  const c4 = await ctx(browser, { noSb: true, newsDown: true }), p4 = await c4.newPage(); await badges(p4); await p4.goto(BASE); await p4.getByRole('button', { name: 'Empezar' }).click(); await p4.waitForTimeout(400);
+  const c4 = await ctx(browser, { noSb: true, newsDown: true }), p4 = await c4.newPage(); await badges(p4); await p4.goto(BASE); await p4.getByRole('button', { name: 'Empezar' }).click(); await p4.getByRole('button', { name: 'Sí, con animaciones' }).click(); await p4.waitForTimeout(400);
   await p4.goto(`${BASE}/perfil`); await p4.getByRole('button', { name: 'Conectar con Puter' }).waitFor(); ok(true, 'sin Supabase: ofrece sincronizar con Puter');
   await p4.goto(`${BASE}/descubrir/noticias`); await p4.getByText(/No se han podido cargar/).waitFor(); ok(true, 'noticias sin red: error claro y sin inventar');
   await c4.close();
@@ -323,19 +323,33 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/biblia`); await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.getByRole('radio', { name: /^Manto:/ }).click(); await p.getByRole('dialog', { name: 'Elige tu tema' }).waitFor({ state: 'detached' });
   ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'azul', 'cambiar de tema desde arriba'); await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.mouse.click(20, 600); await p.getByRole('dialog', { name: 'Elige tu tema' }).waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.getByRole('radio', { name: /^Zarzu:/ }).click();
+  // La lista de temas va unida a su botón también al deslizar
+  for (const r of ['/', '/biblia']) { await p.goto(BASE + r); await p.getByRole('button', { name: 'Cambiar de tema' }).click(); const gap = async () => { const a = await p.getByRole('button', { name: 'Cambiar de tema' }).boundingBox(), m = await p.getByRole('dialog', { name: 'Elige tu tema' }).boundingBox(); return Math.round(m.y - a.y - a.height); };
+    await p.waitForTimeout(300); const g0 = await gap(); await p.evaluate(() => scrollTo(0, 260)); await p.waitForTimeout(150); ok(await gap() === g0 && g0 < 12, `la lista de temas sigue a su botón en ${r}`); await p.keyboard.press('Escape'); await p.evaluate(() => scrollTo(0, 0)); }
+  // Animaciones: se pregunta solo a quien entra por primera vez; quien ya usaba Zarzu las tiene, y se cambian en Ajustes
+  { const c5 = await p.context().browser().newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), p5 = await c5.newPage(); await c5.route('**/api/**', (r) => r.fulfill({ status: 503, json: {} })); const off = () => p5.evaluate(() => document.documentElement.classList.contains('sin-anim'));
+    await p5.goto(BASE); await p5.getByRole('button', { name: 'Empezar' }).click(); await p5.getByRole('heading', { name: '¿Quieres animaciones?' }).waitFor(); await p5.getByRole('button', { name: 'No, sin animaciones' }).click(); ok(await off(), 'sin animaciones desde la bienvenida');
+    await p5.goto(`${BASE}/perfil/ajustes`); ok(await off(), 'sin animaciones: se recuerda'); await p5.keyboard.press('Escape'); await p5.evaluate(() => { const s = JSON.parse(localStorage.getItem('zarzu.v2')); s.tourPending = false; localStorage.setItem('zarzu.v2', JSON.stringify(s)); }); await p5.reload();
+    await p5.getByRole('button', { name: 'Con animaciones' }).click(); ok(!(await off()), 'animaciones: se activan en Ajustes'); await c5.close();
+    ok(!(await p.evaluate(() => document.documentElement.classList.contains('sin-anim'))) && !(await p.getByText('¿Quieres animaciones?').count()), 'a quien ya usaba Zarzu no se le pregunta y tiene animaciones'); }
+  // Pasada la novena, su cristal se enciende solo por entrar y no cuenta como rezo
+  { const c3 = await p.context().browser().newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'Europe/Madrid' }), p3 = await c3.newPage(); await c3.route('**/api/**', (r) => r.fulfill({ status: 503, json: {} }));
+    for (const [iso, name, n] of [['2026-12-24T10:00:00+01:00', 'Novena de Navidad', 0], ['2026-12-25T10:00:00+01:00', 'Entrar hoy en Zarzu, hecho hoy', 1]]) { await p3.clock.setFixedTime(new Date(iso)); await p3.addInitScript(() => { localStorage.setItem('zarzu.v2', JSON.stringify({ name: 'S', onboarded: true, newsSeen: 'x' })); }); await p3.goto(BASE);
+      await p3.getByRole('button', { name, exact: true }).waitFor(); ok(/: (\d)/.exec(await p3.getByRole('group', { name: /^Tu vidriera/ }).getAttribute('aria-label'))[1] === String(n), `cristal «${name}» el ${iso.slice(0, 10)}`); }
+    await c3.close(); }
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
   // Sincronización con Puter entre dos dispositivos
   {
     const cA = await ctx(browser, { noSb: true }), a = await cA.newPage(); await badges(a); a.on('pageerror', (e) => errs.push(e.message));
-    await a.goto(BASE); await a.getByRole('button', { name: 'Empezar' }).click(); await a.waitForTimeout(300);
+    await a.goto(BASE); await a.getByRole('button', { name: 'Empezar' }).click(); await a.getByRole('button', { name: 'Sí, con animaciones' }).click(); await a.waitForTimeout(300);
     await a.goto(`${BASE}/perfil/diario`); await a.getByLabel('¿Qué te ha dicho Dios hoy?').fill('Escrito en el móvil'); await a.getByText('Guardado en este dispositivo').waitFor();
     await a.goto(`${BASE}/perfil/santo`); await a.getByLabel('Nombre del santo').fill('Santiago'); await a.getByRole('button', { name: /Santiago.*25 de julio/ }).first().click(); await a.waitForTimeout(300);
     await a.goto(`${BASE}/perfil`); await a.getByRole('button', { name: 'Conectar con Puter' }).click(); await a.getByText(/Última sincronización/).waitFor();
     ok(await a.getByText('Sincronizado con Puter (santi_prueba)').isVisible(), 'Puter: conectado'); await a.waitForTimeout(500); await a.screenshot({ path: `${OUT}/24-puter-conectado.png` });
     ok(KV.has('zarzu:main') && [...KV.keys()].some((k) => k.startsWith('zarzu:j:')), 'Puter: datos en la nube por partes');
     const cB = await ctx(browser, { noSb: true }), b = await cB.newPage(); await badges(b); b.on('pageerror', (e) => errs.push(e.message));
-    await b.goto(`${BASE}/perfil`); await b.getByRole('button', { name: 'Empezar' }).click().catch(() => {}); await b.getByRole('button', { name: 'Conectar con Puter' }).click(); await b.getByText(/Última sincronización/).waitFor();
+    await b.goto(`${BASE}/perfil`); await b.getByRole('button', { name: 'Empezar' }).click().catch(() => {}); await b.getByRole('button', { name: 'Sí, con animaciones' }).click().catch(() => {}); await b.getByRole('button', { name: 'Conectar con Puter' }).click(); await b.getByText(/Última sincronización/).waitFor();
     await b.goto(`${BASE}/perfil/diario`); ok(await b.getByLabel('¿Qué te ha dicho Dios hoy?').inputValue() === 'Escrito en el móvil', 'Puter: el diario llega al otro dispositivo');
     await b.goto(`${BASE}/perfil`); ok(await b.getByText('Santiago').first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'Puter: tu santo llega al otro dispositivo');
     await b.goto(`${BASE}/perfil/diario`); await b.getByLabel('¿Qué te ha dicho Dios hoy?').fill('Cambiado en la tablet'); await b.getByText('Guardado en este dispositivo').waitFor(); await b.waitForTimeout(3500);
@@ -347,7 +361,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   ok(!errs.length, `sin errores de JavaScript ${errs.slice(0, 5).join(' | ')}`);
   // Tour para el usuario nuevo, novedades para el de antes, pasaporte, plan de lectura y fondo de pantalla
   { const cx = await ctx(browser), t = await cx.newPage();
-    await t.goto(BASE); await t.getByLabel('Tu nombre').fill('Ana'); await t.getByRole('button', { name: 'Empezar' }).click();
+    await t.goto(BASE); await t.getByLabel('Tu nombre').fill('Ana'); await t.getByRole('button', { name: 'Empezar' }).click(); await t.getByRole('button', { name: 'Sí, con animaciones' }).click();
     const tour = t.getByRole('dialog', { name: 'Tour por la app' }); await tour.waitFor(); ok(!(await t.getByRole('heading', { name: 'Lo nuevo de Zarzu' }).count()), 'usuario nuevo: tour y no novedades');
     for (let k = 0; k < 8; k++) await tour.getByRole('button', { name: /Ver el tour|Siguiente|Empezar/ }).last().click();
     await tour.waitFor({ state: 'detached' }); ok(true, 'tour completo');

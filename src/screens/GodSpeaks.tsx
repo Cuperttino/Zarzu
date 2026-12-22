@@ -2,6 +2,7 @@
  * «Dios te habla»: como en los retiros, se saca una tarjeta al azar y se recibe un mensaje para rezarlo.
  * Una tarjeta al día; no se repite ninguna de las últimas treinta. No es adivinación: es una palabra para hoy.
  */
+import { reduced as noMotion } from '../lib/motion.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ThemeTools, FavoriteButton, Icon, ShareButton, useTitle } from '../components/ui.tsx';
@@ -62,7 +63,7 @@ export function GodSpeaksDialog({ onClose }: { onClose: (to?: string) => void })
   const [chosen, setChosen] = useState<number | null>(already ? 2 : null);
   const [flipped, setFlipped] = useState(!!already);
   const textRef = useRef<HTMLDivElement>(null);
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = noMotion();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

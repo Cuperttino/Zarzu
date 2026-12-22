@@ -1,4 +1,5 @@
 // Pasaporte de iglesias: un libro que se hojea, con un sello por cada iglesia en la que dices que has estado.
+import { reduced as noMotion } from '../lib/motion.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LOGO_CROSS, LOGO_FLAME } from '../data/logo.ts';
@@ -91,7 +92,7 @@ function Book({ pages, name, visits, onOpen, start = 0 }: { pages: PageDef[]; na
   const box = useRef<HTMLDivElement>(null), [w, setW] = useState(320), touch = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { if (i > pages.length - 1) setI(pages.length - 1); }, [pages.length, i]);
-  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = noMotion();
   const go = (to: number) => {
     if (flip || to < 0 || to > pages.length - 1 || to === i) return;
     if (reduced) { setI(to); return; }
@@ -216,7 +217,7 @@ function Ceremony({ v, onClose }: { v: Visit; onClose: () => void }) {
   const idx = Math.max(0, visits.findIndex((x) => x.id === v.id)), pageN = Math.floor(idx / PER_PAGE), slot = idx % PER_PAGE;
   const pageVisits = visits.slice(pageN * PER_PAGE, pageN * PER_PAGE + PER_PAGE);
   const box = useRef<HTMLDivElement>(null), [w, setW] = useState(320), [stage, setStage] = useState<'drop' | 'done'>('drop'), [pos, setPos] = useState<{ x: number; y: number; s: number } | null>(null);
-  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = noMotion();
   useEffect(() => {
     const el = box.current; if (!el) return;
     setW(el.clientWidth);

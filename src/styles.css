@@ -123,13 +123,23 @@ button { cursor: pointer; }
 
 /* Rosetón de Hoy. */
 .petal { cursor: pointer; outline: none; }
-.petal > .glass { transition: fill .5s ease; }
-.petal:focus-visible > .glass { stroke: var(--sol); stroke-width: 4; }
+.petal .glass { transition: fill .5s ease, opacity .3s ease; }
+.petal:focus-visible .glass { stroke: var(--sol); stroke-width: 4; }
 .petal-glow { transform-box: view-box; transform-origin: 170px 170px; }
-.intro .petal-glow { animation: petal-on .7s var(--ease-spring) backwards; }
+.intro .petal-glow, .gw-in .petal-glow, .petal-new { animation: petal-on .7s var(--ease-spring) backwards; }
 @keyframes petal-on { from { opacity: 0; transform: scale(.45); } }
 .rose-ray { animation: ray 9s ease-in-out infinite; }
 @keyframes ray { 50% { opacity: .55; } }
+
+/* Cristal de las vidrieras (Vidrio.tsx): relieve fijo, luz que se pasea por dentro y un reflejo que cruza de vez en cuando. */
+.glass-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.glass-fx > i { position: absolute; inset: 0; animation-play-state: paused !important; }
+.glass-fx.is-live > i { animation-play-state: running !important; }
+.glass-relief { background: url('/img/vidrio.webp') 0 0 / 210px 210px; }
+.glass-fx > .glass-caustic { inset: -35%; background: radial-gradient(38% 30% at 30% 34%, rgb(255 255 255 / .3), transparent 70%), radial-gradient(30% 36% at 68% 62%, rgb(255 255 255 / .24), transparent 70%), radial-gradient(22% 20% at 74% 24%, rgb(255 255 255 / .22), transparent 70%); animation: caustic 13s ease-in-out infinite alternate; }
+@keyframes caustic { from { transform: translate3d(-9%, 6%, 0) rotate(-8deg); } to { transform: translate3d(9%, -7%, 0) rotate(14deg); } }
+.glass-fx > .glass-sheen { inset: -20% auto -20% 0; width: 42%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .1) 25%, rgb(255 255 255 / .62) 48%, rgb(255 255 255 / .62) 52%, rgb(255 255 255 / .1) 75%, transparent); transform: translate3d(-180%, 0, 0) skewX(-18deg); animation: sheen 7.5s 1.1s cubic-bezier(.45, .05, .4, 1) infinite; }
+@keyframes sheen { 0% { transform: translate3d(-180%, 0, 0) skewX(-18deg); } 32%, 100% { transform: translate3d(330%, 0, 0) skewX(-18deg); } }
 
 /* Cinta de misal con el color litúrgico del día. */
 .ribbon { display: inline-block; width: .7rem; height: .7rem; border-radius: 50% 50% 50% 18%; }
@@ -147,8 +157,9 @@ button { cursor: pointer; }
 
 /* ---------- Movimiento: corto, suave y con sentido ---------- */
 :root { --ease-out: cubic-bezier(.22, .8, .24, 1); --ease-spring: cubic-bezier(.3, 1.25, .5, 1); }
-.press { transition: transform .14s var(--ease-out), background-color .2s ease, opacity .2s ease; }
-.press:active { transform: scale(.98); }
+/* Se hunde al tocar y vuelve con un pequeño rebote. */
+.press { transition: transform .32s var(--ease-spring), background-color .2s ease, opacity .2s ease; }
+.press:active { transform: scale(.965); transition-duration: .09s; }
 @media (hover: hover) { .hoverable:hover { background: var(--surface); } .list .hoverable:hover { background: var(--sand); } }
 
 /* Cambio de pantalla: las pestañas se deslizan hacia su lado; entrar avanza desde la derecha y volver regresa. */
@@ -181,6 +192,21 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 
 .tab-pop { display: inline-block; animation: tab-pop .32s var(--ease-spring); }
 @keyframes tab-pop { from { transform: scale(.8); } }
+
+/* Llegar por primera vez a una pantalla (no al volver a ella): el rosetón de la banda se asienta y el título sube un poco. Los bloques los mueve
+   useEntrance (ui.tsx). Siempre piezas sueltas, nunca la pantalla entera, y nada arranca invisible: ver las reglas allí. */
+.entra .band-rose { animation: rose-in 1s var(--ease-out) backwards; }
+@keyframes rose-in { from { transform: rotate(-42deg) scale(.9); } }
+.entra .band h1 { animation: title-in .42s var(--ease-out) backwards; }
+@keyframes title-in { from { opacity: .5; transform: translateY(9px); } }
+.entra .done-in { animation: done-in .5s .25s var(--ease-spring) backwards; }
+@keyframes done-in { from { transform: scale(.55); } }
+/* Desplegables: el contenido baja al abrirse. */
+.open-in, details[open] > :not(summary) { animation: open-in .26s var(--ease-out); }
+@keyframes open-in { from { opacity: .35; transform: translateY(-7px); } }
+/* Cambio de tema: se funden los fondos, no los textos (se leen bien todo el rato). */
+.theming *, .theming *::before { transition: background-color .42s ease, fill .42s ease, stroke .42s ease !important; }
+.theming .glass-fx, .theming .glass-fx * { transition: none !important; }
 
 /* Título pequeño en la barra superior cuando el grande sale de la vista. */
 .page-mini { opacity: 0; }
@@ -220,8 +246,13 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @keyframes grow-x { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
+/* «Sin animaciones» (Ajustes o la bienvenida), para móviles lentos: nada se mueve y se quitan los desenfoques. Solo gira el aviso de carga. */
+.sin-anim *:not(.spinner), .sin-anim *::before, .sin-anim *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+.sin-anim .glass-caustic, .sin-anim .glass-sheen { display: none; }
+.sin-anim [class*="backdrop-blur"] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
 /* Tarjetas y botones: planos lisos que se hunden un poco al pulsarlos. */
-.tile { background: var(--surface); border: 0 !important; transition: transform .16s var(--ease-out), background-color .2s ease; }
+.tile { background: var(--surface); border: 0 !important; transition: transform .32s var(--ease-spring), background-color .2s ease; }
 @media (hover: hover) { .tile:hover { background: var(--sand); } }
 .brut { transition: transform .14s var(--ease-out), filter .2s; }
 .brut.bg-paper { background: var(--surface); }

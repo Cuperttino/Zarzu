@@ -9,12 +9,13 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
-import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useTitle, Wordmark } from '../components/ui.tsx';
+import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useEntrance, useFirst, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
 import { hash, type Verse } from '../lib/verses.ts';
 import { navigate, usePath, usePromise } from '../lib/app.ts';
+import { setMotion } from '../lib/motion.ts';
 import { config, rest, authAvailable } from '../lib/supabase.ts';
 import { findBio } from '../data/saints.ts';
 import { DAILY_MESSAGES, MORNING_REFLECTIONS } from '../data/reflections.ts';
@@ -50,7 +51,8 @@ function useGlasses(d: string, openDay: () => void): { glasses: Glass[]; rows: {
     { id: 'dios', to: '/oracion/dios-te-habla', icon: 'chat', title: 'Dios te habla', detail: card ? `Tu palabra de hoy: ${cardLabel(card)}` : 'Saca tu tarjeta y escucha lo que te dice hoy', color: 'var(--sol)', done: !!card },
     { id: 'rosario', to: '/oracion/rosario', icon: 'rosary', title: 'Rosario', detail: myst.name.replace('Misterios ', 'Hoy, misterios '), color: 'var(--lila)', done: has((a) => a.kind === 'rosary') },
     nd ? { id: 'novena', to: `/adviento/novena/${nd}`, icon: 'star', title: 'Novena de Navidad', detail: `Día ${nd} de 9: ${NOVENA[nd - 1].title}`, color: 'var(--fuego)', done: !!novena?.includes(nd) }
-      : { id: 'coronilla', to: '/oracion/coronilla', icon: 'sacred', title: 'Coronilla', detail: 'De la Divina Misericordia', color: 'var(--fuego)', done: has((a) => a.ref === 'coronilla') },
+      // El resto del año, el cristal de la novena se enciende solo por entrar en Zarzu ese día. No cuenta como rezo: ni racha ni grupos.
+      : { id: 'entrar', to: '/perfil/estadisticas', icon: 'door', title: 'Entrar hoy en Zarzu', detail: '', color: 'var(--fuego)', done: true },
     { id: 'biblia', to: last ? `/biblia/${last.book}/${last.c}` : '/biblia', icon: 'books', title: 'Un capítulo de la Biblia', detail: last ? 'Sigue por donde ibas' : 'Empieza por donde quieras', color: 'var(--hoja)', done: has((a) => a.kind === 'reading' && !a.ref.startsWith('dia-')) },
     { id: 'oracion', to: '/oracion', icon: 'pray', title: 'Una oración', detail: 'Las de siempre, para rezar ahora', color: 'var(--sol)', done: has((a) => a.kind === 'prayer' && !special.test(a.ref)) },
     { id: 'diario', to: '/perfil/diario', icon: 'pen', title: 'Mi diario', detail: '¿Qué te ha dicho Dios hoy?', color: 'var(--lila)', done: !!journal?.trim() },
@@ -70,10 +72,13 @@ export function Home() {
   const saint = saintOfDay(d, lit), v = verse.data;
   const streak = streakOf(new Set(activity.map((a) => a.day)));
   const { glasses, rows } = useGlasses(d, () => setStories(true));
-  const done = rows[0].done, lights = rows.filter((r) => r.done).length;
+  const done = rows[0].done, lights = rows.filter((r) => r.done).length, only = lights === 1 && rows.some((r) => r.id === 'entrar');
+  const lightsText = lights === 0 ? 'Cada vez que rezas hoy, se enciende un cristal.' : only ? 'Un cristal por entrar hoy. Reza y enciende los demás.' : lights === glasses.length ? 'Tu vidriera de hoy está entera. Gracias a Dios.' : `${lights} de ${glasses.length} cristales encendidos.`;
+
+  const enter = useFirst(), left = useEntrance<HTMLDivElement>(enter), right = useEntrance<HTMLDivElement>(enter);
 
   useTitle('');
-  return <main className={intro ? 'intro' : 'calm'}>
+  return <main className={`${intro ? 'intro' : 'calm'} ${enter ? 'entra' : ''}`}>
     <section aria-label="Hoy" className="hero relative overflow-hidden rounded-b-[2.25rem] bg-deep pb-8 text-on-deep md:pb-14"><div className="mx-auto w-full max-w-2xl px-5 md:px-8 lg:max-w-6xl lg:px-12">
       <header className="safe-t flex min-h-14 items-center justify-between">
         <Wordmark tone="deep" className="md:invisible" />
@@ -85,33 +90,33 @@ export function Home() {
           <StarGarland />
           <h1 className="display mt-3 text-[1.9rem] md:text-[2.8rem] lg:text-[3.6rem]">{greeting()}{name ? <>,<br />{name}</> : ''}</h1>
           <Link to="/liturgia" label={`${lit.title}. ${lit.seasonLabel}. Color ${COLOR_LABEL[lit.color].toLowerCase()}`} className="press mt-3 block text-[15px] leading-snug text-on-deep-2"><span className="block first-letter:uppercase">{longDate(d)}</span><span className="flex items-baseline gap-2 font-semibold text-on-deep"><Ribbon color={lit.color} className="self-center" />{lit.title}</span></Link>
-          <p className="mt-6 hidden max-w-[34ch] text-[17px] leading-relaxed text-on-deep-2 lg:block">{lights === 0 ? 'Cada vez que rezas hoy, se enciende un cristal.' : lights === glasses.length ? 'Tu vidriera de hoy está entera. Gracias a Dios.' : `${lights} de ${glasses.length} cristales encendidos.`}</p>
+          <p className="mt-6 hidden max-w-[34ch] text-[17px] leading-relaxed text-on-deep-2 lg:block">{lightsText}</p>
           <StartButton className="mt-6 hidden lg:flex" disabled={!v} done={done} onClick={() => setStories(true)} />
         </div>
         <div>
           <div className="mx-auto mt-6 max-w-[22rem] lg:mt-0 lg:max-w-[30rem]"><RoseWindow glasses={glasses} bead={LIT_SWATCH[lit.color]} onCentre={() => v && setStories(true)}
             centre={<svg x="143" y="134" width="54" height="72"><Mark className="size-full" /></svg>} /></div>
-          <p className="mt-4 text-center text-[14.5px] text-on-deep-2 lg:hidden">{lights === 0 ? 'Cada vez que rezas hoy, se enciende un cristal.' : lights === glasses.length ? 'Tu vidriera de hoy está entera. Gracias a Dios.' : `${lights} de ${glasses.length} cristales encendidos.`}</p>
+          <p className="mt-4 text-center text-[14.5px] text-on-deep-2 lg:hidden">{lightsText}</p>
           <StartButton className="mt-4 lg:hidden" disabled={!v} done={done} onClick={() => setStories(true)} />
         </div>
       </div>
     </div></section>
 
     <div className="mx-auto w-full max-w-2xl px-5 pb-36 md:px-8 md:pb-20 lg:max-w-6xl lg:px-12"><div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-14">
-      <div className="min-w-0">
+      <div ref={left} className="min-w-0">
         <SaintCongrats />
         {ann && <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}
         <MisaCard />
         <GroupsHomeCard />
-        <Section title="Para rezar hoy"><div className="list -mt-1">{rows.slice(1).map((r) => <Link key={r.id} to={r.to!} className="row press flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
+        <Section title="Para rezar hoy"><div className="list -mt-1">{rows.filter((r) => r.id !== 'dia' && r.id !== 'entrar').map((r) => <Link key={r.id} to={r.to!} className="row press flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
           <span className="niche !size-12" style={{ background: r.color }}><Icon name={r.icon} size={24} /></span>
           <span className="min-w-0 flex-1"><b className="block text-[16.5px] font-semibold leading-tight tracking-[-.01em]">{r.title}</b><span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{r.detail}</span></span>
-          {r.done ? <span className="grid size-7 place-items-center rounded-full bg-ok text-paper"><Icon name="check" size={14} /><span className="sr-only">Hecho</span></span> : <Icon name="chevron" size={15} className="text-muted" />}
+          {r.done ? <span className="done-in grid size-7 place-items-center rounded-full bg-ok text-paper"><Icon name="check" size={14} /><span className="sr-only">Hecho</span></span> : <Icon name="chevron" size={15} className="text-muted" />}
         </Link>)}</div></Section>
         <AdventCard />
         <BelenBanner />
       </div>
-      <div className="min-w-0">
+      <div ref={right} className="min-w-0">
         <Section title="Versículo de hoy" action={<Link to="/biblia/versiculos" className="text-[14.5px] font-semibold text-gold">Anteriores</Link>}>
           {verse.loading && <p className="pulse-soft h-56 rounded-2xl" />}
           {verse.error && <p className="text-[15px] text-muted">No se ha podido cargar el versículo. Abre la app con conexión.</p>}
@@ -177,13 +182,25 @@ function DayStories({ date, verse: v, msg, morning, saint, lit, done, onClose }:
 const Big = ({ children, small }: { children: React.ReactNode; small?: boolean }) => <p className={`scripture leading-[1.22] ${small ? 'text-[1.5rem]' : 'text-[1.95rem]'} font-medium`}>{children}</p>;
 const Go = ({ to, close, children }: { to: string; close: () => void; children: React.ReactNode }) => <button onClick={() => { close(); navigate(to); }} className="press mt-7 inline-flex min-h-[3.25rem] w-fit items-center gap-2 rounded-full bg-tinta px-6 text-[16px] font-bold text-white in-[.is-deep]:bg-pop in-[.is-deep]:text-tinta">{children}<Icon name="chevron" size={16} /></button>;
 
+const SampleRose = () => <RoseWindow id="muestra" glasses={['fuego', 'cielo', 'sol', 'lila', 'fuego', 'hoja', 'sol', 'lila'].map((c, i) => ({ id: `m${i}`, label: '', color: `var(--${c})`, done: true, icon: null, open: () => {} }))} bead="var(--pop)" onCentre={() => {}} centre={<svg x="143" y="134" width="54" height="72"><Mark className="size-full" /></svg>} />;
 export function Onboarding() {
-  const seen = useStore((s) => s.onboarded), [name, setName] = useState('');
+  const seen = useStore((s) => s.onboarded), [name, setName] = useState(''), [ask, setAsk] = useState(false);
   useEffect(() => { try { if (localStorage.getItem('zarzu.session')) setState({ onboarded: true }); } catch { /* sin almacenamiento */ } }, []);
   if (seen) return null;
-  const done = () => { if (name.trim()) saveProfile({ name: name.trim().slice(0, 40) }); setState({ onboarded: true, tourPending: true, newsSeen: LATEST }); };
+  // Solo se pregunta a quien entra por primera vez; quien ya usaba Zarzu tiene animaciones y puede quitarlas en Ajustes.
+  const done = (motion: boolean) => { setMotion(motion); if (name.trim()) saveProfile({ name: name.trim().slice(0, 40) }); setState({ onboarded: true, tourPending: true, newsSeen: LATEST }); };
+  if (ask) return <div className="fixed inset-0 z-50 overflow-y-auto bg-deep text-on-deep" role="dialog" aria-modal="true" aria-labelledby="ob-anim">
+    <div className="safe-b mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-6 pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none mx-auto my-auto w-full max-w-[16.5rem] py-6" aria-hidden="true" inert><SampleRose /></div>
+      <h2 id="ob-anim" className="display text-[2rem]">¿Quieres animaciones?</h2>
+      <p className="mt-3 text-[16px] leading-relaxed text-on-deep-2">Son movimientos suaves, como el brillo de esta vidriera. Si tu móvil es antiguo o va lento, quítalas y Zarzu irá más ligera.</p>
+      <button autoFocus onClick={() => done(true)} className="press display mt-7 min-h-[4rem] w-full rounded-full bg-pop text-[1.1rem] text-tinta">Sí, con animaciones</button>
+      <button onClick={() => done(false)} className="press mt-3 min-h-[3.5rem] w-full rounded-full bg-deep-2 text-[16.5px] font-semibold">No, sin animaciones</button>
+      <p className="mt-4 text-center text-[13px] text-on-deep-2">Puedes cambiarlo cuando quieras en Ajustes.</p>
+    </div>
+  </div>;
   return <div className="fixed inset-0 z-50 overflow-y-auto bg-deep text-on-deep" role="dialog" aria-modal="true" aria-labelledby="ob">
-    <form className="safe-b mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))]" onSubmit={(e) => { e.preventDefault(); done(); }}>
+    <form className="safe-b mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))]" onSubmit={(e) => { e.preventDefault(); setAsk(true); }}>
       <div className="relative -mx-6 -mt-6 h-[13.5rem] overflow-hidden" aria-hidden="true"><RoseCut className="absolute left-1/2 top-[-12rem] w-[26rem] -translate-x-1/2 text-deep-2" /><Mark tone="deep" className="medal-in absolute left-1/2 top-[1.6rem] h-40 w-auto -translate-x-1/2" /></div>
       <h2 id="ob" className="display text-[2.35rem]">Tu fe, un rato cada día.</h2>
       <ul className="mt-5 space-y-2.5 text-[15px]">{[['book', 'El Evangelio y las lecturas de cada día', 'biblia'], ['rosary', 'El rosario y las oraciones, paso a paso', 'rezar'], ['target', 'Misas y adoración cerca de ti, con horarios', 'iglesia']].map(([icon, text, area]) => <li key={icon} data-area={area} className="flex items-center gap-3.5 font-medium"><span className="niche !bg-area"><Icon name={icon} size={22} /></span>{text}</li>)}</ul>

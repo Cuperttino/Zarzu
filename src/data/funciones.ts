@@ -45,7 +45,7 @@ export const FUNCIONES: { area: Area; title: string; items: Funcion[] }[] = [
     { to: '/perfil/insignias', icon: 'medal', title: 'Insignias', words: 'logros premios' },
     { to: '/perfil/estadisticas', icon: 'chart', title: 'Estadísticas', words: 'racha dias numeros' },
     { to: '/perfil/historial', icon: 'history', title: 'Historial', words: 'actividad rezado leido' },
-    { to: '/perfil/ajustes', icon: 'gear', title: 'Ajustes y temas', words: 'color colores tema temas apariencia oscuro letra recordatorios avisos nombre tour datos tema' },
+    { to: '/perfil/ajustes', icon: 'gear', title: 'Ajustes y temas', words: 'animaciones movimiento lento color colores tema temas apariencia oscuro letra recordatorios avisos nombre tour datos tema' },
     { to: '/perfil/novedades', icon: 'star', title: 'Novedades', words: 'nuevo cambios' },
     { to: '/privacidad', icon: 'shield', title: 'Privacidad y fuentes', words: 'datos creditos' },
   ] },

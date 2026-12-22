@@ -4,6 +4,10 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-cristal', date: '2026-12-22', items: [
+    { icon: 'sun', title: 'Vidrieras de cristal', text: 'La tuya y la de tu grupo parecen vidrio de verdad: tienen relieve, dejan pasar la luz y brillan al moverse el reflejo.', to: '/' },
+    { icon: 'play', title: 'Animaciones suaves', text: 'Las pantallas y los botones se mueven con más suavidad. Si tu móvil va lento, quítalas en Ajustes.', to: '/perfil/ajustes' },
+  ] },
   { id: '2026-12-temas', date: '2026-12-22', items: [
     { icon: 'palette', title: 'Elige tu tema', text: 'Hay nueve para poner Zarzu a tu gusto. Toca la paleta, arriba a la derecha, en cualquier pantalla.', to: '/' },
   ] },

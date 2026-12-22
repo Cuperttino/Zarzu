@@ -1,4 +1,5 @@
 /** Enrutado, peticiones a la API con respaldo, recordatorios, compartir imagen y utilidades. */
+import { reduced } from './motion.ts';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { config } from './supabase.ts';
@@ -21,7 +22,6 @@ const TAB_ORDER = ['', 'oracion', 'biblia', 'descubrir', 'perfil', 'todo'];
 const tabOf = (p: string) => { const s = p.split('?')[0].split('/')[1] ?? ''; return s === 'liturgia' ? 0 : s === 'grupos' || s === 'adviento' ? 1 : s === 'privacidad' ? 4 : TAB_ORDER.indexOf(s); };
 export type NavDir = 'left' | 'right' | 'forward' | 'back' | 'fade';
 export let navDir: NavDir = 'fade';
-const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** iPhone y iPad (también el iPad que se presenta como Mac). */
 export const isIOS = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 if (typeof document !== 'undefined' && isIOS()) document.documentElement.classList.add('ios');

@@ -1,3 +1,4 @@
+import { reduced as noMotion, setMotion, useMotion } from '../lib/motion.ts';
 import { BADGES, earned, progressOf } from '../lib/badges.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemePicker } from '../components/ui.tsx';
@@ -13,9 +14,9 @@ const useAdmin = (uid?: string) => usePromise(async () => (uid && authAvailable(
 
 /** Número que cuenta hasta su valor al aparecer. */
 function CountUp({ value, className }: { value: number; className?: string }) {
-  const [n, setN] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? value : 0));
+  const [n, setN] = useState(() => (noMotion() ? value : 0));
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || value === 0) { setN(value); return; }
+    if (noMotion() || value === 0) { setN(value); return; }
     let raf = 0; const t0 = performance.now(), dur = Math.min(900, 300 + value * 40);
     const step = (t: number) => { const k = Math.min(1, (t - t0) / dur); setN(Math.round(value * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
@@ -142,7 +143,7 @@ function CalendarReminders({ reminders, name }: { reminders: Reminder[]; name: s
 }
 
 export function SettingsScreen() {
-  const settings = useStore((s) => s.settings), name = useStore((s) => s.name), n = useStore((s) => s.notifications), place = useStore((s) => s.place), [msg, setMsg] = useState(''), session = useSession();
+  const motion = useMotion(), settings = useStore((s) => s.settings), name = useStore((s) => s.name), n = useStore((s) => s.notifications), place = useStore((s) => s.place), [msg, setMsg] = useState(''), session = useSession();
   const setReminder = (id: Reminder['id'], p: Partial<Reminder>) => saveProfile({ notifications: { ...n, reminders: n.reminders.map((r) => (r.id === id ? { ...r, ...p } : r)) } });
   useEffect(() => { if (new URLSearchParams(location.search).get('tour')) setState({ tourPending: true }); }, []);
   return <Page title="Ajustes" back="/perfil">
@@ -158,7 +159,10 @@ export function SettingsScreen() {
       <p className="mt-6 text-[13px] font-medium text-muted">Decoración de Navidad</p>
       <div className="mt-2 flex flex-wrap gap-2">{([['auto', 'Automática'], ['off', 'Desactivada']] as const).map(([k, l]) => <Chip key={k} active={(settings.navidad ?? 'auto') === k} onClick={() => saveProfile({ settings: { ...settings, navidad: k } })}>{l}</Chip>)}</div>
       <p className="mt-2 text-[13px] text-muted">Las estrellas, el belén y los Reyes Magos, del 8 de diciembre al 6 de enero. Se pone sobre el tema que hayas elegido y el 7 de enero a las 00:00 se quita sola.</p>
-      <p className="mt-5 text-[13px] font-medium text-muted">Tamaño de la letra de lectura</p>
+      <p className="mt-6 text-[13px] font-medium text-muted">Animaciones</p>
+      <div className="mt-2 flex flex-wrap gap-2"><Chip active={motion} onClick={() => setMotion(true)}>Con animaciones</Chip><Chip active={!motion} onClick={() => setMotion(false)}>Sin animaciones</Chip></div>
+      <p className="mt-2 text-[13px] text-muted">Si tu móvil va lento, quítalas y Zarzu irá más ligera. Solo cambia en este dispositivo.</p>
+      <p className="mt-6 text-[13px] font-medium text-muted">Tamaño de la letra de lectura</p>
       <div className="mt-2 flex items-center gap-3"><input aria-label="Tamaño de letra" type="range" min="0.9" max="1.4" step="0.05" value={settings.readingScale} onChange={(e) => saveProfile({ settings: { ...settings, readingScale: +e.target.value } })} className="flex-1 accent-[var(--pop)]" /><span className="tabular w-12 text-right text-[14px] font-medium">{Math.round(settings.readingScale * 100)} %</span></div>
       <p className="reading mt-2 text-muted">Este es el tamaño con el que leerás.</p>
     </Section>
