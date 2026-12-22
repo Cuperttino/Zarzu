@@ -1,10 +1,10 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { goBack, navigate, shareImage, isIOS, repaint } from '../lib/app.ts';
 import { christmasKicker } from '../lib/advent.ts';
 import { ICONS, SOLID } from '../data/icons.ts';
 import { LOGO_CROSS, LOGO_FLAME, LOGO_WORD } from '../data/logo.ts';
-import { RoseCut } from './Rose.tsx';
-import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Favorite } from '../lib/store.ts';
+import { petalPath, RoseCut } from './Rose.tsx';
+import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Accent, type Favorite } from '../lib/store.ts';
 
 /** Iconos propios (rosario, vela…) dibujados a juego con los de Phosphor. */
 const P: Record<string, ReactNode> = {
@@ -140,9 +140,27 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   </button>;
 }
 
-/** Selector del color de acento: una muestra redonda por color, como un grupo de opciones. */
-export function AccentPicker({ className = '' }: { className?: string }) {
-  const settings = useStore((s) => s.settings); const cur = settings.accent ?? 'rosa';
-  return <div role="radiogroup" aria-label="Color de la app" className={`flex flex-wrap gap-4 ${className}`}>{ACCENTS.map((a) => { const on = a.id === cur; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={a.label} title={a.label} onClick={() => saveProfile({ settings: { ...getState().settings, accent: a.id } })}
-    className={`press flex flex-col items-center gap-2 text-[12.5px] font-semibold`}><span className={`grid size-11 place-items-center rounded-full !rounded-[50%_50%_50%_22%] transition-shadow duration-200 ${on ? 'shadow-[0_0_0_3px_var(--paper),0_0_0_6px_var(--ink)]' : ''}`} style={{ background: a.swatch }}>{on && <Icon name="check" size={18} className={`medal-in ${a.id === 'rosa' ? 'text-white' : 'text-[#14100a]'}`} />}</span>{a.label}</button>; })}</div>;
+/** Selector de tema: un desplegable que enseña el que tienes puesto y, al abrirlo, los demás con sus colores. */
+export function ThemePicker() {
+  const accent = useStore((s) => s.settings.accent), cur = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0], [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('pointerdown', out); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', key); };
+  }, [open]);
+  const pick = (a: Accent) => { saveProfile({ settings: { ...getState().settings, accent: a } }); setOpen(false); box.current?.querySelector('button')?.focus({ preventScroll: true }); };
+  const text = (a: (typeof ACCENTS)[number]) => <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{a.label}</span><span className="mt-0.5 block text-[13px] leading-snug text-muted">{a.detail}</span></span>;
+  return <div ref={box} className="overflow-hidden rounded-3xl bg-surface text-ink">
+    <button type="button" aria-expanded={open} aria-controls={id} aria-label={`Tema: ${cur.label}. ${open ? 'Cerrar' : 'Cambiar'}`} onClick={() => setOpen(!open)} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-3.5 py-2.5 text-left">
+      <ThemeSwatch id={cur.id} />{text(cur)}<Icon name="chevron" size={17} className={`mr-1.5 text-muted transition-transform duration-200 ${open ? '-rotate-90' : 'rotate-90'}`} />
+    </button>
+    {open && <div id={id} role="radiogroup" aria-label="Tema de la app" className="border-t border-line p-1.5">{ACCENTS.map((a) => { const on = a.id === cur.id; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={`${a.label}: ${a.detail}`} onClick={() => pick(a.id)}
+      className={`press flex min-h-[3.75rem] w-full items-center gap-3.5 rounded-2xl px-2 py-1.5 text-left ${on ? 'bg-paper' : 'hoverable'}`}><ThemeSwatch id={a.id} />{text(a)}{on && <Icon name="check" size={18} className="mr-2 text-gold" />}</button>; })}</div>}
+  </div>;
 }
+/** Muestra de un tema: la vidriera con sus colores de verdad (los mismos bloques de styles.css). */
+const GLASS = ['fuego', 'cielo', 'lila', 'sol', 'hoja', 'pop', 'fuego', 'cielo'];
+const ThemeSwatch = ({ id }: { id: string }) => <span data-accent={id} aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-[50%_50%_50%_22%]" style={{ background: 'var(--deep)' }}>
+  <svg viewBox="16 16 308 308" className="size-9">{GLASS.map((g, i) => <path key={i} d={petalPath(i, 8, 50, 112, 9)} fill={`var(--${g})`} />)}<circle cx="170" cy="170" r="40" fill="var(--on-deep)" /></svg>
+</span>;

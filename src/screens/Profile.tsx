@@ -1,6 +1,6 @@
 import { BADGES, earned, progressOf } from '../lib/badges.ts';
 import { useEffect, useMemo, useState } from 'react';
-import { AccentPicker, Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemeToggle } from '../components/ui.tsx';
+import { Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemePicker, ThemeToggle } from '../components/ui.tsx';
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
 import { pull, saveProfile, setState, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, downloadReminders, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
@@ -54,7 +54,7 @@ export function ProfileHome() {
         <Row icon="history" area="rezar" to="/perfil/historial" title="Historial" detail="Lecturas y oraciones" />
       </List>
       <List title="La app" className="mt-10">
-        <Row icon="gear" to="/perfil/ajustes" title="Ajustes" detail="Apariencia, recordatorios y datos" />
+        <Row icon="gear" to="/perfil/ajustes" title="Ajustes" detail="Tema, recordatorios y datos" />
         <OfflineCard />
         <Row icon="star" to="/perfil/novedades" title="Novedades" detail="Lo último que hemos añadido" />
         <Row icon="shield" to="/privacidad" title="Privacidad y fuentes" />
@@ -153,11 +153,11 @@ export function SettingsScreen() {
     <label className="block"><span className="text-[13px] font-medium text-muted">Tu nombre, para el saludo</span><Input className="mt-1" value={name} maxLength={40} onChange={(e) => saveProfile({ name: e.target.value })} /></label>
     <Section title="Apariencia">
       <div className="flex gap-2">{([['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Como el móvil']] as const).map(([k, l]) => <Chip key={k} active={settings.theme === k} onClick={() => saveProfile({ settings: { ...settings, theme: k } })}>{l}</Chip>)}</div>
-      <p className="mt-5 text-[13px] font-medium text-muted">Color de la app</p>
-      <AccentPicker className="mt-2" />
-      <p className="mt-5 text-[13px] font-medium text-muted">Tema navideño</p>
-      <div className="mt-2 flex flex-wrap gap-2">{([['auto', 'Automático'], ['off', 'Desactivado']] as const).map(([k, l]) => <Chip key={k} active={(settings.navidad ?? 'auto') === k} onClick={() => saveProfile({ settings: { ...settings, navidad: k } })}>{l}</Chip>)}</div>
-      <p className="mt-2 text-[13px] text-muted">Con el belén y los Reyes Magos, del 8 de diciembre al 6 de enero. El 7 de enero a las 00:00 se quita solo y vuelve tu color.</p>
+      <p className="mb-2 mt-6 text-[13px] font-medium text-muted">Tema</p>
+      <ThemePicker />
+      <p className="mt-6 text-[13px] font-medium text-muted">Decoración de Navidad</p>
+      <div className="mt-2 flex flex-wrap gap-2">{([['auto', 'Automática'], ['off', 'Desactivada']] as const).map(([k, l]) => <Chip key={k} active={(settings.navidad ?? 'auto') === k} onClick={() => saveProfile({ settings: { ...settings, navidad: k } })}>{l}</Chip>)}</div>
+      <p className="mt-2 text-[13px] text-muted">Las estrellas, el belén y los Reyes Magos, del 8 de diciembre al 6 de enero. Se pone sobre el tema que hayas elegido y el 7 de enero a las 00:00 se quita sola.</p>
       <p className="mt-5 text-[13px] font-medium text-muted">Tamaño de la letra de lectura</p>
       <div className="mt-2 flex items-center gap-3"><input aria-label="Tamaño de letra" type="range" min="0.9" max="1.4" step="0.05" value={settings.readingScale} onChange={(e) => saveProfile({ settings: { ...settings, readingScale: +e.target.value } })} className="flex-1 accent-[var(--pop)]" /><span className="tabular w-12 text-right text-[14px] font-medium">{Math.round(settings.readingScale * 100)} %</span></div>
       <p className="reading mt-2 text-muted">Este es el tamaño con el que leerás.</p>

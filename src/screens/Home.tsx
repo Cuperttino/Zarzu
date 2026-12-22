@@ -9,7 +9,7 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
-import { AccentPicker, FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemeToggle, useTitle, Wordmark } from '../components/ui.tsx';
+import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeToggle, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
@@ -188,8 +188,8 @@ export function Onboarding() {
       <h2 id="ob" className="display text-[2.35rem]">Tu fe, un rato cada día.</h2>
       <ul className="mt-5 space-y-2.5 text-[15px]">{[['book', 'El Evangelio y las lecturas de cada día', 'biblia'], ['rosary', 'El rosario y las oraciones, paso a paso', 'rezar'], ['target', 'Misas y adoración cerca de ti, con horarios', 'iglesia']].map(([icon, text, area]) => <li key={icon} data-area={area} className="flex items-center gap-3.5 font-medium"><span className="niche !bg-area"><Icon name={icon} size={22} /></span>{text}</li>)}</ul>
       <div className="mt-auto pt-7">
-        <p className="mb-3 text-[15px] font-semibold">Elige tu color</p>
-        <AccentPicker className="mb-5 [--ink:var(--on-deep)] [--paper:var(--deep)]" />
+        <p className="mb-2 text-[15px] font-semibold">Elige tu tema</p>
+        <div className="mb-5"><ThemePicker /></div>
         <label htmlFor="ob-name" className="text-[15px] font-semibold">¿Cómo te llamas? (opcional)</label>
         <Input id="ob-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" autoComplete="given-name" className="mt-2 !bg-on-deep !text-tinta placeholder:!text-tinta/60" aria-label="Tu nombre" />
         <button className="press display mt-3 min-h-[4rem] w-full rounded-full bg-pop text-[1.2rem] text-tinta">Empezar</button>

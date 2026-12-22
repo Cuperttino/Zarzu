@@ -13,7 +13,7 @@
 @font-face { font-family: Literata; src: url('/fonts/Literata.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
 @font-face { font-family: Literata; src: url('/fonts/Literata-Italic.woff2') format('woff2'); font-weight: 200 900; font-style: italic; font-display: swap; }
 
-:root {
+:root, [data-accent="rosa"] {
   /* Cristales: tonos de vidriera que casan con el granate y el oro del logo */
   --fuego: #f79a80; --lila: #dcbdec; --cielo: #f7b7c2; --hoja: #edd3a6; --sol: #f5cf62;
   --tinta: #2e0a13; /* letra sobre cualquier cristal, en claro y en oscuro */
@@ -27,12 +27,12 @@
   --edge: transparent; --hard: 0 0 0 transparent; --shadow-float: 0 14px 34px -10px rgb(60 10 20 / .45);
   --dock: calc(5.6rem + env(safe-area-inset-bottom));
 }
-.dark {
+.dark, .dark [data-accent="rosa"] {
   --paper: #1d060c; --surface: #331019; --sand: #4c1c28; --line: #431822;
   --ink: #fdf0ee; --ink-2: #e8cdcd; --muted: #be9a9d;
   --deep: #6d1829; --deep-2: #8b2d40;
   --gold: #f0c860; --pop-soft: #4a3510; --tile-sol: #463410;
-  --band: #6b4c07; --on-band: color-mix(in oklab, var(--area) 45%, #fff);
+  --band-hoy: #6b4c07; --band: var(--band-hoy); --on-band: color-mix(in oklab, var(--area) 45%, #fff);
   --danger: #ff8f7f; --ok: #6ed59c; --warn: #ffb866;
   color-scheme: dark;
 }
@@ -42,18 +42,27 @@
 [data-area="iglesia"] { --area: var(--hoja); }
 [data-area="yo"] { --area: var(--fuego); }
 [data-area="todo"] { --area: var(--deep); --band: var(--deep); --on-band: var(--on-deep); }
-.dark { --band-rezar: #5b3170; --band-biblia: #7d2c43; --band-iglesia: #664a1c; }
-.dark[data-area="rezar"] { --band: var(--band-rezar); } .dark[data-area="biblia"] { --band: var(--band-biblia); } .dark[data-area="iglesia"] { --band: var(--band-iglesia); } .dark[data-area="yo"] { --band: #7d3220; } .dark[data-area="todo"] { --band: var(--deep); --on-band: var(--on-deep); }
+.dark { --band-rezar: #5b3170; --band-biblia: #7d2c43; --band-iglesia: #664a1c; --band-yo: #7d3220; }
+.dark[data-area="rezar"] { --band: var(--band-rezar); } .dark[data-area="biblia"] { --band: var(--band-biblia); } .dark[data-area="iglesia"] { --band: var(--band-iglesia); } .dark[data-area="yo"] { --band: var(--band-yo); } .dark[data-area="todo"] { --band: var(--deep); --on-band: var(--on-deep); }
 
-/* Color elegido por el usuario: cambia los botones y el fondo profundo de la vidriera. */
-html[data-accent="azul"] { --lila: #d3c2f5; --cielo: #abd3f7; --hoja: #a5dcb3; --pop: #6b9dff; --flame: #ffb020; --gold: #1c4fc0; --pop-soft: #dce8ff; --deep: #0c2a63; --deep-2: #1a4290; --on-deep-2: #a9c0ec; --tinta: #0b1c3f; --ink: #0b1c3f; --ink-2: #2b3d63; --muted: #55627f; --surface: #e9f0fb; --sand: #d3dff3; --line: #dbe5f4; --on-deep: #eef4ff; }
-html[data-accent="lima"] { --lila: #d3c2f5; --cielo: #abd3f7; --hoja: #a5dcb3; --pop: #b4ea3a; --flame: #ff7a2e; --gold: #3f6d00; --pop-soft: #eaf8c4; --deep: #1f4212; --deep-2: #33601f; --on-deep-2: #b9d3a9; --tinta: #12260a; --ink: #12260a; --ink-2: #344a2a; --muted: #5a6c50; --surface: #edf4e6; --sand: #d9e6cd; --line: #e0ead6; --on-deep: #f4fbe9; }
-html[data-accent="naranja"] { --pop: #ffa227; --gold: #96500a; --pop-soft: #ffe9c7; --deep: #5a2410; --deep-2: #7a381f; --on-deep-2: #ecc3ae; --tinta: #32150a; --ink: #32150a; --ink-2: #5b3728; --muted: #7b5f52; --surface: #f7eee6; --sand: #ebdbcd; --line: #efe1d5; --on-deep: #fff3ea; }
-html[data-accent="violeta"] { --lila: #d3c2f5; --cielo: #abd3f7; --hoja: #a5dcb3; --pop: #b18bff; --flame: #ffb020; --gold: #5d2cc4; --pop-soft: #ece2ff; --deep: #2d1660; --deep-2: #462a86; --on-deep-2: #c6b4ec; --tinta: #1f0f45; --ink: #1f0f45; --ink-2: #43346d; --muted: #655a81; --surface: #f1ecfb; --sand: #e0d7f3; --line: #e5ddf5; --on-deep: #f5f0ff; }
-html.dark[data-accent="azul"] { --band-rezar: #43317e; --band-biblia: #16486f; --band-iglesia: #17593a; --gold: #9dbcff; --pop-soft: #16305f; --ink: #ebf2ff; --ink-2: #c8d5ee; --muted: #94a6ca; --paper: #071430; --surface: #11244b; --sand: #1d3768; --line: #1b325f; --deep: #12397f; --deep-2: #1f4d9f; }
-html.dark[data-accent="lima"] { --band-rezar: #43317e; --band-biblia: #16486f; --band-iglesia: #17593a; --gold: #c9f266; --pop-soft: #2b4310; --ink: #f0f9e6; --ink-2: #cfdec2; --muted: #9cb08d; --paper: #0c1a06; --surface: #1a2f10; --sand: #2a461c; --line: #263f19; --deep: #28521a; --deep-2: #3a6c29; }
-html.dark[data-accent="naranja"] { --gold: #ffc070; --pop-soft: #46280a; --ink: #fff1e8; --ink-2: #e9d1c5; --muted: #c19f91; --paper: #1e0e07; --surface: #371c11; --sand: #4f2b1c; --line: #47271a; --deep: #6b2f18; --deep-2: #8a4126; }
-html.dark[data-accent="violeta"] { --band-rezar: #43317e; --band-biblia: #16486f; --band-iglesia: #17593a; --gold: #cdb4ff; --pop-soft: #362163; --ink: #f4efff; --ink-2: #d9cff1; --muted: #a99bcb; --paper: #140b2c; --surface: #251746; --sand: #372464; --line: #31205a; --deep: #3f2186; --deep-2: #5632a5; }
+/* Temas: cada uno elige el suyo en Ajustes. «rosa» es Zarzu, el de siempre. Los mismos bloques pintan las muestras del selector.
+   Todos cumplen el contraste AA de texto en claro y en oscuro. */
+[data-accent="azul"] { --fuego: #ffb39c; --lila: #cdc4f7; --cielo: #a9d0f8; --hoja: #f0dda9; --sol: #f9d765; --tinta: #0a1a3c; --deep: #0d2b66; --deep-2: #1c4391; --on-deep: #eef4ff; --on-deep-2: #abc2ee; --paper: #ffffff; --surface: #eaf0fb; --sand: #d4dff3; --line: #dce5f5; --ink: #0a1a3c; --ink-2: #2a3c62; --muted: #54617e; --pop: #79a8ff; --gold: #1b4dbb; --pop-soft: #dde8ff; --flame: #ffb020; --tile-sol: #fcf0c9; }
+.dark[data-accent="azul"], .dark [data-accent="azul"] { --band-hoy: #2f4a85; --paper: #071430; --surface: #11244b; --sand: #1d3768; --line: #1b325f; --ink: #ebf2ff; --ink-2: #c8d5ee; --muted: #97a9cd; --deep: #133a80; --deep-2: #204c99; --gold: #a3c0ff; --pop-soft: #17315f; --tile-sol: #3f3512; --band-rezar: #43317e; --band-biblia: #16486f; --band-iglesia: #5c4a1a; --band-yo: #7a3524; }
+[data-accent="galilea"] { --fuego: #ffb59a; --lila: #cfc9f6; --cielo: #a2e2e4; --hoja: #f1dba6; --sol: #f7d870; --tinta: #06282c; --deep: #07404a; --deep-2: #125b66; --on-deep: #ecfbfa; --on-deep-2: #a3d3d4; --paper: #ffffff; --surface: #e7f5f3; --sand: #cce6e2; --line: #d8ebe8; --ink: #06282c; --ink-2: #23494d; --muted: #4b6b6d; --pop: #4ad6c5; --gold: #08666a; --pop-soft: #cdf3ec; --flame: #ff8f4a; --tile-sol: #fbf0cd; }
+.dark[data-accent="galilea"], .dark [data-accent="galilea"] { --band-hoy: #17635a; --paper: #04181b; --surface: #0c2c30; --sand: #174347; --line: #143c40; --ink: #e8faf8; --ink-2: #c2dfdd; --muted: #8fb2b1; --deep: #0b4f59; --deep-2: #125d67; --gold: #6fe3d5; --pop-soft: #0d4347; --tile-sol: #3c3714; --band-rezar: #443a7c; --band-biblia: #0f5560; --band-iglesia: #5c4a1a; --band-yo: #7a3a26; }
+[data-accent="lima"] { --fuego: #f3b58e; --lila: #d6cbea; --cielo: #b9dccd; --hoja: #d7e0a0; --sol: #f3d768; --tinta: #1b2609; --deep: #2a3b15; --deep-2: #435a28; --on-deep: #f6fae6; --on-deep-2: #c4d3a6; --paper: #ffffff; --surface: #f1f4e5; --sand: #e0e6cb; --line: #e6ebd6; --ink: #1b2609; --ink-2: #3c4a26; --muted: #5f6b49; --pop: #c2db4b; --gold: #4a610f; --pop-soft: #edf5c6; --flame: #f08a35; --tile-sol: #fbf1cb; }
+.dark[data-accent="lima"], .dark [data-accent="lima"] { --band-hoy: #56621a; --paper: #0f1507; --surface: #1f2a10; --sand: #334220; --line: #2d3a1a; --ink: #f3f8e5; --ink-2: #d6dfc0; --muted: #a5b28a; --deep: #35491c; --deep-2: #465b2c; --gold: #cfe465; --pop-soft: #35450f; --tile-sol: #3d3712; --band-rezar: #4d3b72; --band-biblia: #1d5548; --band-iglesia: #4b5a17; --band-yo: #744120; }
+[data-accent="violeta"] { --fuego: #ffb09a; --lila: #dcc7f8; --cielo: #c6ccf9; --hoja: #f0dba8; --sol: #f6d56b; --tinta: #220a3f; --deep: #35125e; --deep-2: #52298a; --on-deep: #f8f0ff; --on-deep-2: #cfb6ec; --paper: #ffffff; --surface: #f4eefb; --sand: #e4d9f3; --line: #e9e0f6; --ink: #220a3f; --ink-2: #46305f; --muted: #6a5682; --pop: #e4b94f; --gold: #6a28b0; --pop-soft: #fbeec9; --flame: #ff9a3d; --tile-sol: #fcf0cb; }
+.dark[data-accent="violeta"], .dark [data-accent="violeta"] { --band-hoy: #6b4c07; --paper: #130724; --surface: #241240; --sand: #371f5e; --line: #31195a; --ink: #f7efff; --ink-2: #ddcdf0; --muted: #ad99c9; --deep: #43197a; --deep-2: #5f34a0; --gold: #d9b5ff; --pop-soft: #4a3712; --tile-sol: #453613; --band-rezar: #5b2f8a; --band-biblia: #333c83; --band-iglesia: #5e4a1b; --band-yo: #7c3327; }
+[data-accent="gaudete"] { --fuego: #ffb18f; --lila: #dcc6f7; --cielo: #ffc1d8; --hoja: #ffdcaa; --sol: #f9d86f; --tinta: #3a0922; --deep: #7d1748; --deep-2: #922f5f; --on-deep: #fff0f6; --on-deep-2: #f3bcd3; --paper: #ffffff; --surface: #fdeff5; --sand: #f8dbe7; --line: #fae5ed; --ink: #3a0922; --ink-2: #63344b; --muted: #855b6f; --pop: #ffa3c8; --gold: #a91c60; --pop-soft: #ffe1ec; --flame: #ff8a4a; --tile-sol: #fdf0cc; }
+.dark[data-accent="gaudete"], .dark [data-accent="gaudete"] { --band-hoy: #7d2f55; --paper: #1e0612; --surface: #371022; --sand: #531c36; --line: #491730; --ink: #fff0f6; --ink-2: #edcbda; --muted: #c79bb0; --deep: #8a1d52; --deep-2: #90305f; --gold: #ffa9cb; --pop-soft: #5b1b3b; --tile-sol: #483513; --band-rezar: #5c3174; --band-biblia: #862a55; --band-iglesia: #6b4a1c; --band-yo: #83361f; }
+[data-accent="naranja"] { --fuego: #ff9f7d; --lila: #e3c6ee; --cielo: #ffc2b0; --hoja: #ffd59a; --sol: #ffd35a; --tinta: #351305; --deep: #7a2f0c; --deep-2: #8e441f; --on-deep: #fff3ea; --on-deep-2: #f5c9ae; --paper: #ffffff; --surface: #fbf0e8; --sand: #f3dccb; --line: #f6e5d8; --ink: #351305; --ink-2: #60392a; --muted: #805c4c; --pop: #ffac38; --gold: #a34407; --pop-soft: #ffebcb; --flame: #ff6a2e; --tile-sol: #ffefc6; }
+.dark[data-accent="naranja"], .dark [data-accent="naranja"] { --band-hoy: #7a4b0c; --paper: #1f0c04; --surface: #391a0d; --sand: #542a18; --line: #4a2414; --ink: #fff1e8; --ink-2: #edd0c2; --muted: #c9a08d; --deep: #82330f; --deep-2: #8a4621; --gold: #ffc074; --pop-soft: #56300d; --tile-sol: #4d3710; --band-rezar: #5e3470; --band-biblia: #86371f; --band-iglesia: #6f4a12; --band-yo: #8a3216; }
+[data-accent="pergamino"] { --fuego: #e9a985; --lila: #cfc0da; --cielo: #b7cfd1; --hoja: #cdd3a3; --sol: #ecca70; --tinta: #2b1d10; --deep: #4b3522; --deep-2: #6a5038; --on-deep: #fdf4e0; --on-deep-2: #dfcaa9; --paper: #fcf6e7; --surface: #f2e8d1; --sand: #e4d6b5; --line: #e9ddc2; --ink: #2f2115; --ink-2: #57442f; --muted: #735f47; --pop: #dba24f; --gold: #7d4a12; --pop-soft: #f5e0b3; --flame: #d9682c; --tile-sol: #f6e7bb; --ok: #1a6c40; }
+.dark[data-accent="pergamino"], .dark [data-accent="pergamino"] { --band-hoy: #634723; --paper: #17110a; --surface: #281e13; --sand: #3b2d1d; --line: #35281a; --ink: #f8eeda; --ink-2: #deceb3; --muted: #b29f83; --deep: #523c28; --deep-2: #6b4f34; --gold: #efc27e; --pop-soft: #4a3615; --tile-sol: #463713; --band-rezar: #55406a; --band-biblia: #2f5358; --band-iglesia: #575a25; --band-yo: #7a3f22; }
+[data-accent="vigilia"] { --fuego: #f0c9b8; --lila: #d6d3e6; --cielo: #c9d8df; --hoja: #d9dcc6; --sol: #ffd766; --tinta: #141518; --deep: #17181c; --deep-2: #30323a; --on-deep: #f7f6f3; --on-deep-2: #b9bac2; --paper: #ffffff; --surface: #f3f3f2; --sand: #e0e0df; --line: #e7e7e6; --ink: #141518; --ink-2: #3f4148; --muted: #65676f; --pop: #ffd566; --gold: #6b5200; --pop-soft: #fff0c2; --flame: #ff8a3d; --tile-sol: #fdf2cd; }
+.dark[data-accent="vigilia"], .dark [data-accent="vigilia"] { --band-hoy: #574614; --paper: #000000; --surface: #17181b; --sand: #2a2c31; --line: #26282c; --ink: #f6f5f2; --ink-2: #cfcfd3; --muted: #9a9ba2; --deep: #1f2126; --deep-2: #34363e; --gold: #ffd97a; --pop-soft: #403408; --tile-sol: #403510; --band-rezar: #3f3a5c; --band-biblia: #2a4552; --band-iglesia: #4a4a30; --band-yo: #6b3d2a; }
 
 @theme inline {
   --color-paper: var(--paper); --color-surface: var(--surface); --color-sand: var(--sand); --color-line: var(--line); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-muted: var(--muted);
@@ -256,9 +265,9 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 @keyframes flame-on { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } }
 
 /* Tema navideño (8 de diciembre a 6 de enero): granate y oro, con las estrellas de Belén en el cielo de Hoy.
-   Tiene prioridad sobre el color elegido; el 7 de enero vuelve el de siempre. */
-html[data-navidad][data-accent] { --tinta: #2e0a13; --ink: #2e0a13; --ink-2: #57323a; --muted: #7d5e64; --paper: #ffffff; --surface: #f8f0ef; --sand: #ecdddc; --line: #efe2e1; --pop: #e6b53c; --flame: #ffce54; --sol: #f7d36a; --lila: #dcbdec; --cielo: #f7b7c2; --hoja: #edd3a6; --gold: #8d1b32; --pop-soft: #fbebc5; --deep: #640f20; --deep-2: #832538; --on-deep: #fff4e4; --on-deep-2: #ecc2b8; }
-html.dark[data-navidad][data-accent] { --band-rezar: #5b3170; --band-biblia: #7d2c43; --band-iglesia: #664a1c; --ink: #fdf0ee; --ink-2: #e8cdcd; --muted: #be9a9d; --paper: #1d060c; --surface: #331019; --sand: #4c1c28; --line: #431822; --gold: #f0c860; --pop-soft: #4a3510; --deep: #701427; --deep-2: #902b40; }
+   Los colores solo cambian en el tema Zarzu; quien haya elegido otro conserva el suyo, con las estrellas y el belén. */
+html[data-navidad][data-accent="rosa"] { --tinta: #2e0a13; --ink: #2e0a13; --ink-2: #57323a; --muted: #7d5e64; --paper: #ffffff; --surface: #f8f0ef; --sand: #ecdddc; --line: #efe2e1; --pop: #e6b53c; --flame: #ffce54; --sol: #f7d36a; --lila: #dcbdec; --cielo: #f7b7c2; --hoja: #edd3a6; --gold: #8d1b32; --pop-soft: #fbebc5; --deep: #640f20; --deep-2: #832538; --on-deep: #fff4e4; --on-deep-2: #ecc2b8; }
+html.dark[data-navidad][data-accent="rosa"] { --band-rezar: #5b3170; --band-biblia: #7d2c43; --band-iglesia: #664a1c; --ink: #fdf0ee; --ink-2: #e8cdcd; --muted: #be9a9d; --paper: #1d060c; --surface: #331019; --sand: #4c1c28; --line: #431822; --gold: #f0c860; --pop-soft: #4a3510; --deep: #701427; --deep-2: #902b40; }
 html[data-navidad] .hero { isolation: isolate; }
 html[data-navidad] .hero::before { content: ''; z-index: -1; position: absolute; inset: 14rem 0 11rem; pointer-events: none; background-image: radial-gradient(circle, #f7d36a 1.4px, transparent 1.8px), radial-gradient(circle, rgb(255 255 255 / .75) 1px, transparent 1.4px), radial-gradient(circle, rgb(247 211 106 / .7) 1px, transparent 1.4px); background-size: 150px 170px, 110px 130px, 190px 120px; background-position: 20px 90px, 70px 30px, 130px 60px; }
 @media (min-width: 1024px) { html[data-navidad] .hero::before { inset: 0 0 0 48%; } }

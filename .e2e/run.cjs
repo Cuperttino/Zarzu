@@ -310,10 +310,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Añadir al calendario' }).click()]);
   const icsText = require('fs').readFileSync(await dl.path(), 'utf8'); ok(dl.suggestedFilename() === 'recordatorios-zarzu.ics' && (icsText.match(/BEGIN:VEVENT/g) || []).length === 2 && icsText.includes('RRULE:FREQ=DAILY'), 'recordatorios: archivo de calendario');
   await p.getByText('Ábrelo y pulsa «Añadir todo».').waitFor(); await p.getByText('Ábrelo y pulsa «Añadir todo».').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await shot('25-recordatorios-calendario');
-  await p.goto(`${BASE}/perfil/ajustes`); await p.getByRole('radio', { name: 'Lima' }).click();
-  ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'cambiar el color en ajustes');
-  await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el color se recuerda');
-  await p.getByRole('radio', { name: 'Zarzu', exact: true }).click();
+  await p.goto(`${BASE}/perfil/ajustes`);   const theme = async (t) => { await p.getByRole('button', { name: /^Tema:/ }).click(); await p.getByRole('radio', { name: new RegExp(`^${t}:`) }).click(); };
+  // Cada tema cambia de verdad los colores, también en Navidad (antes el tema navideño los tapaba).
+  { const look = () => p.evaluate(() => { const c = getComputedStyle(document.documentElement); return ['--deep', '--pop', '--paper', '--gold'].map((k) => c.getPropertyValue(k).trim()).join(); }), seen = new Set();
+    for (const nav of [false, true]) { await p.evaluate((n) => document.documentElement.toggleAttribute('data-navidad', n), nav); seen.clear();
+      for (const t of ['Zarzu', 'Manto', 'Galilea', 'Nazareno', 'Gaudete', 'Olivos', 'Atardecer', 'Pergamino', 'Vigilia']) { await theme(t); await p.evaluate((n) => document.documentElement.toggleAttribute('data-navidad', n), nav); seen.add(await look()); }
+      ok(seen.size === 9, `9 temas distintos ${nav ? 'en Navidad' : 'el resto del año'} (${seen.size})`); } }
+  await theme('Olivos'); await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el tema se recuerda');
+  await theme('Zarzu'); ok(!(await p.getByRole('radiogroup', { name: 'Tema de la app' }).count()), 'el desplegable de temas se cierra al elegir');
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
   // Sincronización con Puter entre dos dispositivos

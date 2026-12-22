@@ -22,11 +22,12 @@ export interface JournalEntry { text: string; updated: string }
 /** Examen de conciencia guardado. Uno borrado queda con deleted para que no reaparezca desde otro dispositivo. */
 export interface Examen { day: ISODate; items: string[]; note: string; confessed: boolean; updated: string; deleted?: boolean }
 
-/** Color de acento que elige cada usuario. */
-export type Accent = 'rosa' | 'azul' | 'lima' | 'naranja' | 'violeta';
-export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
-  { id: 'rosa', label: 'Zarzu', swatch: '#8d1b32' }, { id: 'azul', label: 'Azul', swatch: '#6b9dff' }, { id: 'lima', label: 'Lima', swatch: '#b4ea3a' },
-  { id: 'naranja', label: 'Naranja', swatch: '#ffa227' }, { id: 'violeta', label: 'Violeta', swatch: '#b18bff' },
+/** Temas de la app. Los ids antiguos (rosa, azul, lima, naranja, violeta) se conservan: quien ya eligió uno lo mantiene. Sus colores están en styles.css. */
+export type Accent = 'rosa' | 'azul' | 'galilea' | 'violeta' | 'gaudete' | 'lima' | 'naranja' | 'pergamino' | 'vigilia';
+export const ACCENTS: { id: Accent; label: string; detail: string }[] = [
+  { id: 'rosa', label: 'Zarzu', detail: 'Granate y oro' }, { id: 'azul', label: 'Manto', detail: 'Azul de la Virgen' }, { id: 'galilea', label: 'Galilea', detail: 'Mar y arena' },
+  { id: 'violeta', label: 'Nazareno', detail: 'Morado y oro' }, { id: 'gaudete', label: 'Gaudete', detail: 'Rosa de Adviento' }, { id: 'lima', label: 'Olivos', detail: 'Verde del huerto' },
+  { id: 'naranja', label: 'Atardecer', detail: 'Naranja y tierra' }, { id: 'pergamino', label: 'Pergamino', detail: 'Papel antiguo' }, { id: 'vigilia', label: 'Vigilia', detail: 'Negro y candela' },
 ];
 
 /** Pasaporte de iglesias: un sello por visita que el usuario declara (nunca automático). */
@@ -42,7 +43,7 @@ export interface ReadingPlan { start: ISODate; end: ISODate; order: 'empezar' | 
 
 export interface State {
   name: string; onboarded: boolean;
-  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent; /** Tema navideño: automático (8 dic – 6 ene) o desactivado. */ navidad?: 'auto' | 'off' };
+  settings: { theme: 'auto' | 'light' | 'dark'; readingScale: number; accent?: Accent; /** Decoración de Navidad: automática (8 dic – 6 ene) o desactivada. */ navidad?: 'auto' | 'off' };
   place: FavPlace | null;
   notifications: { enabled: boolean; reminders: Reminder[] };
   verses: HistoryEntry[]; favorites: Favorite[]; activity: Activity[];
