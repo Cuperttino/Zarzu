@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { goBack, navigate, shareImage, isIOS, repaint } from '../lib/app.ts';
 import { christmasKicker } from '../lib/advent.ts';
 import { ICONS, SOLID } from '../data/icons.ts';
@@ -163,20 +162,33 @@ export function ThemePicker() {
   </div>;
 }
 
-/** Botón pequeño de arriba a la derecha: abre la lista de temas encima de la pantalla. */
+/** Botón pequeño de arriba a la derecha con la lista de temas colgando de él. La lista va dentro de la propia barra, no fija en
+ *  la pantalla: al deslizar se mueve siempre con su botón (en Hoy la barra se va hacia arriba; en las demás se queda). */
 export function ThemeMenu() {
-  const [at, setAt] = useState<{ top: number; right: number } | null>(null), btn = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<{ right: number; tip: number; max: number } | null>(null), btn = useRef<HTMLButtonElement>(null), box = useRef<HTMLSpanElement>(null);
   const close = () => { setAt(null); btn.current?.focus({ preventScroll: true }); };
   useEscape(!!at, close);
-  // Si cambia el tamaño de la ventana, el panel dejaría de estar bajo su botón.
-  useEffect(() => { if (!at) return; const off = () => setAt(null); addEventListener('resize', off); return () => removeEventListener('resize', off); }, [at]);
-  const toggle = () => { if (at) return close(); const r = btn.current!.getBoundingClientRect(); setAt({ top: r.bottom + 6, right: Math.max(12, document.documentElement.clientWidth - r.right - 40) }); };
-  return <>
+  useEffect(() => {
+    if (!at) return;
+    // Un toque fuera la cierra y no hace nada más. Deslizar no cuenta como toque: el móvil manda «pointercancel», no «pointerup».
+    const up = (e: PointerEvent) => { if (box.current?.contains(e.target as Node)) return; const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 350); setAt(null); };
+    const width = innerWidth, off = () => { if (innerWidth !== width) setAt(null); };
+    document.addEventListener('pointerup', up); addEventListener('resize', off);
+    return () => { document.removeEventListener('pointerup', up); removeEventListener('resize', off); };
+  }, [at]);
+  const toggle = () => {
+    if (at) return close();
+    const r = btn.current!.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(280, vw - 24), edge = Math.min(vw - 12, Math.max(r.right + 40, w + 12));
+    const dock = btn.current!.closest('[role="dialog"]') ? 0 : document.querySelector('.dock-wrap')?.getBoundingClientRect().height ?? 0;
+    setAt({ right: r.right - edge, tip: edge - (r.left + r.right) / 2 - 7, max: Math.max(220, innerHeight - r.bottom - dock - 20) });
+  };
+  return <span ref={box} className="relative inline-flex">
     <button ref={btn} type="button" onClick={toggle} aria-label="Cambiar de tema" aria-haspopup="dialog" aria-expanded={!!at} className="press grid h-11 w-10 place-items-center rounded-full"><Icon name="palette" size={20} /></button>
-    {at && createPortal(<div className="fixed inset-0 z-[60]" onClick={close}>
-      <div role="dialog" aria-label="Elige tu tema" onClick={(e) => e.stopPropagation()} className="menu-in absolute w-[min(17.5rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-3xl bg-surface text-ink shadow-[var(--shadow-float)]" style={{ top: at.top, right: at.right, maxHeight: `calc(100dvh - ${at.top + 12}px - env(safe-area-inset-bottom))` }}><ThemeList onPick={close} /></div>
-    </div>, document.body)}
-  </>;
+    {at && <div role="dialog" aria-label="Elige tu tema" className="theme-menu menu-in absolute top-full z-10 mt-1.5 w-[min(17.5rem,calc(100vw-1.5rem))] text-ink drop-shadow-xl" style={{ right: at.right, transformOrigin: `calc(100% - ${at.tip + 7}px) 0` }}>
+      <span aria-hidden="true" className="absolute -top-1.5 size-3.5 rotate-45 rounded-[3px] bg-surface" style={{ right: at.tip }} />
+      <div className="relative overflow-y-auto overscroll-contain rounded-3xl bg-surface shadow-[inset_0_0_0_1px_var(--line)]" style={{ maxHeight: at.max }}><ThemeList onPick={close} /></div>
+    </div>}
+  </span>;
 }
 /** Tema y modo claro u oscuro, arriba a la derecha en todas las pantallas. */
 export const ThemeTools = () => <><ThemeMenu /><ThemeToggle /></>;
