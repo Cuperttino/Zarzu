@@ -15,7 +15,7 @@ export const FUNCIONES: { area: Area; title: string; items: Funcion[] }[] = [
     { to: '/oracion/coronilla', icon: 'sacred', title: 'Coronilla', words: 'divina misericordia faustina' },
     { to: '/oracion', icon: 'pray', title: 'Oraciones', words: 'padre nuestro ave maria gloria credo salve angelus' },
     { to: '/oracion/examen', icon: 'candle', title: 'Examen de conciencia', words: 'confesion confesarse pecados perdon' },
-    { to: '/grupos', icon: 'users', title: 'Grupos de oración', words: 'amigos juntos animar codigo invitar vidriera intenciones intencion pedir oracion rezad por' },
+    { to: '/grupos', icon: 'users', title: 'Grupos de oración', words: 'amigos juntos animar codigo invitar vidriera avatar foto dibujo intenciones intencion pedir oracion rezad por' },
     { to: '/oracion/rezo-por-ti', icon: 'hand', title: 'Rezo por ti', words: 'whatsapp tarjeta enviar amigo' },
     { to: '/adviento/novena', icon: 'star', title: 'Novena de Navidad', words: 'nueve dias diciembre' },
     { to: '/adviento', icon: 'candle', title: 'Corona de Adviento', words: 'velas navidad belen antifonas' },

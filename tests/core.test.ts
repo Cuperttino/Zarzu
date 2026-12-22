@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, misa: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, misa: null, avatar: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -362,6 +362,7 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
   }
 });
 
+import { AVATARS, avatarSrc } from '../src/data/avatares.ts';
 import { massAt, massOver } from '../src/lib/misa.ts';
 import { googleCalendar, misaIcs } from '../src/lib/reminders.ts';
 import { groupsRoute, panesFor, resetGroupsForTests, setPushForTests, useRealStoreForTests } from '../server/groups.ts';
@@ -550,6 +551,21 @@ test('intenciones: se piden, los demás rezan y avisan una vez al día, y solo l
   const c = (await call({ action: 'join', code, memberName: 'Ana' })).d; await call({ action: 'leave', ...A });
   assert.deepEqual((await call({ action: 'state', code, member: c.me, secret: c.secret })).d.intentions, []);
   setPushForTests(null);
+});
+
+test('avatares: se eligen, se quitan, y cada uno tiene su imagen', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const a = await call({ action: 'create', name: 'Familia', memberName: 'Santi', avatar: 'paloma' }), A = { code: a.group.code, member: a.me, secret: a.secret };
+  const b = await call({ action: 'join', code: a.group.code, memberName: 'Lucía' }), B = { code: a.group.code, member: b.me, secret: b.secret };
+  const of = async (id: string) => (await call({ action: 'state', ...A })).members.find((m: { id: string }) => m.id === id).avatar;
+  assert.equal(await of(a.me), 'paloma'); assert.equal(await of(b.me), undefined);
+  await call({ action: 'settings', ...B, avatar: 'buen-pastor' }); await call({ action: 'log', ...B, kind: 'prayer', label: 'Ave María', ref: 'ave' }); assert.equal(await of(b.me), 'buen-pastor');
+  await call({ action: 'settings', ...B, shareReading: false }); assert.equal(await of(b.me), 'buen-pastor'); // otro ajuste no lo toca
+  await call({ action: 'settings', ...B, avatar: '../../x"><script>' }); assert.equal(await of(b.me), undefined);
+  await call({ action: 'settings', ...A, avatar: '' }); assert.equal(await of(a.me), undefined);
+  assert.equal(AVATARS.length, 20); for (const [id] of AVATARS) { assert.match(id, /^[a-z][a-z-]{1,23}$/); assert.ok(readFileSync(`public${avatarSrc(id)}`).length > 500, id); }
+  assert.equal(avatarSrc('no-existe'), null); assert.equal(avatarSrc(''), null);
 });
 
 test('voy a esta misa: hasta cuándo se ve y el aviso del calendario', () => {

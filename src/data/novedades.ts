@@ -6,6 +6,7 @@ export interface Release { id: string; date: string; items: NewsItem[] }
 export const RELEASES: Release[] = [
   { id: '2026-12-juntos', date: '2026-12-22', items: [
     { icon: 'users', title: 'La vidriera de tu grupo', text: 'Cada cosa que rezáis enciende un cristal con el color de quien reza. A ver si la completáis cada día.', to: '/grupos' },
+    { icon: 'user', title: 'Ponte un avatar', text: 'Elige entre 20 dibujos y saldrás así en tus grupos, en vez de con tu inicial.', to: '/grupos' },
     { icon: 'hand', title: 'Pide oración', text: 'Escribe tu intención en el grupo y verás quién reza por ella. Con los avisos activados, te llega al momento.', to: '/grupos' },
     { icon: 'church', title: 'Voy a esta misa', text: 'Toca una hora en el radar y la tendrás en Hoy, con cómo llegar y un aviso para tu calendario.', to: '/descubrir/misas' },
   ] },

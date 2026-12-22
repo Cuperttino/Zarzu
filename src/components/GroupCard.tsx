@@ -2,7 +2,8 @@
 import { useEffect, useReducer } from 'react';
 import { MiniWindow } from './GroupWindow.tsx';
 import { Icon, Link } from './ui.tsx';
-import { ago, cached, groupsAvailable, onGroups, refreshGroup, todayWindow, waiting, type GState } from '../lib/groups.ts';
+import { ago, avatarOf, cached, groupsAvailable, onGroups, refreshGroup, todayWindow, waiting, type GState } from '../lib/groups.ts';
+import { avatarSrc } from '../data/avatares.ts';
 import { useStore } from '../lib/store.ts';
 import { hash } from '../lib/verses.ts';
 
@@ -16,9 +17,12 @@ export function groupColors(st: Pick<GState, 'members'>): (id: string, name: str
   }
   return (id, name) => COLORS[by.get(id) ?? hash(name) % COLORS.length];
 }
-export function Avatar({ name, size = 44, color }: { name: string; size?: number; color?: string }) {
+/** El avatar elegido o, si no hay, la inicial. `fluid`: ocupa todo el hueco. */
+export function Avatar({ name, id, size = 44, color, fluid }: { name: string; id?: string | null; size?: number; color?: string; fluid?: boolean }) {
+  const src = avatarSrc(id), box = fluid ? undefined : { width: size, height: size };
+  if (src) return <img src={src} alt="" width={size} height={size} decoding="async" draggable={false} className={`shrink-0 rounded-full object-cover ${fluid ? 'size-full' : ''}`} style={box} />;
   const ini = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
-  return <span aria-hidden="true" className="grid shrink-0 place-items-center rounded-[50%_50%_50%_22%] font-extrabold text-tinta" style={{ width: size, height: size, background: color ?? COLORS[hash(name) % COLORS.length], fontSize: size * .38 }}>{ini}</span>;
+  return <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-[50%_50%_50%_22%] font-extrabold text-tinta ${fluid ? 'size-full' : ''}`} style={{ ...box, background: color ?? COLORS[hash(name) % COLORS.length], fontSize: size * .38 }}>{ini}</span>;
 }
 
 /** Tarjeta pequeña del Inicio cuando estás en algún grupo. */
@@ -33,7 +37,7 @@ export function GroupsHomeCard() {
   const detail = !c ? 'Entra a ver qué han rezado' : asks.length === 1 ? `${asks[0].name} pide que recéis` : asks.length > 1 ? `${asks.length} intenciones por las que rezar`
     : !many && w!.count ? (w!.count >= w!.panes ? 'La vidriera de hoy está completa' : `Hoy, ${w!.count} de ${w!.panes} cristales encendidos`) : `${c.week.count} ${c.week.count === 1 ? 'vez' : 'veces'} esta semana · ${last ? `${last.name} ${ago(last.lastAt)}` : 'entra a ver'}`;
   return <Link to={to} className="press tile mt-7 flex items-center gap-3.5 rounded-3xl p-4">
-    {c && !many ? <MiniWindow st={c} size={58} /> : c ? <span className="flex -space-x-2">{c.members.slice(0, 3).map((m) => <Avatar key={m.id} name={m.name} size={42} color={groupColors(c)(m.id, m.name)} />)}</span> : <Icon name="flame" size={24} className="text-gold" />}
+    {c && !many ? <MiniWindow st={c} size={58} /> : c ? <span className="flex -space-x-2">{c.members.slice(0, 3).map((m) => <Avatar key={m.id} name={m.name} id={avatarOf(c, m.id)} size={42} color={groupColors(c)(m.id, m.name)} />)}</span> : <Icon name="flame" size={24} className="text-gold" />}
     <span className="min-w-0 flex-1"><b className="block truncate text-[16.5px] font-semibold">{many ? 'Tus grupos de oración' : g.name}</b>
       <span className={`block truncate text-[13px] ${asks.length ? 'font-semibold text-gold' : 'text-muted'}`}>{detail}</span></span>
     <Icon name="chevron" size={16} className="text-muted/70" />

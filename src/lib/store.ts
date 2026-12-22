@@ -71,6 +71,8 @@ export interface State {
   plan: ReadingPlan | null;
   /** Última versión de «Novedades de Zarzu» que ha visto el usuario (null: aún ninguna). */
   newsSeen: string | null;
+  /** Tu avatar en los grupos: null si aún no has elegido, '' si prefieres la inicial. */
+  avatar: string | null;
   /** Grupos de oración. */
   grupos: GroupRef[];
   /** Grupos de los que has salido, con la hora: así no vuelven al sincronizar con otro dispositivo. */
@@ -85,13 +87,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, misa: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, misa: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, avatar: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'misa', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'misa', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen', 'avatar'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;

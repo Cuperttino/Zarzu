@@ -1,9 +1,10 @@
 // La vidriera del grupo: un rosetón entre todos. Cada cosa que alguien reza hoy enciende un cristal con su color.
 import { useState } from 'react';
 import { beadCentre, petalCentre, petalPath } from './Rose.tsx';
-import { groupColors } from './GroupCard.tsx';
+import { avatarSrc } from '../data/avatares.ts';
+import { Avatar, groupColors } from './GroupCard.tsx';
 import { Icon } from './ui.tsx';
-import { ago, todayWindow, type GPane, type GState } from '../lib/groups.ts';
+import { ago, avatarOf, todayWindow, type GPane, type GState } from '../lib/groups.ts';
 
 // Con más cristales los pétalos son más estrechos: se alargan para que la vidriera llene siempre el mismo círculo.
 const outerFor = (n: number) => { const h = Math.PI / n; return 148.5 / (Math.cos(h) + Math.sin(h)); };
@@ -41,6 +42,8 @@ export function GroupWindow({ st }: { st: GState }) {
     </svg>
     <p className="mt-4 text-center text-[15.5px] font-semibold leading-snug" aria-live="polite">{on ? <>{paneText(on, st.me)} <span className="font-normal text-on-deep-2">{ago(on.at)}</span></>
       : full ? 'Vidriera completa. Hoy la habéis encendido entre todos.' : !w.count ? 'Hoy está apagada. Reza algo y enciende el primer cristal.' : left === 1 ? 'Falta un cristal para completarla.' : `Faltan ${left} cristales para completarla.`}</p>
-    {who.length > 0 && <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-on-deep-2">{who.map((p) => <li key={p.m} className="flex items-center gap-1.5"><i aria-hidden="true" className="size-3 rounded-[50%_50%_50%_22%]" style={{ background: color(p.m, p.name) }} />{p.m === st.me ? 'Tú' : p.name}</li>)}</ul>}
+    {who.length > 0 && <ul className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13.5px] text-on-deep-2">{who.map((p) => <li key={p.m} className="flex items-center gap-2">{avatarSrc(avatarOf(st, p.m))
+      ? <span className="rounded-full p-[3px]" style={{ background: color(p.m, p.name) }}><Avatar name={p.name} id={avatarOf(st, p.m)} size={24} /></span>
+      : <i aria-hidden="true" className="size-3 rounded-[50%_50%_50%_22%]" style={{ background: color(p.m, p.name) }} />}{p.m === st.me ? 'Tú' : p.name}</li>)}</ul>}
   </div>;
 }

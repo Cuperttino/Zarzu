@@ -4,7 +4,7 @@ import { config, configLoaded, configReady } from './supabase.ts';
 import { today } from './dates.ts';
 import { activityHooks, getState, setState, subscribe, type Activity, type GroupRef } from './store.ts';
 
-export interface GMember { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; week: number; streak: number }
+export interface GMember { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; week: number; streak: number; avatar?: string }
 export interface GFeed { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 /** Un cristal encendido de la vidriera de hoy: quién lo encendió y con qué. */
 export interface GPane { m: string; name: string; kind: string; at: string }
@@ -50,11 +50,11 @@ export function todayWindow(d: GState): { panes: number; count: number; lit: GPa
 /** Intenciones de los demás por las que hoy aún no has rezado. */
 export const waiting = (d: GState | null) => (d?.intentions ?? []).filter((x) => x.m !== d!.me && !x.mine);
 
-export async function createGroup(name: string, memberName: string) { return remember(await call<GState & { secret: string }>({ action: 'create', name, memberName })); }
+export async function createGroup(name: string, memberName: string) { return remember(await call<GState & { secret: string }>({ action: 'create', name, memberName, avatar: getState().avatar ?? undefined })); }
 export async function joinGroup(code: string, memberName: string) {
   const c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const mine = getState().grupos.find((g) => g.code === c); if (mine) return mine;
-  return remember(await call<GState & { secret: string }>({ action: 'join', code: c, memberName }));
+  return remember(await call<GState & { secret: string }>({ action: 'join', code: c, memberName, avatar: getState().avatar ?? undefined }));
 }
 export async function groupState(g: GroupRef): Promise<GState> { const d = await call<GState>({ action: 'state', ...auth(g) }); cache(d); return d; }
 export const cheer = (g: GroupRef, to: string) => call<{ ok: true; notified?: boolean }>({ action: 'cheer', ...auth(g), to });
@@ -62,11 +62,24 @@ const keep = <T extends GState>(d: T) => { cache(d); return d; };
 export const askPrayer = async (g: GroupRef, text: string) => keep(await call<GState>({ action: 'ask', ...auth(g), text }));
 export const removeAsk = async (g: GroupRef, id: string) => keep(await call<GState>({ action: 'unask', ...auth(g), id }));
 export async function prayFor(g: GroupRef, id: string) { const { notified, ...d } = await call<GState & { notified: boolean }>({ action: 'pray', ...auth(g), id }); return { st: keep(d as GState), notified }; }
-export const groupSettings = (g: GroupRef, s: { shareReading?: boolean; memberName?: string }) => call<{ ok: true }>({ action: 'settings', ...auth(g), ...s });
+export const groupSettings = (g: GroupRef, s: { shareReading?: boolean; memberName?: string; avatar?: string }) => call<{ ok: true }>({ action: 'settings', ...auth(g), ...s });
 export async function leaveGroup(g: GroupRef) {
   await call({ action: 'leave', ...auth(g) }).catch(() => {});
   setState({ grupos: getState().grupos.filter((x) => x.code !== g.code), gruposGone: { ...getState().gruposGone, [g.code]: Date.now() } });
   try { localStorage.removeItem(CK(g.code)); } catch {}
+}
+
+// El avatar es el mismo en todos tus grupos. Si al elegirlo no hay conexión, se envía en cuanto vuelva.
+const AK = 'zarzu.grp.avatar';
+/** Avatar de alguien del grupo; el tuyo, el que acabas de elegir. */
+export const avatarOf = (st: Pick<GState, 'me' | 'members'>, id: string) => (id === st.me ? getState().avatar : null) ?? st.members.find((m) => m.id === id)?.avatar;
+export function chooseAvatar(id: string) { setState({ avatar: id }); try { localStorage.setItem(AK, '1'); } catch {} void sendAvatar(); }
+async function sendAvatar() {
+  try { if (localStorage.getItem(AK) !== '1' || !(await configReady()).groups) return; } catch { return; }
+  const avatar = getState().avatar ?? ''; let left = false;
+  for (const g of getState().grupos) try { await groupSettings(g, { avatar }); } catch (e) { left ||= (e as GroupError).retry; }
+  if ((getState().avatar ?? '') !== avatar) return sendAvatar(); // se ha cambiado mientras se enviaba
+  if (!left) try { localStorage.removeItem(AK); } catch {}
 }
 
 /** Si al sincronizar resulta que entraste al mismo grupo desde otro dispositivo, este deja su entrada repetida
@@ -112,9 +125,9 @@ activityHooks.add((a: Activity) => {
   void sendPending();
 });
 if (typeof window !== 'undefined') {
-  addEventListener('online', () => void sendPending());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void sendPending(); });
-  void sendPending();
+  addEventListener('online', () => { void sendPending(); void sendAvatar(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void sendPending(); void sendAvatar(); } });
+  void sendPending(); void sendAvatar();
 }
 
 /** «ha rezado el rosario», «ha leído Juan 3»… y «has rezado…» si eres tú. */

@@ -93,17 +93,19 @@ const madridDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZon
 /** Semana que empieza en lunes (hora de España), como «2026-12-14». */
 function weekOf(day: string) { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
 
-export interface Member { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; days: string[] }
+export interface Member { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; days: string[]; /** Avatar elegido (los de src/data/avatares.ts); sin él sale la inicial. */ avatar?: string }
 /** Una intención: algo por lo que alguien pide que recen. Vive en su propia clave, aparte de «Lo último». */
 export interface Intention { id: string; m: string; name: string; text: string; at: string }
 export interface FeedItem { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 
 const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
 
-async function newMember(name: string): Promise<{ m: Member; secret: string }> {
+/** Solo el nombre corto de un avatar («paloma»); cualquier otra cosa se ignora. */
+const avatarId = (v: unknown) => (typeof v === 'string' && /^[a-z][a-z-]{1,23}$/.test(v) ? v : undefined);
+async function newMember(name: string, avatar?: unknown): Promise<{ m: Member; secret: string }> {
   const id = randomBytes(9).toString('base64url'), secret = randomBytes(24).toString('base64url');
   await db().set(K.sec(id), sha(secret));
-  return { m: { id, name, joined: new Date().toISOString(), lastAt: null, lastKind: null, lastLabel: null, reading: null, shareReading: true, total: 0, days: [] }, secret };
+  return { m: { id, name, joined: new Date().toISOString(), lastAt: null, lastKind: null, lastLabel: null, reading: null, shareReading: true, total: 0, days: [], ...(avatarId(avatar) ? { avatar: avatarId(avatar) } : {}) } satisfies Member as Member, secret };
 }
 async function auth(c: string, id: unknown, secret: unknown): Promise<Member> {
   if (typeof id !== 'string' || typeof secret !== 'string') throw new HttpError(401, 'Falta tu clave de miembro.', 'auth');
@@ -148,7 +150,7 @@ async function state(c: string, who: Member | { id: unknown; secret: unknown }) 
     .map(({ days, ...m }) => ({ ...m, ...(hidden.has(m.id) ? { reading: null, lastLabel: m.lastKind === 'reading' ? 'la Biblia' : m.lastLabel } : {}), week: Number(week[m.id] ?? 0), streak: streak(days, today) }));
   const items = feed.map((f) => JSON.parse(f) as FeedItem);
   // La vidriera de hoy sale de «Lo último»: cada cosa rezada hoy enciende un cristal, por orden.
-  const acts = items.filter((f) => f.type === 'act' && KINDS.has(f.kind ?? '') && madridDay(new Date(f.at)) === today).sort((a, b) => a.at.localeCompare(b.at));
+  const acts = items.filter((f) => f.type === 'act' && KINDS.has(f.kind ?? '') && madridDay(new Date(f.at)) === today).reverse().sort((a, b) => a.at.localeCompare(b.at));
   const panes = panesFor(members.length);
   const weekCount = Object.values(week).reduce((s, v) => s + Number(v), 0);
   return {
@@ -205,7 +207,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       await limit(req, 'create', 10);
       let k = code(); for (let i = 0; i < 4 && (await db().get(K.group(k))); i++) k = code();
       await db().set(K.group(k), JSON.stringify({ code: k, name, created: new Date().toISOString() }));
-      const { m, secret } = await newMember(who);
+      const { m, secret } = await newMember(who, b.avatar);
       await db().hset(K.mem(k), m.id, JSON.stringify(m));
       await db().lpush(K.feed(k), JSON.stringify({ type: 'act', m: m.id, name: who, kind: 'created', label: name, at: m.joined } satisfies FeedItem), FEED);
       return json({ ...(await state(k, m)), secret });
@@ -215,7 +217,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       const g = await groupOf(c), who = clean(b.memberName, 30);
       if (!who) throw new HttpError(400, 'Escribe tu nombre.', 'bad_request');
       if (Object.keys(await db().hgetall(K.mem(c))).length >= MAX_MEMBERS) throw new HttpError(409, `Este grupo ya tiene ${MAX_MEMBERS} personas.`, 'full');
-      const { m, secret } = await newMember(who);
+      const { m, secret } = await newMember(who, b.avatar);
       await db().hset(K.mem(c), m.id, JSON.stringify(m));
       await db().lpush(K.feed(c), JSON.stringify({ type: 'act', m: m.id, name: who, kind: 'joined', label: g.name, at: m.joined } satisfies FeedItem), FEED);
       return json({ ...(await state(c, m)), secret });
@@ -297,6 +299,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       const me = await auth(c, b.member, b.secret);
       if (typeof b.shareReading === 'boolean') me.shareReading = b.shareReading;
       const n = clean(b.memberName, 30); if (n) me.name = n;
+      if (typeof b.avatar === 'string') me.avatar = avatarId(b.avatar);
       await db().hset(K.mem(c), me.id, JSON.stringify(me));
       return json({ ok: true });
     }

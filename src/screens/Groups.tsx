@@ -1,11 +1,13 @@
 // Grupos de oración: amigos que rezan juntos y se animan. Se entra con un código de 6 letras, sin cuentas.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Icon, Input, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
-import { ago, askPrayer, cached, cheer, cheerPushOn, cheerPushSupported, onCheerPush, prayFor, removeAsk, waiting, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, groupsStatus, joinGroup, leaveGroup, type GIntention, type GMember, type GState } from '../lib/groups.ts';
+import { ago, askPrayer, avatarOf, cached, cheer, cheerPushOn, cheerPushSupported, onCheerPush, prayFor, removeAsk, waiting, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, groupsStatus, joinGroup, leaveGroup, type GIntention, type GMember, type GState } from '../lib/groups.ts';
 import { navigate, repaint } from '../lib/app.ts';
 import { useCloud } from '../lib/puter.ts';
 import { getState, useStore, type GroupRef } from '../lib/store.ts';
 import { Avatar, groupColors } from '../components/GroupCard.tsx';
+import { AvatarPicker } from '../components/AvatarPicker.tsx';
+import { AVATARS } from '../data/avatares.ts';
 import { GroupWindow, MiniWindow } from '../components/GroupWindow.tsx';
 
 /** Estado de un grupo: lo guardado al instante y lo nuevo cada 30 segundos mientras la pantalla está abierta. */
@@ -34,6 +36,7 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
   // Al abrir la lista se piden los números de cada grupo, para no enseñar los de la última vez.
   const [, fresh] = useState(0), codes = grupos.map((g) => g.code + g.member).join();
   useEffect(() => { if (!groupsAvailable()) return; let live = true; void Promise.all(getGroups().map((g) => groupState(g).catch(() => null))).then(() => live && fresh((n) => n + 1)); return () => { live = false; }; }, [codes]);
+  const [offerAvatar] = useState(() => getState().avatar === null); // si ya tienes uno, no se vuelve a preguntar
   const [gname, setGname] = useState(''), [who, setWho] = useState(myName), [code, setCode] = useState(joinCode ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   // Quien llega con una invitación pone su nombre en la bienvenida: se aprovecha aquí para no pedírselo dos veces.
   useEffect(() => { if (myName) setWho((w) => w || myName); }, [myName]);
@@ -64,6 +67,7 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
           ? <label className="block"><span className="text-[13px] font-medium text-muted">Nombre del grupo</span><Input value={gname} maxLength={40} onChange={(e) => setGname(e.target.value)} placeholder="Grupo joven, Familia, Catequesis…" /></label>
           : <label className="block"><span className="text-[13px] font-medium text-muted">Código del grupo</span><Input value={code} maxLength={6} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ej. K7M2QX" className="font-mono uppercase tracking-[.3em]" /></label>}
         <label className="block"><span className="text-[13px] font-medium text-muted">Tu nombre en el grupo</span><Input value={who} maxLength={30} onChange={(e) => setWho(e.target.value)} placeholder="Como te conocen tus amigos" /></label>
+        {offerAvatar && <div><p className="mb-2.5 text-[13px] font-medium text-muted">Tu avatar</p><AvatarPicker name={who} /></div>}
       </div>
       {err && <p className="mt-3 text-[14.5px] font-semibold text-danger" role="alert">{err}</p>}
       <div className="mt-5 flex flex-wrap gap-2.5">
@@ -81,6 +85,7 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
 // ---------- Un grupo ----------
 export function GroupScreen({ code }: { code: string }) {
   const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, err, reload, apply } = useGroup(g);
+  const myAvatar = useStore((s) => s.avatar); // al cambiarlo se repinta la lista
   const [ask, setAsk] = useState(false), [share, setShare] = useState<boolean | null>(null), [copied, setCopied] = useState(false);
   if (groupsStatus() !== true) return <Unavailable />;
   if (!g) return <GroupsScreen joinCode={code} />;
@@ -104,22 +109,27 @@ export function GroupScreen({ code }: { code: string }) {
             <p className="mt-2.5 text-[13px] leading-snug text-on-deep-2">{pct >= 1 ? '¡Meta de la semana cumplida! ' : ''}Cada oración, rosario, evangelio o capítulo de la Biblia enciende un cristal y suma uno. Desde que empezasteis: {st.total}.</p>
           </div>
         </section>
+        {myAvatar === null && !me?.avatar && <Link to={`/grupos/${st.group.code}/${st.me}`} className="press tile mt-3 flex items-center gap-3.5 rounded-3xl p-4">
+          <span aria-hidden="true" className="flex -space-x-3">{['paloma', 'maria', 'vela'].map((id) => <Avatar key={id} name="" id={id} size={40} />)}</span>
+          <span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">Elige tu avatar</b><span className="block text-[13px] text-muted">Hay {AVATARS.length} para salir con algo más que tu inicial</span></span><Icon name="chevron" size={16} className="text-muted/70" />
+        </Link>}
         <Intentions g={g} st={st} onState={apply} />
         <Section title="Lo último">
           {!st.feed.length && <p className="text-[15px] text-muted">Todavía no hay nada. Reza algo en Zarzu y aparecerá aquí.</p>}
           <ul className="space-y-1">{st.feed.slice(0, 25).map((f, i) => <li key={i} className="flex items-start gap-3 rounded-xl py-2">
-            <Avatar name={f.name} size={36} color={color(f.m, f.name)} />
+            <Avatar name={f.name} id={avatarOf(st, f.m)} size={36} color={color(f.m, f.name)} />
             <p className="min-w-0 flex-1 text-[15px] leading-snug"><Link to={`/grupos/${st.group.code}/${f.m}`} className="font-bold">{f.m === st.me ? 'Tú' : f.name}</Link> {feedText(f, st.me)}{f.type === 'cheer' && <Icon name="heart" size={14} className="ml-1 inline text-danger" />}<span className="block text-[12.5px] text-muted">{ago(f.at)}</span></p>
           </li>)}</ul>
         </Section>
       </div>
       <div className="mt-2 lg:mt-0">
         <Section title={`${st.members.length} ${st.members.length === 1 ? 'persona' : 'personas'}`} className="lg:!mt-0">
-          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} color={color(m.id, m.name)} /></li>)}</ul>
+          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} color={color(m.id, m.name)} avatar={avatarOf(st, m.id)} /></li>)}</ul>
           <Button kind="ghost" className="mt-4 w-full" onClick={invite}><Icon name="share" size={18} />{copied ? 'Invitación copiada' : 'Invitar amigos'}</Button>
           <p className="mt-2 text-center text-[13px] text-muted">Código del grupo: <b className="font-mono text-[15px] tracking-[.25em] text-ink">{st.group.code}</b></p>
         </Section>
         <Section title="Ajustes">
+          <Link to={`/grupos/${st.group.code}/${st.me}`} className="mb-4 flex min-h-11 items-center justify-between gap-3 text-[15px]"><span>Cambiar mi avatar</span><Avatar name={me?.name ?? ''} id={avatarOf(st, st.me)} size={36} color={color(st.me, me?.name ?? '')} /></Link>
           <CheerPush />
           <label className="mt-4 flex items-center justify-between gap-3 text-[15px]"><span>Que vean lo que leo de la Biblia</span>
             <input type="checkbox" checked={shareOn} onChange={(e) => { setShare(e.target.checked); void groupSettings(g, { shareReading: e.target.checked }).then(reload); }} className="size-6 accent-[var(--pop)]" /></label>
@@ -162,7 +172,7 @@ function Intention({ x, g, st, onState, offer }: { x: GIntention; g: GroupRef; s
   };
   const pray = () => run(async () => { const r = await prayFor(g, x.id); onState(r.st); setNote(r.notified ? `A ${x.name} le acaba de llegar un aviso.` : `${x.name} lo verá en el grupo.`); });
   return <li className="rounded-3xl bg-surface p-4">
-    <div className="flex items-start gap-3"><Avatar name={x.name} size={40} color={groupColors(st)(x.m, x.name)} />
+    <div className="flex items-start gap-3"><Avatar name={x.name} id={avatarOf(st, x.m)} size={40} color={groupColors(st)(x.m, x.name)} />
       <div className="min-w-0 flex-1"><p className="text-[13px] text-muted">{own ? 'Tú' : x.name}, {ago(x.at)}</p><p className="mt-0.5 break-words text-[17px] font-medium leading-snug">{x.text}</p></div></div>
     <p className="mt-3 text-[13.5px] leading-snug text-muted">{own
       ? others.length ? <><b className="font-semibold text-ink">{names(others)}</b> {others.length === 1 ? 'ha rezado' : 'han rezado'} por esto.</> : 'Todavía no ha rezado nadie. Lo verás aquí.'
@@ -191,9 +201,9 @@ function CheerPush() {
   </div>;
 }
 
-function MemberRow({ m, code, me, color }: { m: GMember; code: string; me: boolean; color: string }) {
+function MemberRow({ m, code, me, color, avatar }: { m: GMember; code: string; me: boolean; color: string; avatar?: string }) {
   return <Link to={`/grupos/${code}/${m.id}`} className="press hoverable flex items-center gap-3 rounded-2xl bg-surface p-3">
-    <Avatar name={m.name} color={color} />
+    <Avatar name={m.name} id={avatar} color={color} />
     <span className="min-w-0 flex-1"><b className="block truncate text-[15.5px] font-bold">{m.name}{me && <span className="font-medium text-muted"> (tú)</span>}</b>
       <span className="block truncate text-[13px] text-muted">{m.lastAt ? `${ago(m.lastAt)} · ${m.lastLabel}` : 'Aún no ha rezado en el grupo'}</span></span>
     <span className="text-right"><b className="block text-[18px] font-extrabold tabular">{m.week}</b><span className="text-[11px] text-muted">semana</span></span>
@@ -202,7 +212,7 @@ function MemberRow({ m, code, me, color }: { m: GMember; code: string; me: boole
 
 // ---------- Perfil de un miembro ----------
 export function MemberScreen({ code, id }: { code: string; id: string }) {
-  const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, reload } = useGroup(g);
+  const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, reload } = useGroup(g); useStore((s) => s.avatar);
   const [cheered, setCheered] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), sending = useRef(false);
   if (!g) return <GroupsScreen joinCode={code} />;
   const m = st?.members.find((x) => x.id === id);
@@ -220,19 +230,20 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   };
   const [book, ch] = m.reading?.ref.split('.') ?? [];
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
-    <div className="flex items-center gap-4"><Avatar name={m.name} size={72} color={groupColors(st)(m.id, m.name)} />
+    <div className="flex items-center gap-4"><Avatar name={m.name} id={avatarOf(st, m.id)} size={72} color={groupColors(st)(m.id, m.name)} />
       <div className="grid flex-1 grid-cols-3 gap-2 text-center">
         {[[m.week, 'esta semana'], [m.total, 'en total'], [m.streak, m.streak === 1 ? 'día seguido' : 'días seguidos']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[1.24rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
       </div>
     </div>
-    <Section title="Lo último que ha leído de la Biblia">
+    {isMe && <Section title="Tu avatar"><p className="-mt-1 mb-4 text-[14.5px] leading-snug text-muted">Toca uno y lo verán en todos tus grupos.</p><AvatarPicker name={m.name} color={groupColors(st)(m.id, m.name)} current={m.avatar} /></Section>}
+    <Section title={isMe ? 'Lo último que has leído de la Biblia' : 'Lo último que ha leído de la Biblia'}>
       {m.reading ? <div className="brut rounded-2xl bg-pop-soft p-4">
         <p className="display text-[1.24rem] leading-none">{m.reading.label}</p>
         <p className="mt-1 text-[13.5px] text-muted">{ago(m.reading.at)}</p>
         {!isMe && <Link to={`/biblia/${book}/${ch}`} className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-paper px-4 text-[15px] font-bold"><Icon name="book" size={18} />Leerlo tú también</Link>}
-      </div> : <p className="text-[15px] text-muted">{m.shareReading ? 'Todavía no ha leído la Biblia en Zarzu desde que está en el grupo.' : 'Ha preferido no compartir lo que lee de la Biblia.'}</p>}
+      </div> : <p className="text-[15px] text-muted">{isMe ? 'Todavía no has leído la Biblia en Zarzu desde que estás en el grupo.' : m.shareReading ? 'Todavía no ha leído la Biblia en Zarzu desde que está en el grupo.' : 'Ha preferido no compartir lo que lee de la Biblia.'}</p>}
     </Section>
-    <Section title="Lo último que ha rezado">
+    <Section title={isMe ? 'Lo último que has rezado' : 'Lo último que ha rezado'}>
       {mine.length ? <ul className="divide-y divide-line">{mine.map((f, i) => <li key={i} className="flex justify-between gap-3 py-2.5 text-[15px]"><span>{feedText(f).replace(/^ha /, '').replace(/^./, (c) => c.toUpperCase())}</span><span className="shrink-0 text-[13px] text-muted">{ago(f.at)}</span></li>)}</ul>
         : <p className="text-[15px] text-muted">Nada todavía.</p>}
     </Section>

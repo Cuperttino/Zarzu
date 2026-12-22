@@ -194,6 +194,9 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     await p.goto(`${BASE}/grupos/unirse/${A.code}`); await p.getByLabel('Tu nombre en el grupo').fill('Santi'); await p.getByRole('button', { name: 'Unirme', exact: true }).click();
     await p.getByRole('button', { name: 'Lucía ha rezado el rosario' }).waitFor(); await p.getByRole('button', { name: 'Rezo por esto' }).click(); await p.getByText('Hoy rezas por esto').waitFor();
     const st = await gapi({ action: 'state', ...A }); ok(st.intentions[0].prays.length === 1 && st.today.count === 1, 'grupo: vidriera e intenciones');
+    await p.getByRole('link', { name: /Elige tu avatar/ }).click(); await p.getByRole('button', { name: 'La paloma' }).click(); await p.locator('img[src="/avatares/paloma.webp"]').first().waitFor(); await p.waitForTimeout(500);
+    ok((await gapi({ action: 'state', ...A })).members.some((m) => m.name === 'Santi' && m.avatar === 'paloma'), 'grupo: avatar elegido y guardado'); await p.getByRole('button', { name: 'Tu inicial' }).click(); await p.waitForTimeout(500);
+    ok((await gapi({ action: 'state', ...A })).members.every((m) => !m.avatar), 'grupo: volver a la inicial'); await p.goto(`${BASE}/grupos/${A.code}`);
     await p.getByRole('button', { name: 'Pedir oración' }).click(); await p.getByLabel('¿Por qué quieres que recen?').fill('Por los exámenes'); await p.getByRole('button', { name: 'Pedir oración' }).click(); await p.getByText('Por los exámenes').waitFor(); await shot('19m-grupo');
     await p.getByRole('button', { name: 'Quitar' }).click(); await p.getByRole('button', { name: 'Sí, quitar' }).click(); await p.getByText('Por los exámenes').waitFor({ state: 'detached' }); ok(true, 'grupo: pedir y quitar una intención');
     await p.getByRole('button', { name: 'Salir del grupo' }).click(); await p.getByRole('button', { name: 'Sí, salir' }).click(); await p.waitForURL(/grupos$/); }
