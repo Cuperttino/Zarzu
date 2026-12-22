@@ -35,8 +35,11 @@ export function repaint() {
     requestAnimationFrame(() => { root.style.opacity = ''; });
   }));
 }
+/** Color de la banda de arriba de la página que se deja, para fundirlo con el de la nueva. */
+export let prevBand = '';
 function render(dir: NavDir, update: () => void, after?: () => void) {
   navDir = dir;
+  const band = document.querySelector('main .band-bar, main .hero'); prevBand = band ? getComputedStyle(band).backgroundColor : '';
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } };
   document.documentElement.dataset.nav = dir;
   // En iPhone y iPad la transición del navegador a veces se atasca y deja la pantalla del color del fondo
@@ -74,7 +77,7 @@ export function navigate(to: string, replace = false) {
 }
 function go(from: string, to: string, replace: boolean) {
   const a = tabOf(from), b = tabOf(to);
-  const dir: NavDir = a !== b && a >= 0 && b >= 0 && from.split('/').length <= 2 && to.split('/').length <= 2 ? (b > a ? 'right' : 'left') : replace ? 'fade' : a !== b ? 'fade' : 'forward';
+  const dir: NavDir = a !== b && a >= 0 && b >= 0 && from.split('/').length <= 2 && to.split('/').length <= 2 ? (b > a ? 'right' : 'left') : replace ? 'fade' : a !== b && to.split('?')[0].split('/').length <= 2 ? 'fade' : 'forward';
   render(dir, () => {
     if (PREVIEW) { if (!replace) memStack.push(memPath); memPath = to; }
     else { saveScroll(); key = newKey(); if (replace) history.replaceState({ k: key }, '', to); else { history.pushState({ k: key }, '', to); depth++; } }

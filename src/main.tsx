@@ -1,7 +1,8 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Icon, Link, Spinner, useTitle, Wordmark, type Area } from './components/ui.tsx';
-import { markUpdateReady, navDir, navigate, setPrepare, usePath } from './lib/app.ts';
+import { Button, Icon, Link, Spinner, useFirst, useTitle, Wordmark, type Area } from './components/ui.tsx';
+import { markUpdateReady, navigate, setPrepare, usePath } from './lib/app.ts';
+import { enterScreen } from './lib/transition.ts';
 import { configReady, consumeAuthRedirect } from './lib/supabase.ts';
 import { initSync, paintStatusBar, pull } from './lib/store.ts';
 import { initPuterSync } from './lib/puter.ts';
@@ -144,8 +145,10 @@ const TABS: { to: string; icon: string; label: string; area: Area; match: (s: st
 let booted = false;
 function Screen({ path, children }: { path: string; children: ReactNode }) {
   const [first] = useState(() => !booted);
+  const box = useRef<HTMLDivElement>(null), fresh = useFirst(path);
   useEffect(() => { booted = true; }, [path]);
-  return <div className={`nav-anim nav-${navDir} min-w-0 ${first ? '' : 'calm'}`}>{children}</div>;
+  useLayoutEffect(() => { if (box.current) enterScreen(box.current, fresh); }, []); // eslint-disable-line
+  return <div ref={box} className={`nav-anim min-w-0 ${first ? '' : 'calm'}`}>{children}</div>;
 }
 
 function App() {

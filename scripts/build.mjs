@@ -85,7 +85,7 @@ ${preview ? `<script type="module">${jsText.replaceAll('</script', '<\\/script')
 fs.writeFileSync(`${out}/index.html`, html);
 
 if (!preview) {
-  const shell = ['/', ...js.outputFiles.map((f) => `/assets/${path.basename(f.path)}`), `/assets/${cssName}`, '/fonts/Unbounded.woff2', '/fonts/Onest.woff2', '/fonts/Literata.woff2', '/fonts/Literata-Italic.woff2', '/img/belen.webp', '/img/vidrio.webp', '/data/books.json', '/data/verses.json', '/icons/icon.svg', '/manifest.webmanifest'];
+  const shell = ['/', ...js.outputFiles.map((f) => `/assets/${path.basename(f.path)}`), `/assets/${cssName}`, '/fonts/Unbounded.woff2', '/fonts/Onest.woff2', '/fonts/Literata.woff2', '/fonts/Literata-Italic.woff2', '/img/belen.webp', '/data/books.json', '/data/verses.json', '/icons/icon.svg', '/manifest.webmanifest'];
   fs.writeFileSync(`${out}/sw.js`, fs.readFileSync('src/sw.js', 'utf8').replace('__VERSION__', hash(js.outputFiles.map((f) => f.path).join() + css + html + fs.readFileSync('public/data/books.json') + fs.readFileSync('public/data/verses.json'))).replace('__SHELL__', JSON.stringify(shell)));
   const routes = ['', 'biblia', 'oracion', 'oracion/rosario', 'descubrir', 'descubrir/noticias', 'descubrir/templos', 'descubrir/misas', 'descubrir/calendario', 'descubrir/santos', 'liturgia', 'privacidad'];
   if (SITE) fs.writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((r) => `<url><loc>${SITE}/${r}</loc></url>`).join('')}</urlset>`);

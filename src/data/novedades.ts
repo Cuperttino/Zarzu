@@ -5,7 +5,7 @@ export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
   { id: '2026-12-cristal', date: '2026-12-22', items: [
-    { icon: 'sun', title: 'Vidrieras de cristal', text: 'La tuya y la de tu grupo parecen vidrio de verdad: tienen relieve, dejan pasar la luz y brillan al moverse el reflejo.', to: '/' },
+    { icon: 'sun', title: 'Vidrieras de cristal', text: 'La tuya y la de tu grupo son ahora de cristal transparente: se ven las luces de detrás y el brillo recorre los bordes.', to: '/' },
     { icon: 'play', title: 'Animaciones suaves', text: 'Las pantallas y los botones se mueven con más suavidad. Si tu móvil va lento, quítalas en Ajustes.', to: '/perfil/ajustes' },
   ] },
   { id: '2026-12-temas', date: '2026-12-22', items: [

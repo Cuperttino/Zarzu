@@ -9,7 +9,7 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
-import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useEntrance, useFirst, useTitle, Wordmark } from '../components/ui.tsx';
+import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useFirst, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
@@ -75,7 +75,7 @@ export function Home() {
   const done = rows[0].done, lights = rows.filter((r) => r.done).length, only = lights === 1 && rows.some((r) => r.id === 'entrar');
   const lightsText = lights === 0 ? 'Cada vez que rezas hoy, se enciende un cristal.' : only ? 'Un cristal por entrar hoy. Reza y enciende los demás.' : lights === glasses.length ? 'Tu vidriera de hoy está entera. Gracias a Dios.' : `${lights} de ${glasses.length} cristales encendidos.`;
 
-  const enter = useFirst(), left = useEntrance<HTMLDivElement>(enter), right = useEntrance<HTMLDivElement>(enter);
+  const enter = useFirst();
 
   useTitle('');
   return <main className={`${intro ? 'intro' : 'calm'} ${enter ? 'entra' : ''}`}>
@@ -103,7 +103,7 @@ export function Home() {
     </div></section>
 
     <div className="mx-auto w-full max-w-2xl px-5 pb-36 md:px-8 md:pb-20 lg:max-w-6xl lg:px-12"><div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-14">
-      <div ref={left} className="min-w-0">
+      <div className="min-w-0">
         <SaintCongrats />
         {ann && <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}
         <MisaCard />
@@ -116,7 +116,7 @@ export function Home() {
         <AdventCard />
         <BelenBanner />
       </div>
-      <div ref={right} className="min-w-0">
+      <div className="min-w-0">
         <Section title="Versículo de hoy" action={<Link to="/biblia/versiculos" className="text-[14.5px] font-semibold text-gold">Anteriores</Link>}>
           {verse.loading && <p className="pulse-soft h-56 rounded-2xl" />}
           {verse.error && <p className="text-[15px] text-muted">No se ha podido cargar el versículo. Abre la app con conexión.</p>}

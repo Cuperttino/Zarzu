@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { goBack, navigate, navDir, shareImage, isIOS, repaint } from '../lib/app.ts';
 import { reduced } from '../lib/motion.ts';
 import { christmasKicker } from '../lib/advent.ts';
@@ -44,10 +44,6 @@ export function useWide(): boolean {
 
 /** Una pantalla: banda del color del apartado con el título y, encima, la hoja con el contenido.
  *  En ordenador, las páginas de lectura van en una columna de ancho medio; las de cuadrículas o mapas («wide») ocupan todo el ancho. */
-/** Entrada suave de una pantalla: los bloques que se ven al llegar suben unos píxeles, uno detrás de otro.
- *  Reglas para no repetir los fallos del iPhone: nunca se mueve la pantalla entera ni nada que lleve dentro algo fijo (barras, botones
- *  flotantes); nada arranca invisible, así que si Safari tardara en pintar se vería igual; de los bloques muy altos solo se mueven sus partes;
- *  y solo se ve la primera vez que se abre cada pantalla: al volver a ella (atrás o por la barra) aparece quieta, sin parecer una recarga. */
 const visited = new Set<string>();
 /** ¿Es la primera vez, desde que se abrió la app, que se ve esto? */
 export function useFirst(key = typeof location === 'undefined' ? '' : location.pathname): boolean {
@@ -55,27 +51,9 @@ export function useFirst(key = typeof location === 'undefined' ? '' : location.p
   useEffect(() => { visited.add(key); }, []); // eslint-disable-line
   return first;
 }
-export function useEntrance<T extends HTMLElement>(first: boolean): RefObject<T | null> {
-  const ref = useRef<T>(null);
-  useLayoutEffect(() => {
-    if (!ref.current || !first || reduced() || !ref.current.animate) return;
-    const h = innerHeight, blocks: HTMLElement[] = [];
-    // Si un bloque es muy alto o lleva dentro algo fijo, no se mueve él sino sus partes.
-    const pick = (box: Element, deep: number) => { for (const el of box.children) {
-      if (blocks.length > 7) return;
-      if (!(el instanceof HTMLElement) || el.matches(FLOATS)) continue;
-      const r = el.getBoundingClientRect(); if (!r.height || r.top > h) continue;
-      if (r.height > h * .9 || el.querySelector(FLOATS)) { if (deep < 3) pick(el, deep + 1); } else if (!getComputedStyle(el).display.startsWith('inline')) blocks.push(el);
-    } };
-    pick(ref.current, 0);
-    blocks.forEach((el, n) => el.animate([{ opacity: isIOS() ? .55 : .3, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: n * 38, easing: 'cubic-bezier(.22,.8,.24,1)', fill: 'backwards' }));
-  }, []);
-  return ref;
-}
-const FLOATS = '[class~="fixed"], [class~="sticky"], [class*=":fixed"], [class*=":sticky"]';
 export function Page({ title, back, right, children, subtitle, wide = false }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode; wide?: boolean }) {
   useTitle(title);
-  const enter = useFirst(), body = useEntrance<HTMLDivElement>(enter);
+  const enter = useFirst();
   const w = `mx-auto w-full max-w-2xl ${wide ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`;
   return <main className={enter ? 'entra' : ''}>
     <header className="band-bar safe-t sticky top-0 z-20 md:top-16">
@@ -93,7 +71,7 @@ export function Page({ title, back, right, children, subtitle, wide = false }: {
       </div>
     </div>
     {/* En ordenador la página es más ancha, pero los párrafos no pasan de un ancho cómodo de leer. */}
-    <div className="sheet-top z-[1] -mt-8 pb-32 pt-7 md:pb-20 md:pt-10"><div ref={body} className={`${w} px-5 md:px-8 lg:px-12 lg:[&_p]:max-w-[70ch]`}>{children}</div></div>
+    <div className="sheet-top z-[1] -mt-8 pb-32 pt-7 md:pb-20 md:pt-10"><div className={`${w} px-5 md:px-8 lg:px-12 lg:[&_p]:max-w-[70ch]`}>{children}</div></div>
   </main>;
 }
 /** Logo de Zarzu: la cruz dorada y la llama granate. `tone`: a color sobre blanco, sobre granate (llama clara) o en un solo color. */
