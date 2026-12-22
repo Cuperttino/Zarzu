@@ -4,6 +4,11 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-juntos', date: '2026-12-22', items: [
+    { icon: 'users', title: 'La vidriera de tu grupo', text: 'Cada cosa que rezáis enciende un cristal con el color de quien reza. A ver si la completáis cada día.', to: '/grupos' },
+    { icon: 'hand', title: 'Pide oración', text: 'Escribe tu intención en el grupo y verás quién reza por ella. Con los avisos activados, te llega al momento.', to: '/grupos' },
+    { icon: 'church', title: 'Voy a esta misa', text: 'Toca una hora en el radar y la tendrás en Hoy, con cómo llegar y un aviso para tu calendario.', to: '/descubrir/misas' },
+  ] },
   { id: '2026-12-vidriera', date: '2026-12-21', items: [
     { icon: 'home', title: 'Zarzu estrena diseño', text: 'Una vidriera que se enciende con lo que rezas cada día. Tus datos, tu novena y tus grupos siguen igual.', to: '/' },
     { icon: 'search', title: 'Todo a mano', text: 'Toca «Todo», abajo a la derecha, y encuentra cualquier función, oración o santo.', to: '/todo' },

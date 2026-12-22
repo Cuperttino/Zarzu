@@ -1,11 +1,12 @@
 // Grupos de oración: amigos que rezan juntos y se animan. Se entra con un código de 6 letras, sin cuentas.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Icon, Input, Link, Notice, Page, Section, Spinner } from '../components/ui.tsx';
-import { ago, cached, cheer, cheerPushOn, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, groupsStatus, joinGroup, leaveGroup, type GMember, type GState } from '../lib/groups.ts';
+import { ago, askPrayer, cached, cheer, cheerPushOn, cheerPushSupported, onCheerPush, prayFor, removeAsk, waiting, disableCheerPush, enableCheerPush, createGroup, feedText, groupSettings, groupState, groupsAvailable, groupsStatus, joinGroup, leaveGroup, type GIntention, type GMember, type GState } from '../lib/groups.ts';
 import { navigate, repaint } from '../lib/app.ts';
 import { useCloud } from '../lib/puter.ts';
 import { getState, useStore, type GroupRef } from '../lib/store.ts';
-import { Avatar } from '../components/GroupCard.tsx';
+import { Avatar, groupColors } from '../components/GroupCard.tsx';
+import { GroupWindow, MiniWindow } from '../components/GroupWindow.tsx';
 
 /** Estado de un grupo: lo guardado al instante y lo nuevo cada 30 segundos mientras la pantalla está abierta. */
 function useGroup(g: GroupRef | undefined) {
@@ -18,7 +19,7 @@ function useGroup(g: GroupRef | undefined) {
     void load(); const t = setInterval(visible, 30000); document.addEventListener('visibilitychange', visible);
     return () => { live = false; clearInterval(t); document.removeEventListener('visibilitychange', visible); };
   }, [g?.code, g?.member]); // eslint-disable-line
-  return { st, err, reload: () => g && groupState(g).then(setSt).catch(() => {}) };
+  return { st, err, apply: setSt, reload: () => g && groupState(g).then(setSt).catch(() => {}) };
 }
 
 /** Mientras llega la configuración (por ejemplo, al abrir una invitación de WhatsApp) se espera; solo se avisa si de verdad no hay grupos. */
@@ -45,8 +46,8 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
   return <Page title="Grupos de oración" back="/oracion" subtitle="Reza con tus amigos y animaos unos a otros">
     {grupos.length > 0 && <ul className="space-y-2.5">{grupos.map((g) => { const c = cached(g.code); return <li key={g.code}>
       <Link to={`/grupos/${g.code}`} className="brut press flex items-center gap-3 rounded-2xl bg-paper p-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-pop text-tinta"><Icon name="flame" size={24} /></span>
-        <span className="min-w-0 flex-1"><b className="block text-[17px] font-bold">{g.name}</b><span className="text-[13.5px] text-muted">{c ? `${c.members.length} ${c.members.length === 1 ? 'persona' : 'personas'} · ${c.week.count} esta semana` : 'Abrir'}</span></span>
+        {c ? <MiniWindow st={c} size={54} /> : <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-pop text-tinta"><Icon name="flame" size={24} /></span>}
+        <span className="min-w-0 flex-1"><b className="block text-[17px] font-bold">{g.name}</b><span className="text-[13.5px] text-muted">{c ? `${c.members.length} ${c.members.length === 1 ? 'persona' : 'personas'} · ${c.week.count} esta semana` : 'Abrir'}</span>{waiting(c).length > 0 && <span className="block text-[13.5px] font-semibold text-gold">{waiting(c).length === 1 ? '1 intención por la que rezar' : `${waiting(c).length} intenciones por las que rezar`}</span>}</span>
         <Icon name="chevron" size={16} />
       </Link></li>; })}</ul>}
     {!grupos.length && mode === 'none' && <div className="rounded-2xl bg-surface p-5 text-[15.5px] leading-relaxed">
@@ -73,18 +74,18 @@ export function GroupsScreen({ joinCode }: { joinCode?: string }) {
     <p className="mt-8 flex items-start gap-2 text-[14px] leading-snug">{cloud.user
       ? <><Icon name="check" size={17} className="mt-0.5 shrink-0 text-ok" /><span>Tus grupos se sincronizan con Puter: los tienes en todos tus dispositivos.</span></>
       : <><Icon name="globe" size={17} className="mt-0.5 shrink-0 text-muted" /><span>¿Usas Zarzu en otro móvil o en la tablet? <Link to="/perfil/ajustes" className="font-bold underline">Conecta Puter en Ajustes</Link> y tendrás tus grupos en todos.</span></>}</p>
-    <p className="mt-6 text-[13px] leading-relaxed text-muted">En un grupo, los demás ven tu nombre, cuántas veces rezas y lo último que has rezado o leído. No hay chat ni mensajes, y puedes salir cuando quieras. Para entrar no hace falta cuenta: basta el código.</p>
+    <p className="mt-6 text-[13px] leading-relaxed text-muted">En un grupo, los demás ven tu nombre, cuántas veces rezas, lo último que has rezado o leído y las intenciones que escribas. No hay chat, y puedes salir cuando quieras. Para entrar no hace falta cuenta: basta el código.</p>
   </Page>;
 }
 
 // ---------- Un grupo ----------
 export function GroupScreen({ code }: { code: string }) {
-  const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, err, reload } = useGroup(g);
+  const g = useStore((s) => s.grupos.find((x) => x.code === code)), { st, err, reload, apply } = useGroup(g);
   const [ask, setAsk] = useState(false), [share, setShare] = useState<boolean | null>(null), [copied, setCopied] = useState(false);
   if (groupsStatus() !== true) return <Unavailable />;
   if (!g) return <GroupsScreen joinCode={code} />;
   if (!st) return <Page title={g.name} back="/grupos">{err ? <Notice>{err}</Notice> : <Spinner />}</Page>;
-  const me = st.members.find((m) => m.id === st.me), pct = Math.min(1, st.week.count / st.week.goal), shareOn = share ?? me?.shareReading ?? true;
+  const me = st.members.find((m) => m.id === st.me), pct = Math.min(1, st.week.count / st.week.goal), shareOn = share ?? me?.shareReading ?? true, color = groupColors(st);
   const invite = async () => {
     const url = `${location.origin}/grupos/unirse/${st.group.code}`, text = `Únete a mi grupo de oración «${st.group.name}» en Zarzu. Código: ${st.group.code}`;
     try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch { return; }
@@ -94,24 +95,27 @@ export function GroupScreen({ code }: { code: string }) {
     {err && <p role="status" className="mb-3 text-[14px] text-warn">{err} Mientras, ves lo último guardado.</p>}
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-10">
       <div>
-        <div className="brut relative overflow-hidden rounded-2xl bg-blue p-5 text-white">
-          <p className="text-[13px] font-semibold text-sun">Esta semana</p>
-          <p className="mt-1 flex items-baseline gap-2"><span className="display text-[2.6rem] leading-none text-sun">{st.week.count}</span><span className="text-[17px] font-semibold">{st.week.count === 1 ? 'vez hemos rezado' : 'veces hemos rezado'}</span></p>
-          <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-sun transition-all duration-700" style={{ width: `${pct * 100}%` }} /></div>
-          <p className="mt-2 text-[13.5px] text-on-deep-2">{pct >= 1 ? '¡Meta de la semana cumplida! Seguid así.' : `Meta: ${st.week.goal} (una al día cada uno) · Desde que empezasteis: ${st.total}`}</p>
-          <p className="mt-1 text-[12.5px] text-on-deep-2/80">Cada oración, rosario, evangelio o capítulo de la Biblia suma uno.</p>
-        </div>
+        <section className="feature rounded-3xl p-5" aria-label="La vidriera de hoy">
+          <h2 className="mb-3 text-[1.2rem]">La vidriera de hoy</h2>
+          <GroupWindow st={st} />
+          <div className="mt-6 rounded-2xl bg-deep-2 p-4">
+            <p className="flex items-baseline justify-between gap-3 text-[14.5px]"><span><b className="text-[17px] font-semibold">{st.week.count}</b> {st.week.count === 1 ? 'vez' : 'veces'} esta semana</span><span className="text-on-deep-2">Meta: {st.week.goal}</span></p>
+            <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-black/25"><div className="h-full rounded-full bg-pop transition-all duration-700" style={{ width: `${pct * 100}%` }} /></div>
+            <p className="mt-2.5 text-[13px] leading-snug text-on-deep-2">{pct >= 1 ? '¡Meta de la semana cumplida! ' : ''}Cada oración, rosario, evangelio o capítulo de la Biblia enciende un cristal y suma uno. Desde que empezasteis: {st.total}.</p>
+          </div>
+        </section>
+        <Intentions g={g} st={st} onState={apply} />
         <Section title="Lo último">
           {!st.feed.length && <p className="text-[15px] text-muted">Todavía no hay nada. Reza algo en Zarzu y aparecerá aquí.</p>}
           <ul className="space-y-1">{st.feed.slice(0, 25).map((f, i) => <li key={i} className="flex items-start gap-3 rounded-xl py-2">
-            <Avatar name={f.name} size={36} />
+            <Avatar name={f.name} size={36} color={color(f.m, f.name)} />
             <p className="min-w-0 flex-1 text-[15px] leading-snug"><Link to={`/grupos/${st.group.code}/${f.m}`} className="font-bold">{f.m === st.me ? 'Tú' : f.name}</Link> {feedText(f, st.me)}{f.type === 'cheer' && <Icon name="heart" size={14} className="ml-1 inline text-danger" />}<span className="block text-[12.5px] text-muted">{ago(f.at)}</span></p>
           </li>)}</ul>
         </Section>
       </div>
       <div className="mt-2 lg:mt-0">
         <Section title={`${st.members.length} ${st.members.length === 1 ? 'persona' : 'personas'}`} className="lg:!mt-0">
-          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} /></li>)}</ul>
+          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} color={color(m.id, m.name)} /></li>)}</ul>
           <Button kind="ghost" className="mt-4 w-full" onClick={invite}><Icon name="share" size={18} />{copied ? 'Invitación copiada' : 'Invitar amigos'}</Button>
           <p className="mt-2 text-center text-[13px] text-muted">Código del grupo: <b className="font-mono text-[15px] tracking-[.25em] text-ink">{st.group.code}</b></p>
         </Section>
@@ -127,24 +131,69 @@ export function GroupScreen({ code }: { code: string }) {
   </Page>;
 }
 
-/** Avisos en este dispositivo cuando alguien de tus grupos te anima. */
+// ---------- Intenciones ----------
+const names = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);
+/** Lo que cada uno pide que recen los demás. «Rezo por esto» avisa a quien lo pidió. */
+function Intentions({ g, st, onState }: { g: GroupRef; st: GState; onState: (d: GState) => void }) {
+  const list = st.intentions ?? [], mine = list.filter((x) => x.m === st.me).length, firstMine = list.find((x) => x.m === st.me);
+  const [open, setOpen] = useState(false), [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), lock = useRef(false);
+  const send = async () => {
+    if (lock.current || text.trim().length < 3) return; lock.current = true; (document.activeElement as HTMLElement | null)?.blur(); setBusy(true); setErr('');
+    try { onState(await askPrayer(g, text)); setText(''); setOpen(false); } catch (e) { setErr((e as Error).message); } finally { lock.current = false; setBusy(false); repaint(); }
+  };
+  return <Section title="Intenciones">
+    {!list.length && !open && <p className="text-[15px] leading-snug text-muted">¿Hay algo por lo que quieras que recen? Pídelo aquí y verás quién reza por ello.</p>}
+    {list.length > 0 && <ul className="space-y-2.5">{list.map((x) => <Intention key={x.id} x={x} g={g} st={st} onState={onState} offer={x === firstMine} />)}</ul>}
+    {open ? <form className="mt-4 rounded-3xl bg-surface p-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <label className="block text-[15px] font-semibold" htmlFor="intencion">¿Por qué quieres que recen?</label>
+      <textarea id="intencion" value={text} maxLength={160} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Rezad por mi abuela" className="mt-2 w-full resize-none rounded-2xl bg-paper p-3.5 text-[16px] leading-snug text-ink" />
+      <p className="mt-1.5 text-[13px] leading-snug text-muted">La verá todo el grupo durante 30 días, o hasta que la quites. Cuida lo que cuentas de otras personas.</p>
+      {err && <p className="mt-2 text-[14.5px] font-semibold text-danger" role="alert">{err}</p>}
+      <div className="mt-4 flex flex-wrap gap-2.5"><Button disabled={text.trim().length < 3} aria-busy={busy}>{busy ? 'Un momento…' : 'Pedir oración'}</Button><Button type="button" kind="ghost" onClick={() => { setOpen(false); setErr(''); }}>Cancelar</Button></div>
+    </form> : mine < 3 && <Button kind="ghost" className="mt-4 w-full" onClick={() => setOpen(true)}><Icon name="plus" size={18} />Pedir oración</Button>}
+  </Section>;
+}
+function Intention({ x, g, st, onState, offer }: { x: GIntention; g: GroupRef; st: GState; onState: (d: GState) => void; offer: boolean }) {
+  const own = x.m === st.me, others = x.prays.filter((id) => id !== st.me).map((id) => st.members.find((m) => m.id === id)?.name).filter((n): n is string => !!n), iPrayed = x.prays.includes(st.me);
+  const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [ask, setAsk] = useState(false), lock = useRef(false), push = useSyncExternalStore(onCheerPush, cheerPushOn);
+  const run = async (f: () => Promise<void>) => {
+    if (lock.current) return; lock.current = true; (document.activeElement as HTMLElement | null)?.blur(); setBusy(true); setNote('');
+    try { await f(); } catch (e) { setNote((e as Error).message); } finally { lock.current = false; setBusy(false); repaint(); }
+  };
+  const pray = () => run(async () => { const r = await prayFor(g, x.id); onState(r.st); setNote(r.notified ? `A ${x.name} le acaba de llegar un aviso.` : `${x.name} lo verá en el grupo.`); });
+  return <li className="rounded-3xl bg-surface p-4">
+    <div className="flex items-start gap-3"><Avatar name={x.name} size={40} color={groupColors(st)(x.m, x.name)} />
+      <div className="min-w-0 flex-1"><p className="text-[13px] text-muted">{own ? 'Tú' : x.name}, {ago(x.at)}</p><p className="mt-0.5 break-words text-[17px] font-medium leading-snug">{x.text}</p></div></div>
+    <p className="mt-3 text-[13.5px] leading-snug text-muted">{own
+      ? others.length ? <><b className="font-semibold text-ink">{names(others)}</b> {others.length === 1 ? 'ha rezado' : 'han rezado'} por esto.</> : 'Todavía no ha rezado nadie. Lo verás aquí.'
+      : others.length || iPrayed ? <>Rezan por esto: <b className="font-semibold text-ink">{names([...others, ...(iPrayed ? ['tú'] : [])])}</b></> : 'Todavía no ha rezado nadie.'}</p>
+    {own ? <div className="mt-3 flex flex-wrap items-center gap-2">
+      {offer && !push && cheerPushSupported() && <Button kind="ghost" onClick={() => run(async () => { const e = await enableCheerPush(); setNote(e ?? 'Hecho. Te avisaremos en este dispositivo.'); })}><Icon name="bell" size={17} />Avisarme cuando recen</Button>}
+      {ask ? <><span className="text-[14.5px]">¿Quitarla?</span><Button onClick={() => run(async () => onState(await removeAsk(g, x.id)))}>Sí, quitar</Button><Button kind="ghost" onClick={() => setAsk(false)}>No</Button></> : <button onClick={() => setAsk(true)} className="min-h-11 px-2 text-[14.5px] font-medium text-muted underline underline-offset-4">Quitar</button>}
+    </div> : x.mine ? <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"><span className="inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-ok"><Icon name="check" size={18} />Hoy rezas por esto</span><Link to="/oracion/padre-nuestro" className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-gold">Rezar un padrenuestro<Icon name="chevron" size={14} /></Link></div>
+      : <Button className="mt-3 w-full" aria-busy={busy} onClick={pray}><Icon name="pray" size={19} />{busy ? 'Un momento…' : 'Rezo por esto'}</Button>}
+    {note && <p role="status" className="mt-2 text-[13.5px] leading-snug text-muted">{note}</p>}
+  </li>;
+}
+
+/** Avisos en este dispositivo cuando alguien de tus grupos te anima o reza por ti. */
 function CheerPush() {
-  const [on, setOn] = useState(cheerPushOn), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  const on = useSyncExternalStore(onCheerPush, cheerPushOn), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const toggle = async (v: boolean) => {
     setBusy(true); setMsg('');
-    if (v) { const e = await enableCheerPush(); setOn(!e); if (e) setMsg(e); } else { await disableCheerPush(); setOn(false); }
+    if (v) { const e = await enableCheerPush(); if (e) setMsg(e); } else await disableCheerPush();
     setBusy(false);
   };
   return <div>
-    <label className="flex items-center justify-between gap-3 text-[15px]"><span>Avisarme cuando me animen<span className="block text-[12.5px] text-muted">Una notificación en este dispositivo</span></span>
+    <label className="flex items-center justify-between gap-3 text-[15px]"><span>Avisarme cuando me animen o recen por mí<span className="block text-[12.5px] text-muted">Una notificación en este dispositivo</span></span>
       <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} className="size-6 accent-[var(--pop)]" /></label>
     {msg && <p className="mt-2 text-[13.5px] leading-snug text-danger" role="alert">{msg}</p>}
   </div>;
 }
 
-function MemberRow({ m, code, me }: { m: GMember; code: string; me: boolean }) {
+function MemberRow({ m, code, me, color }: { m: GMember; code: string; me: boolean; color: string }) {
   return <Link to={`/grupos/${code}/${m.id}`} className="press hoverable flex items-center gap-3 rounded-2xl bg-surface p-3">
-    <Avatar name={m.name} />
+    <Avatar name={m.name} color={color} />
     <span className="min-w-0 flex-1"><b className="block truncate text-[15.5px] font-bold">{m.name}{me && <span className="font-medium text-muted"> (tú)</span>}</b>
       <span className="block truncate text-[13px] text-muted">{m.lastAt ? `${ago(m.lastAt)} · ${m.lastLabel}` : 'Aún no ha rezado en el grupo'}</span></span>
     <span className="text-right"><b className="block text-[18px] font-extrabold tabular">{m.week}</b><span className="text-[11px] text-muted">semana</span></span>
@@ -171,7 +220,7 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   };
   const [book, ch] = m.reading?.ref.split('.') ?? [];
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
-    <div className="flex items-center gap-4"><Avatar name={m.name} size={72} />
+    <div className="flex items-center gap-4"><Avatar name={m.name} size={72} color={groupColors(st)(m.id, m.name)} />
       <div className="grid flex-1 grid-cols-3 gap-2 text-center">
         {[[m.week, 'esta semana'], [m.total, 'en total'], [m.streak, m.streak === 1 ? 'día seguido' : 'días seguidos']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[1.24rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
       </div>

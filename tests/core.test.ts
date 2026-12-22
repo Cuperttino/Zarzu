@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, misa: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -362,7 +362,9 @@ test('«Rezo por ti»: los versículos son literales de la Biblia de la app', ()
   }
 });
 
-import { groupsRoute, resetGroupsForTests, setPushForTests, useRealStoreForTests } from '../server/groups.ts';
+import { massAt, massOver } from '../src/lib/misa.ts';
+import { googleCalendar, misaIcs } from '../src/lib/reminders.ts';
+import { groupsRoute, panesFor, resetGroupsForTests, setPushForTests, useRealStoreForTests } from '../server/groups.ts';
 import { quotable } from '../src/lib/bible.ts';
 import { pruneCaches, store } from '../src/lib/local.ts';
 test('grupos de oración: se juntan entre dispositivos con Puter', () => {
@@ -503,9 +505,62 @@ test('grupos de oración: con Redis de Upstash, todo en pocas peticiones', async
     requests = commands = 0;
     const st = await call({ action: 'state', ...A });
     assert.equal(st.total, 1); assert.equal(st.week.count, 1); assert.equal(st.members[0].lastLabel, 'Rosario'); assert.equal(st.feed.length, 2);
-    assert.equal(requests, 1); assert.equal(commands, 6);
+    assert.equal(requests, 1); assert.equal(commands, 8);
     await assert.rejects(call({ action: 'state', ...A, secret: 'mala' }), /No perteneces/);
   } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; resetGroupsForTests(); }
+});
+
+test('vidriera del grupo: lo de hoy enciende cristales con quien lo rezó', async () => {
+  resetGroupsForTests();
+  const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const a = await call({ action: 'create', name: 'Familia', memberName: 'Santi' }), code = a.group.code, A = { code, member: a.me, secret: a.secret };
+  assert.deepEqual(a.today && [a.today.count, a.today.panes, a.today.lit.length], [0, 8, 0]); assert.deepEqual(a.intentions, []);
+  const b = await call({ action: 'join', code, memberName: 'Lucía' }), B = { code, member: b.me, secret: b.secret };
+  await call({ action: 'log', ...B, kind: 'reading', label: 'Job 3', ref: 'JOB.3' }); await call({ action: 'settings', ...B, shareReading: false });
+  await call({ action: 'log', ...A, kind: 'rosary', label: 'Rosario', ref: 'r' }); await call({ action: 'cheer', ...A, to: b.me });
+  await call({ action: 'log', ...A, kind: 'prayer', label: 'Ave María', ref: 'ave', at: new Date(Date.now() - 86400000).toISOString() }); // ayer: no enciende hoy
+  const { today } = await call({ action: 'state', ...A });
+  assert.equal(today.count, 2); assert.deepEqual(today.lit.map((p: { name: string; kind: string }) => [p.name, p.kind]), [['Lucía', 'reading'], ['Santi', 'rosary']]);
+  assert.doesNotMatch(JSON.stringify(today), /Job|JOB/); // tampoco aquí se ve qué ha leído
+  for (let i = 0; i < 12; i++) await call({ action: 'log', ...A, kind: 'prayer', label: 'P', ref: `p${i}` });
+  const full = (await call({ action: 'state', ...A })).today; assert.equal(full.count, 14); assert.equal(full.lit.length, 8);
+  assert.deepEqual([1, 8, 9, 13, 30].map(panesFor), [8, 8, 12, 16, 24]);
+});
+
+test('intenciones: se piden, los demás rezan y avisan una vez al día, y solo las quita quien las pidió', async () => {
+  resetGroupsForTests(); const sent: { title: string; url: string }[] = [];
+  setPushForTests(async (_s, d) => { sent.push(d as { title: string; url: string }); return 201; });
+  const call = async (body: object) => { try { const r = await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, d: await r.json() }; } catch (e) { return { status: (e as { status: number }).status, d: { error: (e as Error).message } as never }; } };
+  const a = (await call({ action: 'create', name: 'Familia', memberName: 'Santi' })).d, code = a.group.code, A = { code, member: a.me, secret: a.secret };
+  const b = (await call({ action: 'join', code, memberName: 'Lucía' })).d, B = { code, member: b.me, secret: b.secret };
+  await call({ action: 'push', ...A, sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } } });
+  assert.equal((await call({ action: 'ask', ...A, text: ' a ' })).status, 400); assert.equal((await call({ action: 'ask', ...A, secret: 'mala', text: 'Rezad por mi abuela' })).status, 403);
+  const x = (await call({ action: 'ask', ...A, text: 'Rezad por mi abuela' })).d.intentions[0];
+  assert.equal(x.text, 'Rezad por mi abuela'); assert.deepEqual(x.prays, []); assert.equal(x.mine, false);
+  assert.equal((await call({ action: 'pray', ...A, id: x.id })).status, 400); // la propia no
+  const p = (await call({ action: 'pray', ...B, id: x.id })).d; assert.equal(p.notified, true); assert.equal(p.intentions[0].mine, true); assert.deepEqual(p.intentions[0].prays, [b.me]);
+  assert.equal(sent.length, 1); assert.match(sent[0].title, /Lucía reza por tu intención/); assert.doesNotMatch(JSON.stringify(sent), /abuela/); // el texto no sale en la pantalla bloqueada
+  assert.equal((await call({ action: 'pray', ...B, id: x.id })).d.notified, false); assert.equal(sent.length, 1);
+  assert.equal((await call({ action: 'unask', ...B, id: x.id })).status, 403); assert.equal((await call({ action: 'pray', ...B, id: 'nada' })).status, 404);
+  await call({ action: 'ask', ...A, text: 'Dos' + 'x'.repeat(300) }); const three = await call({ action: 'ask', ...A, text: 'Tres' });
+  assert.equal(three.d.intentions.length, 3); assert.ok(three.d.intentions.every((i: { text: string }) => i.text.length <= 160)); assert.equal((await call({ action: 'ask', ...A, text: 'Cuatro' })).status, 409);
+  const left = (await call({ action: 'unask', ...A, id: x.id })).d.intentions; assert.equal(left.length, 2); assert.ok(left.every((i: { id: string }) => i.id !== x.id));
+  await call({ action: 'pray', ...B, id: left[0].id }); await call({ action: 'leave', ...B });
+  assert.deepEqual((await call({ action: 'state', ...A })).d.intentions.flatMap((i: { prays: string[] }) => i.prays), []);
+  const c = (await call({ action: 'join', code, memberName: 'Ana' })).d; await call({ action: 'leave', ...A });
+  assert.deepEqual((await call({ action: 'state', code, member: c.me, secret: c.secret })).d.intentions, []);
+  setPushForTests(null);
+});
+
+test('voy a esta misa: hasta cuándo se ve y el aviso del calendario', () => {
+  const p = { church: { id: 7, name: 'San Juan; Ermita', town: 'Motril', address: 'Calle A, 1', lat: 36.74, lon: -3.51, url: 'https://misas.org/p/x' }, at: '2026-12-24T23:30' };
+  assert.equal(massAt(p).getTime(), new Date(2026, 11, 24, 23, 30).getTime());
+  assert.equal(massOver(p, new Date(2026, 11, 25, 1, 0)), false); assert.equal(massOver(p, new Date(2026, 11, 25, 1, 30)), true);
+  assert.equal(massOver({ at: '2026-12-24T12:00' }, new Date(2026, 11, 24, 23, 59)), false); assert.equal(massOver({ at: '2026-12-24T12:00' }, new Date(2026, 11, 25, 0, 0)), true);
+  const ics = misaIcs(p); assert.match(ics, /DTSTART:20261224T233000\r\n/); assert.match(ics, /TRIGGER:-PT45M/); assert.match(ics, /SUMMARY:Misa en San Juan\\; Ermita/); assert.match(ics, /destination=36\.74\\,-3\.51/);
+  assert.match(googleCalendar(p), /dates=20261224T233000%2F20261225T001500/);
+  const m = mergeDocs(doc({ misa: null, rev: { misa: 200 } }), { misa: p, rev: { misa: 100 } }); assert.equal(m.misa, null); // la quitaste aquí después
+  assert.equal(mergeDocs(doc({ misa: p, rev: { misa: 100 } }), { rev: {} }).misa, p); // la nube de una versión anterior no la borra
 });
 
 const bookText = (code: string) => (JSON.parse(readFileSync(`public/bible/${code}.json`, 'utf8')) as { chapters: Record<string, Record<string, string>> }).chapters;

@@ -1,5 +1,6 @@
 // Recordatorios sin servidor: un evento diario con aviso para el calendario del móvil o del ordenador.
-import type { Reminder } from './store.ts';
+import type { PlannedMass, Reminder } from './store.ts';
+import { massAt } from './misa.ts';
 
 const REMINDER_ICS: Record<Reminder['id'], { title: (n: string) => string; note: string; path: string }> = {
   morning: { title: (n) => `Buenos días${n ? ` ${n}` : ''}: tu oración de la mañana`, note: 'Empieza el día rezando con Zarzu.', path: '/oracion' },
@@ -31,4 +32,18 @@ export function novenaIcs(year: number, time = '21:00', origin = location.origin
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
   });
   return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Zarzu//Novena//ES\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:Novena de Navidad\r\n${events.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
+}
+
+/** «Voy a esta misa»: el evento de esa misa, con aviso `before` minutos antes. */
+export function misaIcs(p: PlannedMass, before = 45): string {
+  const esc = (x: string) => x.replace(/([,;\\])/g, '\\$1'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), at = p.at.replace(/[-:]/g, ''), c = p.church;
+  const maps = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`, title = esc(`Misa en ${c.name}`);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zarzu//Misa//ES', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:zarzu-misa-${c.id}-${at}@zarzu.app`, `DTSTAMP:${stamp}`, `DTSTART:${at}00`, 'DURATION:PT45M',
+    `SUMMARY:${title}`, `LOCATION:${esc([c.name, c.address, c.town].filter(Boolean).join(', '))}`, `GEO:${c.lat};${c.lon}`, `DESCRIPTION:${esc(`Cómo llegar: ${maps}`)}`, `URL:${maps}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, `TRIGGER:-PT${before}M`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+/** La misma misa en Google Calendar (el aviso es el que cada uno tenga puesto allí por defecto). */
+export function googleCalendar(p: PlannedMass): string {
+  const f = (d: Date) => { const n = (x: number) => String(x).padStart(2, '0'); return `${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}T${n(d.getHours())}${n(d.getMinutes())}00`; }, at = massAt(p), c = p.church;
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: `Misa en ${c.name}`, dates: `${f(at)}/${f(new Date(at.getTime() + 45 * 60000))}`, location: [c.name, c.address, c.town].filter(Boolean).join(', ') })}`;
 }

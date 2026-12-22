@@ -8,6 +8,7 @@ import { diffDays, longDate, today } from '../lib/dates.ts';
 import { litDay } from '../lib/calendar.ts';
 import { POPE_PRAYER_URL, intentionFor } from '../data/popeIntentions.ts';
 import { findBio } from '../data/saints.ts';
+import { GoToNext } from '../components/Misa.tsx';
 import type { MisasChurch, MisasResult } from '../../server/misas.ts';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -46,6 +47,7 @@ export function MyParishCard() {
     {masses.loading && !masses.data ? <p className="pulse-soft mt-4 h-12 rounded-xl" />
       : times.length ? <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">{times.map((d, i) => <span key={d.getTime()} className="rise" style={{ animationDelay: `${i * 60}ms` }}><span className="block text-[12px] text-muted">{i === 0 ? 'Próxima' : day(d) || 'Hoy'}</span><span className={`tabular block font-semibold tracking-[-.02em] ${i === 0 ? 'display text-[1.9rem]' : 'text-[1.15rem] text-ink-2'}`}>{i === 0 && day(d)}{hm(d)}</span></span>)}</div>
       : <p className="mt-3 text-[15px] text-muted">{masses.error ? 'No se han podido cargar los horarios ahora.' : 'Según misas.org no hay más misas hoy ni mañana.'}</p>}
+    {m && times.find((d) => d > now) && <GoToNext m={m} at={times.find((d) => d > now)!} />}
     {adorToday.length > 0 && <p className="mt-4 text-[14.5px] text-ink-2"><span className="font-semibold text-ink">Adoración hoy:</span> {adorToday.map((x) => x.type === 'perpetua' ? 'perpetua, día y noche' : `${x.begin}–${x.end}${x.note ? ` (${x.note})` : ''}`).join(', ')}</p>}
     <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[14.5px] font-medium">
       <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`} target="_blank" rel="noopener" className="flex min-h-10 items-center gap-1 text-gold"><Icon name="route" size={16} />Cómo llegar</a>

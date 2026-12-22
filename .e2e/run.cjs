@@ -36,7 +36,7 @@ async function ctx(browser, opts = {}) {
       return KV.has(k) ? r.fulfill({ contentType: 'application/json', body: KV.get(k) }) : r.fulfill({ status: 404, body: 'null' });
     }
     if (u.origin === BASE || u.origin === SB) {
-      if (u.pathname === '/api/config') return r.fulfill({ json: { supabaseUrl: opts.noSb ? null : SB, supabaseAnonKey: opts.noSb ? null : 'anon', pushPublicKey: null, tileUrl: 'https://tile.test/{z}/{x}/{y}.png' } });
+      if (u.pathname === '/api/config') return r.fulfill({ json: { supabaseUrl: opts.noSb ? null : SB, supabaseAnonKey: opts.noSb ? null : 'anon', pushPublicKey: null, groups: true, tileUrl: 'https://tile.test/{z}/{x}/{y}.png' } });
       if (u.pathname === '/api/liturgy') return r.fulfill({ json: LIT });
       if (u.pathname === '/api/news') return opts.newsDown ? r.abort() : r.fulfill({ json: NEWS });
       if (u.pathname === '/api/misas') {
@@ -160,6 +160,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click(); await p.getByRole('button', { name: 'Ver en misas.org' }).waitFor(); await p.getByRole('article').getByText('Mañana', { exact: true }).waitFor();
   await p.getByRole('button', { name: 'Fijar como mi parroquia' }).click(); await p.getByRole('button', { name: 'Es tu parroquia' }).waitFor();
   await p.waitForTimeout(700); await shot('19d-radar-misas');
+  // «Voy a esta misa»: se elige una hora, sale en Hoy con cómo llegar y se puede quitar.
+  await p.getByRole('button', { name: 'Voy a la misa de las 19:30' }).click(); await p.getByText('Mañana vas a la misa de las 19:30').waitFor();
+  { const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Avísame antes' }).click()]); ok(/TRIGGER:-PT45M/.test(require('fs').readFileSync(await dl.path(), 'utf8')), 'voy a esta misa: aviso para el calendario'); }
+  { const p2 = await p.context().newPage(); await p2.goto(BASE); const card = p2.getByRole('region', { name: 'Tu misa' }); await card.getByText('19:30').waitFor(); ok(/destination=36\.7439,-3\.5161/.test(await card.getByRole('link', { name: 'Cómo llegar' }).getAttribute('href')), 'voy a esta misa: tarjeta en Hoy'); await card.getByRole('button', { name: 'Ya no voy' }).click(); await card.waitFor({ state: 'detached' }); await p2.close(); }
   { const f3 = new Date(Date.now() + 3 * 86400000), ds = `${f3.getFullYear()}-${String(f3.getMonth() + 1).padStart(2, '0')}-${String(f3.getDate()).padStart(2, '0')}`;
     await p.getByLabel('Elegir día').fill(ds); await p.getByRole('heading', { name: /^Misas del / }).waitFor(); await p.getByText('12:00').first().waitFor(); ok(true, 'radar en otro día');
     await p.waitForTimeout(700); await shot('19g-radar-otro-dia'); await p.getByRole('button', { name: 'Hoy y mañana' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor(); }
@@ -183,6 +187,16 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     ok(await p.evaluate(() => history.length) === before && !(await p.evaluate(() => document.querySelector('.nav-forward'))), 'tocar la pestaña activa no hace nada'); }
 
   // Mi parroquia, cuenta atrás e intención del Papa en Inicio
+  // Grupo de oración: la vidriera se enciende con lo de otro y su intención se reza con un toque.
+  { const gapi = (b) => p.evaluate((b) => fetch('/api/groups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json()), b);
+    await p.goto(`${BASE}/grupos`); const a = await gapi({ action: 'create', name: 'Prueba', memberName: 'Lucía' }), A = { code: a.group.code, member: a.me, secret: a.secret };
+    await gapi({ action: 'log', ...A, kind: 'rosary', label: 'Rosario', ref: 'r' }); await gapi({ action: 'ask', ...A, text: 'Rezad por mi abuela' });
+    await p.goto(`${BASE}/grupos/unirse/${A.code}`); await p.getByLabel('Tu nombre en el grupo').fill('Santi'); await p.getByRole('button', { name: 'Unirme', exact: true }).click();
+    await p.getByRole('button', { name: 'Lucía ha rezado el rosario' }).waitFor(); await p.getByRole('button', { name: 'Rezo por esto' }).click(); await p.getByText('Hoy rezas por esto').waitFor();
+    const st = await gapi({ action: 'state', ...A }); ok(st.intentions[0].prays.length === 1 && st.today.count === 1, 'grupo: vidriera e intenciones');
+    await p.getByRole('button', { name: 'Pedir oración' }).click(); await p.getByLabel('¿Por qué quieres que recen?').fill('Por los exámenes'); await p.getByRole('button', { name: 'Pedir oración' }).click(); await p.getByText('Por los exámenes').waitFor(); await shot('19m-grupo');
+    await p.getByRole('button', { name: 'Quitar' }).click(); await p.getByRole('button', { name: 'Sí, quitar' }).click(); await p.getByText('Por los exámenes').waitFor({ state: 'detached' }); ok(true, 'grupo: pedir y quitar una intención');
+    await p.getByRole('button', { name: 'Salir del grupo' }).click(); await p.getByRole('button', { name: 'Sí, salir' }).click(); await p.waitForURL(/grupos$/); }
   await p.goto(BASE); await p.getByRole('region', { name: 'Mi parroquia' }).getByText('Iglesia de la Victoria (misas.org)').waitFor();
   ok(await p.getByRole('region', { name: 'Cuenta atrás' }).getByText(/días|¡Hoy!/).count() > 0, 'cuenta atrás'); ok(await p.getByText(/Intención del Papa para/).count() === 1, 'intención del Papa');
   await p.getByRole('region', { name: 'Mi parroquia' }).scrollIntoViewIfNeeded(); await p.waitForTimeout(800); await shot('23-mi-parroquia');

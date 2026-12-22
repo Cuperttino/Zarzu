@@ -7,6 +7,7 @@ import { novenaDay } from '../lib/advent.ts';
 import { AdventCard } from '../components/AdventCards.tsx';
 import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
+import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
 import { AccentPicker, FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemeToggle, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
@@ -100,6 +101,7 @@ export function Home() {
       <div className="min-w-0">
         <SaintCongrats />
         {ann && <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] leading-snug">{ann}</p>}
+        <MisaCard />
         <GroupsHomeCard />
         <Section title="Para rezar hoy"><div className="list -mt-1">{rows.slice(1).map((r) => <Link key={r.id} to={r.to!} className="row press flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
           <span className="niche !size-12" style={{ background: r.color }}><Icon name={r.icon} size={24} /></span>

@@ -1,11 +1,15 @@
 // Grupos de oración (cliente): crear, unirse, leer el estado y compartir automáticamente lo que rezas.
 import { b64ToBytes, store } from './local.ts';
 import { config, configLoaded, configReady } from './supabase.ts';
+import { today } from './dates.ts';
 import { activityHooks, getState, setState, subscribe, type Activity, type GroupRef } from './store.ts';
 
 export interface GMember { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; week: number; streak: number }
 export interface GFeed { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
-export interface GState { group: { code: string; name: string; created: string }; me: string; members: GMember[]; feed: GFeed[]; week: { start: string; count: number; goal: number }; total: number }
+/** Un cristal encendido de la vidriera de hoy: quién lo encendió y con qué. */
+export interface GPane { m: string; name: string; kind: string; at: string }
+export interface GIntention { id: string; m: string; name: string; text: string; at: string; /** Quiénes han rezado por ella. */ prays: string[]; /** Ya he rezado hoy por ella. */ mine: boolean }
+export interface GState { group: { code: string; name: string; created: string }; me: string; members: GMember[]; feed: GFeed[]; week: { start: string; count: number; goal: number }; total: number; /** Falta en las copias guardadas por versiones anteriores. */ today?: { day: string; panes: number; count: number; lit: GPane[] }; intentions?: GIntention[] }
 
 /** ¿Hay grupos en este servidor? `null` mientras aún no se sabe (la configuración está llegando). */
 export const groupsStatus = (): boolean | null => (config().groups ? true : configLoaded() ? false : null);
@@ -30,7 +34,21 @@ const remember = (d: GState & { secret: string }) => {
 /** Última copia del estado de cada grupo, para enseñar algo al instante (y en el Inicio) mientras llega el nuevo. */
 const CK = (c: string) => `zarzu.grp.${c}`;
 export const cached = (c: string): GState | null => { try { return JSON.parse(localStorage.getItem(CK(c)) ?? 'null'); } catch { return null; } };
-const cache = (d: GState) => { try { const { secret: _, ...rest } = d as GState & { secret?: string }; store(CK(d.group.code), JSON.stringify(rest)); } catch {} };
+const cacheSubs = new Set<() => void>(), freshAt = new Map<string, number>();
+const cache = (d: GState) => {
+  try { const { secret: _, ...rest } = d as GState & { secret?: string }; store(CK(d.group.code), JSON.stringify(rest)); } catch {}
+  freshAt.set(d.group.code, Date.now()); cacheSubs.forEach((f) => f());
+};
+/** Avisa cuando llega un estado nuevo de cualquier grupo (para la tarjeta del Inicio). */
+export const onGroups = (f: () => void) => { cacheSubs.add(f); return () => { cacheSubs.delete(f); }; };
+/** Pide el estado de un grupo si el que hay guardado tiene más de `ms`. */
+export const refreshGroup = (g: GroupRef, ms = 120_000) => { if (Date.now() - (freshAt.get(g.code) ?? 0) > ms) { freshAt.set(g.code, Date.now()); void groupState(g).catch(() => {}); } };
+/** La vidriera de hoy; si lo guardado es de otro día, empieza apagada. */
+export function todayWindow(d: GState): { panes: number; count: number; lit: GPane[] } {
+  return d.today?.day === today() ? d.today : { panes: d.today?.panes ?? 8, count: 0, lit: [] };
+}
+/** Intenciones de los demás por las que hoy aún no has rezado. */
+export const waiting = (d: GState | null) => (d?.intentions ?? []).filter((x) => x.m !== d!.me && !x.mine);
 
 export async function createGroup(name: string, memberName: string) { return remember(await call<GState & { secret: string }>({ action: 'create', name, memberName })); }
 export async function joinGroup(code: string, memberName: string) {
@@ -40,6 +58,10 @@ export async function joinGroup(code: string, memberName: string) {
 }
 export async function groupState(g: GroupRef): Promise<GState> { const d = await call<GState>({ action: 'state', ...auth(g) }); cache(d); return d; }
 export const cheer = (g: GroupRef, to: string) => call<{ ok: true; notified?: boolean }>({ action: 'cheer', ...auth(g), to });
+const keep = <T extends GState>(d: T) => { cache(d); return d; };
+export const askPrayer = async (g: GroupRef, text: string) => keep(await call<GState>({ action: 'ask', ...auth(g), text }));
+export const removeAsk = async (g: GroupRef, id: string) => keep(await call<GState>({ action: 'unask', ...auth(g), id }));
+export async function prayFor(g: GroupRef, id: string) { const { notified, ...d } = await call<GState & { notified: boolean }>({ action: 'pray', ...auth(g), id }); return { st: keep(d as GState), notified }; }
 export const groupSettings = (g: GroupRef, s: { shareReading?: boolean; memberName?: string }) => call<{ ok: true }>({ action: 'settings', ...auth(g), ...s });
 export async function leaveGroup(g: GroupRef) {
   await call({ action: 'leave', ...auth(g) }).catch(() => {});
@@ -68,14 +90,18 @@ const writeQ = (q: Pending[]) => { q.length ? store(QK, JSON.stringify(q.slice(-
 let sending = false;
 async function sendPending() {
   if (sending || !(await configReady()).groups) return;
-  sending = true;
+  sending = true; const sent = new Set<string>();
   try {
     for (let q = readQ(); q.length; q = readQ()) {
       const { code, member, ...act } = q[0], g = getState().grupos.find((x) => x.code === code && x.member === member);
-      if (g) try { await call({ action: 'log', ...auth(g), ...act }); } catch (e) { if ((e as GroupError).retry) return; }
+      if (g) try { await call({ action: 'log', ...auth(g), ...act }); sent.add(code); } catch (e) { if ((e as GroupError).retry) return; }
       writeQ(readQ().slice(1));
     }
-  } finally { sending = false; }
+  } finally {
+    sending = false;
+    // Lo recién rezado enciende ya su cristal en el Inicio, sin esperar a la siguiente consulta.
+    for (const g of getState().grupos) if (sent.has(g.code)) void groupState(g).catch(() => {});
+  }
 }
 /** Cada cosa nueva que rezas o lees se cuenta en tus grupos (una vez al día por cada cosa, como el resto de la app). */
 const KINDS = new Set(['gospel', 'prayer', 'rosary', 'reading']);
@@ -91,8 +117,11 @@ if (typeof window !== 'undefined') {
   void sendPending();
 }
 
-/** «ha rezado el rosario», «ha leído Juan 3»… */
+/** «ha rezado el rosario», «ha leído Juan 3»… y «has rezado…» si eres tú. */
 export function feedText(f: GFeed, me?: string): string {
+  const t = did(f, me); return f.m !== me ? t : t.replace(/^se ha /, 'te has ').replace(/^ha /, 'has ').replace(/^anima a /, 'animas a ');
+}
+function did(f: GFeed, me?: string): string {
   if (f.type === 'cheer') return f.to === me ? 'te anima a seguir rezando' : `anima a ${f.toName} a seguir rezando`;
   switch (f.kind) {
     case 'created': return 'ha creado el grupo';
@@ -116,6 +145,8 @@ export function ago(iso: string | null): string {
 const PK = 'zarzu.grp.push', PD = 'zarzu.grp.pushed';
 const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 export const cheerPushOn = () => ls.get(PK) === '1';
+const pushSubs = new Set<() => void>(), pushChanged = () => pushSubs.forEach((f) => f());
+export const onCheerPush = (f: () => void) => { pushSubs.add(f); return () => { pushSubs.delete(f); }; };
 export const cheerPushSupported = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushed = (): string[] => { try { return JSON.parse(ls.get(PD) ?? '[]'); } catch { return []; } };
 
@@ -143,10 +174,10 @@ export async function enableCheerPush(): Promise<string | null> {
   if (perm !== 'granted') return 'Has rechazado los avisos. Puedes permitirlos en los ajustes de notificaciones del móvil.';
   ls.set(PK, '1'); ls.set(PD, null);
   try { await registerAll(); } catch { ls.set(PK, null); return 'No se han podido activar los avisos. Inténtalo de nuevo.'; }
-  return null;
+  pushChanged(); return null;
 }
 export async function disableCheerPush() {
-  ls.set(PK, null);
+  ls.set(PK, null); pushChanged();
   try {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) for (const g of getState().grupos) void call({ action: 'unpush', ...auth(g), endpoint: sub.endpoint }).catch(() => {});

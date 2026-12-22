@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Icon, Input, Link, Notice, Page, Spinner } from '../components/ui.tsx';
 import { api, fmtKm, km } from '../lib/app.ts';
 import { useStore } from '../lib/store.ts';
+import { massOver } from '../lib/misa.ts';
 import { hhmm, untilLabel, type Weekly } from '../lib/massTimes.ts';
 import { geocode } from './Temples.tsx';
 import type { Place } from '../../server/places.ts';
 import type { Adoration, MisasChurch, MisasResult } from '../../server/misas.ts';
 import { ParishButton } from './Extras.tsx';
+import { churchOf, MassTimes, PlannedHere } from '../components/Misa.tsx';
 import { SealButton } from './Pasaporte.tsx';
 import { addDays, longDate, today } from '../lib/dates.ts';
 
@@ -218,18 +220,21 @@ function MisasCard({ it, now, mode, onClose }: { it: Item; now: Date; mode: Mode
   const m = it.m!, p = it.p;
   const dayName = (day: string) => { const t = new Date(now.getTime() + 86_400_000); return dayDate(day).toDateString() === now.toDateString() ? 'Hoy' : dayDate(day).toDateString() === t.toDateString() ? 'Mañana' : longDate(day).replace(/^./, (c) => c.toUpperCase()); };
   const past = (day: string, t: string) => dayDate(day, t).getTime() < now.getTime() - 5 * 60000;
-  const masses = Object.entries(m.masses), adorations = Object.entries(m.adorations);
+  const masses = Object.entries(m.masses), adorations = Object.entries(m.adorations), planned = useStore((s) => s.misa?.church.id === m.id && !massOver(s.misa));
+  const canGo = !planned && masses.some(([day, ts]) => ts.some((t) => dayDate(day, t) > now));
   return <article className="sheet mt-4 rounded-2xl bg-surface p-5 shadow-[var(--shadow-float)]" aria-label={m.name}>
     <div className="flex items-start justify-between gap-3">
       <div><h3 className="text-[1.25rem] font-semibold leading-tight tracking-[-.015em]">{m.name}</h3><p className="mt-1 text-[13.5px] text-muted">{[m.address, m.town].filter(Boolean).join(', ')}. A {fmtKm(it.d)}.</p></div>
       <button onClick={onClose} aria-label="Cerrar" className="press hoverable -mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full"><Icon name="close" size={20} /></button>
     </div>
     {mode === 'misa' ? (masses.length ? masses.map(([day, times]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">{times.map((t) => <span key={t} className={`tabular rounded-lg px-2.5 py-1 text-[15px] font-semibold ${past(day, t) ? 'bg-surface text-muted line-through' : 'bg-pop-soft text-gold'}`}>{t}</span>)}</div></div>)
+      <MassTimes church={churchOf(m)} day={day} times={times} past={(t) => dayDate(day, t).getTime() <= now.getTime()} /></div>)
       : <p className="mt-4 text-[15px]">Según misas.org no hay misa en esos días.</p>)
       : adorations.some(([, l]) => l.some((a) => a.type === 'perpetua')) ? <p className="mt-4 rounded-xl bg-surface p-3 text-[14.5px]"><b className="font-semibold">Adoración perpetua.</b> El Santísimo está expuesto día y noche. Conviene confirmar el horario de acceso a la capilla.</p>
       : adorations.map(([day, list]) => <div key={day} className="mt-4"><p className="text-[13px] font-medium text-muted">{dayName(day)}</p>
         <ul className="mt-1.5 space-y-1.5">{list.map((a) => <li key={a.begin + a.end + a.note} className={`rounded-xl px-3 py-2 text-[14.5px] ${past(day, a.end === '00:00' ? '23:59' : a.end) ? 'bg-surface text-muted line-through' : 'bg-pop-soft'}`}><b className="tabular font-semibold">{a.begin}–{a.end}</b> {ADOR_LABEL[a.type]}{a.note ? `, ${a.note}` : ''}</li>)}</ul></div>)}
+    {mode === 'misa' && canGo && <p className="mt-3 text-[13.5px] leading-snug text-muted">Toca una hora si vas a ir: la verás en Hoy y podrás ponerte un aviso.</p>}
+    {mode === 'misa' && <PlannedHere id={m.id} />}
     {mode === 'misa' && <div className="flex flex-wrap items-center"><ParishButton church={m} /><SealButton church={{ id: `m${m.id}`, name: m.name, town: m.town, address: m.address, lat: m.lat, lon: m.lon }} /></div>}
     <div className="mt-5 flex flex-wrap gap-2">
       <a href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lon}`} target="_blank" rel="noopener"><Button><Icon name="route" size={18} />Cómo llegar</Button></a>

@@ -85,7 +85,7 @@ export const useRealStoreForTests = () => { store = null; };
 
 // ---------- reglas ----------
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_MEMBERS = 30, FEED = 60, KINDS = new Set(['gospel', 'prayer', 'rosary', 'reading', 'novena', 'corona']);
+const MAX_MEMBERS = 30, FEED = 60, ASKS_EACH = 3, ASK_DAYS = 30, KINDS = new Set(['gospel', 'prayer', 'rosary', 'reading', 'novena', 'corona']);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const code = () => Array.from(randomBytes(6), (b) => ALPHABET[b % ALPHABET.length]).join('');
 const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -94,9 +94,11 @@ const madridDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZon
 function weekOf(day: string) { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
 
 export interface Member { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; days: string[] }
+/** Una intención: algo por lo que alguien pide que recen. Vive en su propia clave, aparte de «Lo último». */
+export interface Intention { id: string; m: string; name: string; text: string; at: string }
 export interface FeedItem { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 
-const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
+const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
 
 async function newMember(name: string): Promise<{ m: Member; secret: string }> {
   const id = randomBytes(9).toString('base64url'), secret = randomBytes(24).toString('base64url');
@@ -125,10 +127,18 @@ function streak(days: string[], today: string): number {
   return n;
 }
 
+/** Cristales de la vidriera del día: uno por persona como mínimo, para que se complete rezando todos. */
+export const panesFor = (members: number) => (members <= 8 ? 8 : members <= 12 ? 12 : members <= 16 ? 16 : 24);
+const fresh = (x: Intention) => Date.parse(x.at) > Date.now() - ASK_DAYS * 86400000;
+/** Quita una intención y a quienes rezaban por ella. */
+async function dropAsk(c: string, id: string, prays: Record<string, string>) {
+  await Promise.all([db().hdel(K.asks(c), id), ...Object.keys(prays).filter((f) => f.startsWith(`${id}:`)).map((f) => db().hdel(K.prays(c), f))]);
+}
+
 /** El grupo tal como lo ve `me`. Todo se lee en una sola petición a Redis. */
 async function state(c: string, who: Member | { id: unknown; secret: unknown }) {
   const today = madridDay(), w = weekOf(today), id = String(who.id ?? '');
-  const [hash, raw, mem, week, feed, total] = await Promise.all([db().get(K.sec(id)), db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), 40), db().get(K.total(c))]);
+  const [hash, raw, mem, week, feed, total, asks, prays] = await Promise.all([db().get(K.sec(id)), db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), FEED), db().get(K.total(c)), db().hgetall(K.asks(c)), db().hgetall(K.prays(c))]);
   if ('secret' in who && (!hash || typeof who.secret !== 'string' || hash !== sha(who.secret) || !mem[id])) throw new HttpError(403, 'No perteneces a este grupo.', 'forbidden');
   if (!raw) throw new HttpError(404, 'No existe ningún grupo con ese código.', 'no_group');
   const all = Object.values(mem).map((r) => JSON.parse(r) as Member);
@@ -136,10 +146,17 @@ async function state(c: string, who: Member | { id: unknown; secret: unknown }) 
   const hidden = new Set(all.filter((m) => !m.shareReading && m.id !== id).map((m) => m.id));
   const members = all.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
     .map(({ days, ...m }) => ({ ...m, ...(hidden.has(m.id) ? { reading: null, lastLabel: m.lastKind === 'reading' ? 'la Biblia' : m.lastLabel } : {}), week: Number(week[m.id] ?? 0), streak: streak(days, today) }));
+  const items = feed.map((f) => JSON.parse(f) as FeedItem);
+  // La vidriera de hoy sale de «Lo último»: cada cosa rezada hoy enciende un cristal, por orden.
+  const acts = items.filter((f) => f.type === 'act' && KINDS.has(f.kind ?? '') && madridDay(new Date(f.at)) === today).sort((a, b) => a.at.localeCompare(b.at));
+  const panes = panesFor(members.length);
   const weekCount = Object.values(week).reduce((s, v) => s + Number(v), 0);
   return {
     group: JSON.parse(raw) as { code: string; name: string; created: string }, me: id, members,
-    feed: feed.map((f) => JSON.parse(f) as FeedItem).map((f) => (f.kind === 'reading' && hidden.has(f.m) ? { ...f, label: 'la Biblia' } : f)),
+    today: { day: today, panes, count: acts.length, lit: acts.slice(0, panes).map((f) => ({ m: f.m, name: f.name, kind: f.kind!, at: f.at })) },
+    intentions: Object.values(asks).map((v) => JSON.parse(v) as Intention).filter((x) => fresh(x) && mem[x.m]).sort((a, b) => b.at.localeCompare(a.at))
+      .map((x) => ({ ...x, prays: Object.keys(prays).filter((f) => f.startsWith(`${x.id}:`)).map((f) => f.slice(x.id.length + 1)), mine: prays[`${x.id}:${id}`] === today })),
+    feed: items.slice(0, 40).map((f) => (f.kind === 'reading' && hidden.has(f.m) ? { ...f, label: 'la Biblia' } : f)),
     week: { start: w, count: weekCount, goal: Math.max(7, members.length * 7) }, total: Number(total ?? 0),
   };
 }
@@ -165,7 +182,7 @@ function pushSub(v: unknown): PushSub {
 let pushTest: ((sub: PushSub, data: object) => Promise<number>) | null = null;
 export const setPushForTests = (f: typeof pushTest) => { pushTest = f; };
 /** Manda un aviso a todos los dispositivos de un miembro y olvida los que ya no existen. */
-async function notify(memberId: string, data: { title: string; body: string; url: string }) {
+async function notify(memberId: string, data: { title: string; body: string; url: string; tag?: string }) {
   const subs = await db().hgetall(K.push(memberId)); if (!Object.keys(subs).length) return 0;
   const keys = await vapidKeys(); let sent = 0;
   await Promise.all(Object.entries(subs).map(async ([f, raw]) => {
@@ -245,6 +262,37 @@ export async function groupsRoute(req: Request): Promise<Response> {
       const sent = await notify(to, { title: `${me.name} te anima a rezar`, body: `Desde tu grupo «${g.name}». Haz una pausa y reza un momento.`, url: `/grupos/${c}` }).catch(() => 0);
       return json({ ok: true, notified: sent > 0 });
     }
+    case 'ask': {
+      const me = await auth(c, b.member, b.secret), text = clean(b.text, 160);
+      if (text.length < 3) throw new HttpError(400, 'Escribe por qué quieres que recen.', 'bad_request');
+      if ((await db().incr(`rla:${me.id}:${madridDay()}`, 86400)) > 10) throw new HttpError(429, 'Has pedido oración muchas veces hoy. Prueba mañana.', 'rate');
+      const [asks, prays] = await Promise.all([db().hgetall(K.asks(c)), db().hgetall(K.prays(c))]);
+      const all = Object.values(asks).map((v) => JSON.parse(v) as Intention), old = all.filter((x) => !fresh(x));
+      if (all.filter((x) => fresh(x) && x.m === me.id).length >= ASKS_EACH) throw new HttpError(409, `Ya tienes ${ASKS_EACH} intenciones en el grupo. Quita una para pedir otra.`, 'full');
+      const x: Intention = { id: randomBytes(6).toString('hex'), m: me.id, name: me.name, text, at: new Date().toISOString() };
+      await Promise.all([db().hset(K.asks(c), x.id, JSON.stringify(x)).then(() => db().expire(K.asks(c), 86400 * (ASK_DAYS + 5))), ...old.map((o) => dropAsk(c, o.id, prays))]);
+      return json(await state(c, me));
+    }
+    case 'unask': {
+      const me = await auth(c, b.member, b.secret), id = clean(b.id, 12), [raw, prays] = await Promise.all([db().hget(K.asks(c), id), db().hgetall(K.prays(c))]);
+      if (raw && (JSON.parse(raw) as Intention).m !== me.id) throw new HttpError(403, 'Solo puede quitarla quien la pidió.', 'forbidden');
+      if (raw) await dropAsk(c, id, prays);
+      return json(await state(c, me));
+    }
+    case 'pray': {
+      const me = await auth(c, b.member, b.secret), id = clean(b.id, 12), raw = await db().hget(K.asks(c), id), x = raw ? JSON.parse(raw) as Intention : null;
+      if (!x || !fresh(x)) throw new HttpError(404, 'Esta intención ya no está en el grupo.', 'no_intention');
+      if (x.m === me.id) throw new HttpError(400, 'Es tu intención: los demás rezan por ella.', 'bad_request');
+      // Una vez al día por intención: así quien la pidió recibe un solo aviso de cada persona al día.
+      const first = (await db().incr(`rlp:${id}:${me.id}:${madridDay()}`, 86400)) === 1;
+      let sent = 0;
+      if (first) {
+        await db().hset(K.prays(c), `${id}:${me.id}`, madridDay()); await db().expire(K.prays(c), 86400 * (ASK_DAYS + 5));
+        const g = await groupOf(c);
+        sent = await notify(x.m, { title: `${me.name} reza por tu intención`, body: `Desde tu grupo «${g.name}».`, url: `/grupos/${c}`, tag: `reza-${me.id}-${x.id}` }).catch(() => 0);
+      }
+      return json({ ...(await state(c, me)), notified: sent > 0 });
+    }
     case 'settings': {
       const me = await auth(c, b.member, b.secret);
       if (typeof b.shareReading === 'boolean') me.shareReading = b.shareReading;
@@ -254,7 +302,9 @@ export async function groupsRoute(req: Request): Promise<Response> {
     }
     case 'leave': {
       const me = await auth(c, b.member, b.secret);
-      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id)), db().del(K.push(me.id))]);
+      const [asks, prays] = await Promise.all([db().hgetall(K.asks(c)), db().hgetall(K.prays(c))]);
+      const mine = Object.values(asks).map((v) => JSON.parse(v) as Intention).filter((x) => x.m === me.id);
+      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id)), db().del(K.push(me.id)), ...mine.map((x) => dropAsk(c, x.id, prays)), ...Object.keys(prays).filter((f) => f.endsWith(`:${me.id}`)).map((f) => db().hdel(K.prays(c), f))]);
       return json({ ok: true });
     }
   }

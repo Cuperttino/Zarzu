@@ -15,7 +15,7 @@ export const FUNCIONES: { area: Area; title: string; items: Funcion[] }[] = [
     { to: '/oracion/coronilla', icon: 'sacred', title: 'Coronilla', words: 'divina misericordia faustina' },
     { to: '/oracion', icon: 'pray', title: 'Oraciones', words: 'padre nuestro ave maria gloria credo salve angelus' },
     { to: '/oracion/examen', icon: 'candle', title: 'Examen de conciencia', words: 'confesion confesarse pecados perdon' },
-    { to: '/grupos', icon: 'users', title: 'Grupos de oración', words: 'amigos juntos animar codigo invitar' },
+    { to: '/grupos', icon: 'users', title: 'Grupos de oración', words: 'amigos juntos animar codigo invitar vidriera intenciones intencion pedir oracion rezad por' },
     { to: '/oracion/rezo-por-ti', icon: 'hand', title: 'Rezo por ti', words: 'whatsapp tarjeta enviar amigo' },
     { to: '/adviento/novena', icon: 'star', title: 'Novena de Navidad', words: 'nueve dias diciembre' },
     { to: '/adviento', icon: 'candle', title: 'Corona de Adviento', words: 'velas navidad belen antifonas' },
@@ -29,7 +29,7 @@ export const FUNCIONES: { area: Area; title: string; items: Funcion[] }[] = [
     { to: '/biblia/fondo?formato=historia', icon: 'share', title: 'Versículo para historias', words: 'instagram tiktok whatsapp estado compartir' },
   ] },
   { area: 'iglesia', title: 'Iglesia', items: [
-    { to: '/descubrir/misas', icon: 'target', title: 'Radar de misas', words: 'horario misa adoracion santisimo cerca parroquia' },
+    { to: '/descubrir/misas', icon: 'target', title: 'Radar de misas', words: 'horario misa adoracion santisimo cerca parroquia voy a esta misa aviso como llegar' },
     { to: '/descubrir/templos', icon: 'map', title: 'Templos en el mapa', words: 'iglesias parroquias catedral ermita santuario cerca' },
     { to: '/perfil/pasaporte', icon: 'stamp', title: 'Pasaporte de iglesias', words: 'sellos sellar visitar' },
     { to: '/descubrir/santos', icon: 'saint', title: 'Santos', words: 'santo del dia santoral vida biografia' },

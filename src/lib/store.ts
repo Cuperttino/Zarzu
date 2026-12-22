@@ -16,6 +16,8 @@ export interface Activity { kind: 'reading' | 'gospel' | 'prayer' | 'rosary'; re
 export interface FavPlace { name: string; lat: number; lon: number }
 /** La parroquia del usuario, tal como la identifica misas.org. */
 export interface MyParish { id: number; name: string; town: string; lat: number; lon: number; url: string }
+/** La misa a la que has dicho que vas: iglesia y hora local de España («AAAA-MM-DDTHH:MM»). */
+export interface PlannedMass { church: MyParish & { address: string }; at: string }
 export interface JournalEntry { text: string; updated: string }
 /** Examen de conciencia guardado. Uno borrado queda con deleted para que no reaparezca desde otro dispositivo. */
 export interface Examen { day: ISODate; items: string[]; note: string; confessed: boolean; updated: string; deleted?: boolean }
@@ -49,6 +51,8 @@ export interface State {
   /** Insignias que ya se han celebrado en este dispositivo; null hasta la primera vez. */
   badgesSeen: string[] | null;
   parish: MyParish | null;
+  /** «Voy a esta misa»: la próxima que has elegido en el radar. */
+  misa: PlannedMass | null;
   /** Tu santo: nombre y día (MM-DD). */
   mySaint: { name: string; date: string } | null;
   /** Diario espiritual: una entrada por día. Solo se guarda en este dispositivo. */
@@ -81,13 +85,13 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, misa: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
 let state = load();
 const subs = new Set<() => void>(), changes = new Set<() => void>();
-const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
+const STAMPED = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'misa', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen'] as const;
 function commit(next: Partial<State>, remote = false) {
   if (!remote) {
     let rev: State['rev'] | null = null;
