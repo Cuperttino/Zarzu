@@ -9,7 +9,7 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
-import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeToggle, useTitle, Wordmark } from '../components/ui.tsx';
+import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
@@ -77,8 +77,8 @@ export function Home() {
     <section aria-label="Hoy" className="hero relative overflow-hidden rounded-b-[2.25rem] bg-deep pb-8 text-on-deep md:pb-14"><div className="mx-auto w-full max-w-2xl px-5 md:px-8 lg:max-w-6xl lg:px-12">
       <header className="safe-t flex min-h-14 items-center justify-between">
         <Wordmark tone="deep" className="md:invisible" />
-        <div className="flex items-center gap-1"><ThemeToggle />
-          <Link to="/perfil/estadisticas" label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} className="press flex h-11 items-center gap-1.5 rounded-full bg-deep-2 pl-3 pr-4 text-[16px] font-bold tabular"><Icon name="flame" size={20} fill className={streak ? 'text-flame' : 'text-on-deep-2'} />{streak}</Link></div>
+        <div className="flex items-center"><ThemeTools />
+          <Link to="/perfil/estadisticas" label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} className="press ml-1.5 flex h-11 items-center gap-1.5 rounded-full bg-deep-2 pl-3 pr-4 text-[16px] font-bold tabular"><Icon name="flame" size={20} fill className={streak ? 'text-flame' : 'text-on-deep-2'} />{streak}</Link></div>
       </header>
       <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-10">
         <div>

@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FavoriteButton, Icon, ShareButton, useTitle } from '../components/ui.tsx';
+import { ThemeTools, FavoriteButton, Icon, ShareButton, useTitle } from '../components/ui.tsx';
 import { RoseCut } from '../components/Rose.tsx';
 import { goBack, navigate } from '../lib/app.ts';
 import { today } from '../lib/dates.ts';
@@ -84,6 +84,7 @@ export function GodSpeaksDialog({ onClose }: { onClose: (to?: string) => void })
   return <div role="dialog" aria-modal="true" aria-label="Dios te habla" className="gs-room fixed inset-0 z-50 flex flex-col overflow-y-auto text-on-deep">
     <div className="safe-t mx-auto flex w-full max-w-xl items-center justify-between px-4">
       <h1 className="display text-[1.3rem]">Dios te habla</h1>
+      <span className="ml-auto flex"><ThemeTools /></span>
       <button aria-label="Cerrar" className="grid size-11 place-items-center rounded-full hover:bg-white/10" onClick={() => onClose()}><Icon name="close" /></button>
     </div>
 

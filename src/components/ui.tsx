@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { goBack, navigate, shareImage, isIOS, repaint } from '../lib/app.ts';
 import { christmasKicker } from '../lib/advent.ts';
 import { ICONS, SOLID } from '../data/icons.ts';
 import { LOGO_CROSS, LOGO_FLAME, LOGO_WORD } from '../data/logo.ts';
 import { petalPath, RoseCut } from './Rose.tsx';
-import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Accent, type Favorite } from '../lib/store.ts';
+import { ACCENTS, getState, saveProfile, toggleFavorite, useStore, type Favorite } from '../lib/store.ts';
 
 /** Iconos propios (rosario, vela…) dibujados a juego con los de Phosphor. */
 const P: Record<string, ReactNode> = {
@@ -49,9 +50,9 @@ export function Page({ title, back, right, children, subtitle, wide = false }: {
   return <main>
     <header className="band-bar safe-t sticky top-0 z-20 md:top-16">
       <div className={`${w} relative flex min-h-12 items-center justify-between gap-1 px-3 pb-1 md:px-6 lg:px-10`}>
-        <span aria-hidden="true" className="page-mini pointer-events-none absolute inset-x-16 top-1/2 truncate text-center text-[16px] font-bold" data-title={title} />
         {back ? <button aria-label="Volver" className="press grid size-11 place-items-center rounded-full bg-[color-mix(in_srgb,var(--on-band)_10%,transparent)]" onClick={() => goBack(back)}><Icon name="back" size={20} /></button> : <Wordmark className="px-2 md:invisible" />}
-        {right && <div className="flex min-w-0 items-center">{right}</div>}
+        <span aria-hidden="true" className="page-mini pointer-events-none min-w-0 flex-1 truncate px-1 text-center text-[16px] font-bold" data-title={title} />
+        <div className="flex shrink-0 items-center">{right}<ThemeTools /></div>
       </div>
     </header>
     <div className="band overflow-hidden pb-14 md:pb-16"><RoseCut className="band-rose" />
@@ -135,30 +136,50 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     vt.finished.catch(() => {}); vt.updateCallbackDone.catch(() => {});
     vt.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 520, easing: 'cubic-bezier(.3,.7,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
   };
-  return <button onClick={flip} aria-label={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} className={`press grid size-11 place-items-center rounded-full ${className}`}>
+  return <button onClick={flip} aria-label={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} className={`press grid h-11 w-10 place-items-center rounded-full ${className}`}>
     <span key={dark ? 'd' : 'l'} className="theme-spin"><Icon name={dark ? 'sun' : 'moon'} size={19} /></span>
   </button>;
 }
 
-/** Selector de tema: un desplegable que enseña el que tienes puesto y, al abrirlo, los demás con sus colores. */
+/** La lista de temas, con sus colores. */
+function ThemeList({ onPick }: { onPick: () => void }) {
+  const accent = useStore((s) => s.settings.accent) ?? 'rosa';
+  return <div role="radiogroup" aria-label="Tema de la app" className="p-1.5">{ACCENTS.map((a) => { const on = a.id === accent; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={`${a.label}: ${a.detail}`} onClick={() => { saveProfile({ settings: { ...getState().settings, accent: a.id } }); onPick(); }}
+    className={`press flex min-h-[3.75rem] w-full items-center gap-3.5 rounded-2xl px-2 py-1.5 text-left ${on ? 'bg-paper' : 'hoverable'}`}><ThemeSwatch id={a.id} /><ThemeName a={a} />{on && <Icon name="check" size={18} className="mr-2 text-gold" />}</button>; })}</div>;
+}
+const ThemeName = ({ a }: { a: (typeof ACCENTS)[number] }) => <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{a.label}</span><span className="mt-0.5 block text-[13px] leading-snug text-muted">{a.detail}</span></span>;
+const useEscape = (on: boolean, close: () => void) => useEffect(() => { if (!on) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [on]); // eslint-disable-line
+
+/** Selector de tema de Ajustes y la bienvenida: un desplegable que enseña el que tienes puesto. */
 export function ThemePicker() {
-  const accent = useStore((s) => s.settings.accent), cur = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0], [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), id = useId();
-  useEffect(() => {
-    if (!open) return;
-    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } };
-    document.addEventListener('pointerdown', out); document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', key); };
-  }, [open]);
-  const pick = (a: Accent) => { saveProfile({ settings: { ...getState().settings, accent: a } }); setOpen(false); box.current?.querySelector('button')?.focus({ preventScroll: true }); };
-  const text = (a: (typeof ACCENTS)[number]) => <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{a.label}</span><span className="mt-0.5 block text-[13px] leading-snug text-muted">{a.detail}</span></span>;
-  return <div ref={box} className="overflow-hidden rounded-3xl bg-surface text-ink">
-    <button type="button" aria-expanded={open} aria-controls={id} aria-label={`Tema: ${cur.label}. ${open ? 'Cerrar' : 'Cambiar'}`} onClick={() => setOpen(!open)} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-3.5 py-2.5 text-left">
-      <ThemeSwatch id={cur.id} />{text(cur)}<Icon name="chevron" size={17} className={`mr-1.5 text-muted transition-transform duration-200 ${open ? '-rotate-90' : 'rotate-90'}`} />
+  const accent = useStore((s) => s.settings.accent), cur = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0], [open, setOpen] = useState(false), btn = useRef<HTMLButtonElement>(null), id = useId();
+  const close = () => { setOpen(false); btn.current?.focus({ preventScroll: true }); };
+  useEscape(open, close);
+  return <div className="overflow-hidden rounded-3xl bg-surface text-ink">
+    <button ref={btn} type="button" aria-expanded={open} aria-controls={id} aria-label={`Tema: ${cur.label}. ${open ? 'Cerrar' : 'Cambiar'}`} onClick={() => setOpen(!open)} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-3.5 py-2.5 text-left">
+      <ThemeSwatch id={cur.id} /><ThemeName a={cur} /><Icon name="chevron" size={17} className={`mr-1.5 text-muted transition-transform duration-200 ${open ? '-rotate-90' : 'rotate-90'}`} />
     </button>
-    {open && <div id={id} role="radiogroup" aria-label="Tema de la app" className="border-t border-line p-1.5">{ACCENTS.map((a) => { const on = a.id === cur.id; return <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={`${a.label}: ${a.detail}`} onClick={() => pick(a.id)}
-      className={`press flex min-h-[3.75rem] w-full items-center gap-3.5 rounded-2xl px-2 py-1.5 text-left ${on ? 'bg-paper' : 'hoverable'}`}><ThemeSwatch id={a.id} />{text(a)}{on && <Icon name="check" size={18} className="mr-2 text-gold" />}</button>; })}</div>}
+    {open && <div id={id} className="border-t border-line"><ThemeList onPick={close} /></div>}
   </div>;
 }
+
+/** Botón pequeño de arriba a la derecha: abre la lista de temas encima de la pantalla. */
+export function ThemeMenu() {
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null), btn = useRef<HTMLButtonElement>(null);
+  const close = () => { setAt(null); btn.current?.focus({ preventScroll: true }); };
+  useEscape(!!at, close);
+  // Si cambia el tamaño de la ventana, el panel dejaría de estar bajo su botón.
+  useEffect(() => { if (!at) return; const off = () => setAt(null); addEventListener('resize', off); return () => removeEventListener('resize', off); }, [at]);
+  const toggle = () => { if (at) return close(); const r = btn.current!.getBoundingClientRect(); setAt({ top: r.bottom + 6, right: Math.max(12, document.documentElement.clientWidth - r.right - 40) }); };
+  return <>
+    <button ref={btn} type="button" onClick={toggle} aria-label="Cambiar de tema" aria-haspopup="dialog" aria-expanded={!!at} className="press grid h-11 w-10 place-items-center rounded-full"><Icon name="palette" size={20} /></button>
+    {at && createPortal(<div className="fixed inset-0 z-[60]" onClick={close}>
+      <div role="dialog" aria-label="Elige tu tema" onClick={(e) => e.stopPropagation()} className="menu-in absolute w-[min(17.5rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-3xl bg-surface text-ink shadow-[var(--shadow-float)]" style={{ top: at.top, right: at.right, maxHeight: `calc(100dvh - ${at.top + 12}px - env(safe-area-inset-bottom))` }}><ThemeList onPick={close} /></div>
+    </div>, document.body)}
+  </>;
+}
+/** Tema y modo claro u oscuro, arriba a la derecha en todas las pantallas. */
+export const ThemeTools = () => <><ThemeMenu /><ThemeToggle /></>;
 /** Muestra de un tema: la vidriera con sus colores de verdad (los mismos bloques de styles.css). */
 const GLASS = ['fuego', 'cielo', 'lila', 'sol', 'hoja', 'pop', 'fuego', 'cielo'];
 const ThemeSwatch = ({ id }: { id: string }) => <span data-accent={id} aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-[50%_50%_50%_22%]" style={{ background: 'var(--deep)' }}>

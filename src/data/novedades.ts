@@ -5,7 +5,7 @@ export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
   { id: '2026-12-temas', date: '2026-12-22', items: [
-    { icon: 'sun', title: 'Elige tu tema', text: 'Nueve temas para poner Zarzu a tu gusto: Manto, Nazareno, Pergamino, Vigilia… Están en Ajustes.', to: '/perfil/ajustes' },
+    { icon: 'palette', title: 'Elige tu tema', text: 'Hay nueve para poner Zarzu a tu gusto. Toca la paleta, arriba a la derecha, en cualquier pantalla.', to: '/' },
   ] },
   { id: '2026-12-juntos', date: '2026-12-22', items: [
     { icon: 'users', title: 'La vidriera de tu grupo', text: 'Cada cosa que rezáis enciende un cristal con el color de quien reza. A ver si la completáis cada día.', to: '/grupos' },

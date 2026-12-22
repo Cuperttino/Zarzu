@@ -1,6 +1,6 @@
 import { BADGES, earned, progressOf } from '../lib/badges.ts';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemePicker, ThemeToggle } from '../components/ui.tsx';
+import { Button, Chip, Icon, Input, Link, List, Notice, Page, Row, Section, Spinner, ThemePicker } from '../components/ui.tsx';
 import { AuthError, authAvailable, config, deleteLocalSession, getSession, onAuth, recover, rest, signIn, signOut, signUp, updatePassword } from '../lib/supabase.ts';
 import { pull, saveProfile, setState, useStore, type Reminder } from '../lib/store.ts';
 import { disablePush, downloadReminders, enablePush, navigate, pushSupported, usePromise, api } from '../lib/app.ts';
@@ -28,7 +28,7 @@ export function ProfileHome() {
   const s = useSession(), name = useStore((x) => x.name), place = useStore((x) => x.place), act = useStore((x) => x.activity), favs = useStore((x) => x.favorites), mySaint = useStore((x) => x.mySaint), admin = useAdmin(s?.user.id);
   const days = useMemo(() => new Set(act.map((a) => a.day)), [act]), streak = useMemo(() => streakOf(days), [days]), won = earned(progressOf(act)).length;
   const week = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
-  return <Page wide title={name || 'Yo'} right={<ThemeToggle />}>
+  return <Page wide title={name || 'Yo'}>
     <div className="lg:grid lg:grid-cols-2 lg:gap-x-12"><div>
       <div className="feature rounded-3xl p-6">
         <div className="flex items-end justify-between gap-3"><span><CountUp value={streak} className="display tabular block text-[4rem]" /><span className="mt-1 block text-[16px] font-medium text-on-deep-2">{streak === 1 ? 'día de racha' : 'días de racha'}</span></span><Icon name="flame" fill={streak > 0} size={72} className={streak ? 'medal-in text-flame' : 'text-on-deep-2'} /></div>

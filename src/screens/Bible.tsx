@@ -81,7 +81,7 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
   if (zen) return <div className="fixed inset-0 z-40 overflow-y-auto bg-paper px-6 py-12"><button aria-label="Salir del modo lectura" className="fixed right-3 top-3 grid size-11 place-items-center rounded-full bg-surface" onClick={() => setZen(false)}><Icon name="close" /></button><div className="mx-auto max-w-[36em]"><h1 className="mb-6 text-[1.6rem] font-semibold tracking-[-.02em]">{meta?.name} {chapter}</h1>{body}{nav}</div></div>;
   return <Page title={`${meta?.name ?? ''} ${chapter}`} back={`/biblia/${code}`} right={<div className="flex">
     <button aria-label="Cambiar tamaño de letra" title={`Tamaño ${Math.round(scale * 100)} %`} className="grid size-11 place-items-center rounded-full" onClick={() => saveProfile({ settings: { ...settings, readingScale: scale >= 1.3 ? 0.9 : +(scale + 0.1).toFixed(1) } })}><Icon name="text" /></button>
-    <button className="hoverable min-h-11 rounded-full px-3 text-[14px] font-medium" onClick={() => setZen(true)}>Modo lectura</button>
+    <button className="hoverable min-h-11 rounded-full px-3 text-[14px] font-medium" aria-label="Modo lectura" onClick={() => setZen(true)}><span className="hidden sm:inline">Modo lectura</span><span className="sm:hidden">Lectura</span></button>
   </div>}>{body}{nav}{bar}</Page>;
 }
 

@@ -318,6 +318,11 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
       ok(seen.size === 9, `9 temas distintos ${nav ? 'en Navidad' : 'el resto del año'} (${seen.size})`); } }
   await theme('Olivos'); await p.reload(); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'lima', 'el tema se recuerda');
   await theme('Zarzu'); ok(!(await p.getByRole('radiogroup', { name: 'Tema de la app' }).count()), 'el desplegable de temas se cierra al elegir');
+  // Tema y modo claro/oscuro, arriba a la derecha en todas las pantallas
+  for (const r of ['/', '/biblia', '/biblia/JHN/3', '/oracion', '/oracion/rosario', '/oracion/dios-te-habla', '/descubrir', '/descubrir/misas', '/perfil', '/perfil/ajustes', '/liturgia', '/grupos', '/todo', '/adviento', '/privacidad']) { await p.goto(BASE + r); await p.getByRole('button', { name: 'Cambiar de tema' }).waitFor(); ok(await p.getByRole('button', { name: /Cambiar a modo/ }).count() === 1, `tema y modo arriba a la derecha en ${r}`); }
+  await p.goto(`${BASE}/biblia`); await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.getByRole('radio', { name: /^Manto:/ }).click(); await p.getByRole('dialog', { name: 'Elige tu tema' }).waitFor({ state: 'detached' });
+  ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'azul', 'cambiar de tema desde arriba'); await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.mouse.click(20, 600); await p.getByRole('dialog', { name: 'Elige tu tema' }).waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Cambiar de tema' }).click(); await p.getByRole('radio', { name: /^Zarzu:/ }).click();
   // Desbordamiento horizontal en móvil
   for (const r of ['/', '/biblia', '/oracion', '/descubrir', '/perfil', '/liturgia', '/descubrir/calendario', '/descubrir/noticias', '/descubrir/templos', '/descubrir/misas', '/oracion/rosario']) { await p.goto(BASE + r); await p.waitForTimeout(250); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `sin scroll horizontal en ${r} (${o})`); }
   // Sincronización con Puter entre dos dispositivos
