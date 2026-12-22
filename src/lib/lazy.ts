@@ -10,7 +10,7 @@ export function part<T>(get: () => Promise<T>): Part<T> {
   parts.push(p); return p;
 }
 /** Trae en segundo plano las partes que falten, de una en una para no estorbar a lo que se está viendo. */
-export async function preload() { for (const p of parts) if (!p.now()) await p.load().catch(() => {}); }
+export async function preload(list = parts) { for (const p of list) if (!p.now()) await p.load().catch(() => {}); }
 export function usePart<T>(p: Part<T>): { mod: T | undefined; failed: boolean } {
   const [, tick] = useState(0), [failed, setFailed] = useState(false);
   useEffect(() => { if (p.now()) return; let live = true; p.load().then(() => live && tick((n) => n + 1), () => live && setFailed(true)); return () => { live = false; }; }, [p]);

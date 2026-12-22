@@ -39,7 +39,7 @@ export function RoseWindow({ id = 'hoy', glasses, bead, centre, onCentre }: { /*
       {glasses.map((g, i) => { const b = beadCentre(i, 154, n), on = g.done && glasses[(i + 1) % n].done; return <Drop key={`b${g.id}`} id={id} x={b.x} y={b.y} r={9} on={on} fill={bead} />; })}
       {glasses.map((g, i) => { const c = petalCentre(i, 103, n), fresh = born.current.has(g.id); return <g key={g.id} role="button" tabIndex={0} aria-label={`${g.label}${g.done ? ', hecho hoy' : ''}`} className="petal" onClick={g.open} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.open(); } }}>
         <g className="petal-gel" style={{ transformOrigin: `${c.x}px ${c.y}px` }}>
-          <GlassShape id={id} i={i} d={paths[i]} on={false} />
+          {(!g.done || fresh || !known) && <GlassShape id={id} i={i} d={paths[i]} on={false} />}
           {g.done && <g className={`petal-glow ${fresh ? 'petal-new' : ''}`} style={{ animationDelay: `${fresh ? 320 : 120 + i * 70}ms` }}><GlassShape id={id} i={i} d={paths[i]} on /></g>}
           <g transform={`translate(${c.x - 15} ${c.y - 15})`} style={{ color: g.done ? 'var(--tinta)' : 'var(--on-deep)' }} className="transition-colors duration-500">{g.icon}</g>
         </g>

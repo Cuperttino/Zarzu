@@ -2,7 +2,7 @@
 // y luces de color moviéndose por detrás. En Safari una web no puede deformar lo que hay detrás de un cristal, así que se imita con
 // el canto claro (donde un vidrio grueso dobla la luz). Lo que se mueve son dos capas aparte que solo giran o se desplazan: el
 // rosetón no se redibuja, así que en el iPhone va fluido, y fuera de la pantalla se para.
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 /** Piezas comunes. `colors`: color de cada cristal, o null si está apagado (vidrio sin teñir). */
 export const GlassDefs = ({ id, colors, paths }: { id: string; colors: (string | null)[]; paths: string[] }) => <defs>
@@ -13,13 +13,13 @@ export const GlassDefs = ({ id, colors, paths }: { id: string; colors: (string |
   {paths.map((d, i) => <clipPath key={i} id={`${id}-p${i}`}><path d={d} /></clipPath>)}
 </defs>;
 /** Canto del vidrio: trazos cada vez más finos, uno sobre otro, que hacen de degradado sin usar filtros (en Safari son lentos y borrosos). */
-const LENS = [18, 15.2, 12.6, 10.2, 8, 6, 4.2, 2.6];
+const LENS = [17.4, 13, 9.2, 5.8, 3];
 /** Un cristal: cuerpo teñido, canto claro que se pierde hacia dentro y borde con brillo. */
 export const GlassShape = ({ id, i, d, on }: { id: string; i: number; d: string; on: boolean }) => <>
   {!on && <path d={d} transform="translate(0 3.5)" fill="#000" fillOpacity=".13" />}
   <path d={d} className="glass" fill={on ? `url(#${id}-c${i})` : '#fff'} fillOpacity={on ? 1 : .07} />
   <path d={d} fill={`url(#${id}-sheen)`} opacity={on ? .8 : .28} />
-  <g clipPath={`url(#${id}-p${i})`} fill="none" stroke="#fff" opacity={on ? 1 : .4}>{LENS.map((w) => <path key={w} d={d} strokeWidth={w} strokeOpacity=".05" />)}</g>
+  <g clipPath={`url(#${id}-p${i})`} fill="none" stroke="#fff" opacity={on ? 1 : .4}>{LENS.map((w) => <path key={w} d={d} strokeWidth={w} strokeOpacity=".078" />)}</g>
   <path d={d} fill="none" stroke={`url(#${id}-rim)`} strokeWidth="1.7" opacity={on ? 1 : .55} />
 </>;
 /** Gota de cristal del borde. */
@@ -33,7 +33,8 @@ function useLive() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current; if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => el.classList.toggle('is-live', e.isIntersecting)); io.observe(el); return () => io.disconnect();
+    const io = new IntersectionObserver(([e]) => el.classList.toggle('is-live', e.isIntersecting));
+    const t = setTimeout(() => io.observe(el), 500); return () => { clearTimeout(t); io.disconnect(); }; // las luces echan a andar cuando la página ya ha terminado de entrar
   }, []);
   return box;
 }
@@ -44,6 +45,10 @@ export function GlassAura({ colors, light }: { colors: string[]; /** De 0 a 1. *
 }
 /** Luz que recorre los bordes, cristal a cristal. */
 export function GlassLight({ paths }: { paths: { d: string; on: boolean }[] }) {
+  const [on, setOn] = useState(false); useEffect(() => { const t = setTimeout(() => setOn(true), 480); return () => clearTimeout(t); }, []);
+  return on ? <Light paths={paths} /> : null;
+}
+function Light({ paths }: { paths: { d: string; on: boolean }[] }) {
   const box = useLive(), key = paths.map((p) => +p.on).join('') + paths.length;
   const mask = useMemo(() => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" fill="none" stroke="#000">${paths.map((p) => `<path d="${p.d}" stroke-width="5" stroke-opacity="${p.on ? .28 : .08}"/><path d="${p.d}" stroke-width="1.8" stroke-opacity="${p.on ? 1 : .4}"/>`).join('')}</svg>`)}")`, [key]); // eslint-disable-line
   return <div ref={box} aria-hidden="true" className="glass-fx" style={{ WebkitMaskImage: mask, maskImage: mask }}><i /></div>;

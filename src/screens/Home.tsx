@@ -9,7 +9,7 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
-import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useFirst, useTitle, Wordmark } from '../components/ui.tsx';
+import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
 import { dailyVerse, getState, logActivity, saveProfile, setState, useStore } from '../lib/store.ts';
@@ -75,10 +75,9 @@ export function Home() {
   const done = rows[0].done, lights = rows.filter((r) => r.done).length, only = lights === 1 && rows.some((r) => r.id === 'entrar');
   const lightsText = lights === 0 ? 'Cada vez que rezas hoy, se enciende un cristal.' : only ? 'Un cristal por entrar hoy. Reza y enciende los demás.' : lights === glasses.length ? 'Tu vidriera de hoy está entera. Gracias a Dios.' : `${lights} de ${glasses.length} cristales encendidos.`;
 
-  const enter = useFirst();
 
   useTitle('');
-  return <main className={`${intro ? 'intro' : 'calm'} ${enter ? 'entra' : ''}`}>
+  return <main className={intro ? 'intro' : 'calm'}>
     <section aria-label="Hoy" className="hero relative overflow-hidden rounded-b-[2.25rem] bg-deep pb-8 text-on-deep md:pb-14"><div className="mx-auto w-full max-w-2xl px-5 md:px-8 lg:max-w-6xl lg:px-12">
       <header className="safe-t flex min-h-14 items-center justify-between">
         <Wordmark tone="deep" className="md:invisible" />
@@ -111,7 +110,7 @@ export function Home() {
         <Section title="Para rezar hoy"><div className="list -mt-1">{rows.filter((r) => r.id !== 'dia' && r.id !== 'entrar').map((r) => <Link key={r.id} to={r.to!} className="row press flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
           <span className="niche !size-12" style={{ background: r.color }}><Icon name={r.icon} size={24} /></span>
           <span className="min-w-0 flex-1"><b className="block text-[16.5px] font-semibold leading-tight tracking-[-.01em]">{r.title}</b><span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{r.detail}</span></span>
-          {r.done ? <span className="done-in grid size-7 place-items-center rounded-full bg-ok text-paper"><Icon name="check" size={14} /><span className="sr-only">Hecho</span></span> : <Icon name="chevron" size={15} className="text-muted" />}
+          {r.done ? <span className="grid size-7 place-items-center rounded-full bg-ok text-paper"><Icon name="check" size={14} /><span className="sr-only">Hecho</span></span> : <Icon name="chevron" size={15} className="text-muted" />}
         </Link>)}</div></Section>
         <AdventCard />
         <BelenBanner />

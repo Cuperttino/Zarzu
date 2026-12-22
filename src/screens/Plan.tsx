@@ -8,7 +8,7 @@ import { getState, setState, useStore, type ReadingPlan } from '../lib/store.ts'
 import { longDate, today } from '../lib/dates.ts';
 const withYear = (d: string) => `${longDate(d)} de ${d.slice(0, 4)}`;
 
-const useChapters = () => { const idx = usePromise(loadIndex, []); return useMemo(() => (idx.data ? chapters(idx.data.books) : null), [idx.data]); };
+const useChapters = () => { const idx = usePromise(loadIndex, [], 'biblia.indice'); return useMemo(() => (idx.data ? chapters(idx.data.books) : null), [idx.data]); };
 
 export function markRead(keys: string[], on = true) {
   const p = getState().plan; if (!p) return;

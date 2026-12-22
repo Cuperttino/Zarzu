@@ -53,9 +53,8 @@ export function useFirst(key = typeof location === 'undefined' ? '' : location.p
 }
 export function Page({ title, back, right, children, subtitle, wide = false }: { title: string; back?: string; right?: ReactNode; subtitle?: string; children: ReactNode; wide?: boolean }) {
   useTitle(title);
-  const enter = useFirst();
   const w = `mx-auto w-full max-w-2xl ${wide ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`;
-  return <main className={enter ? 'entra' : ''}>
+  return <main>
     <header className="band-bar safe-t sticky top-0 z-20 md:top-16">
       <div className={`${w} relative flex min-h-12 items-center justify-between gap-1 px-3 pb-1 md:px-6 lg:px-10`}>
         {back ? <button aria-label="Volver" className="press grid size-11 place-items-center rounded-full bg-[color-mix(in_srgb,var(--on-band)_10%,transparent)]" onClick={() => goBack(back)}><Icon name="back" size={20} /></button> : <Wordmark className="px-2 md:invisible" />}
@@ -182,11 +181,13 @@ export function ThemeMenu() {
   useEscape(!!at, close);
   useEffect(() => {
     if (!at) return;
+    // La barra de la que cuelga pasa por encima del resto mientras esté abierta (con un atributo y no con :has(), que frena cada cambio de página).
+    const bar = btn.current?.closest<HTMLElement>('.hero, .band-bar'); bar?.setAttribute('data-menu', '');
     // Un toque fuera la cierra y no hace nada más. Deslizar no cuenta como toque: el móvil manda «pointercancel», no «pointerup».
     const up = (e: PointerEvent) => { if (box.current?.contains(e.target as Node)) return; const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 350); setAt(null); };
     const width = innerWidth, off = () => { if (innerWidth !== width) setAt(null); };
     document.addEventListener('pointerup', up); addEventListener('resize', off);
-    return () => { document.removeEventListener('pointerup', up); removeEventListener('resize', off); };
+    return () => { bar?.removeAttribute('data-menu'); document.removeEventListener('pointerup', up); removeEventListener('resize', off); };
   }, [at]);
   const toggle = () => {
     if (at) return close();

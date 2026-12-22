@@ -67,7 +67,7 @@ async function ctx(browser, opts = {}) {
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(); global.B = browser;
   // Las insignias nuevas se celebran con un diálogo: se comprueba la primera y luego se cierran solas.
   let badgeShots = 0;
   const badges = async (pg) => {
@@ -154,7 +154,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await p.goto(`${BASE}/descubrir/templos`); await p.getByRole('button', { name: 'Usar mi ubicación' }).first().click(); await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor();
   ok(!(await p.getByText(/Santuario de prueba|Ermita de prueba|Parroquia de la Encarnación/).count()), 'templos: solo los de misas.org');
   await p.waitForTimeout(700); await shot('12-templos');
-  await p.goto(`${BASE}/descubrir/misas`); await p.getByRole('button', { name: 'Activar el radar' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
+  await p.goto(`${BASE}/descubrir/misas`); await p.getByRole('button', { name: 'Activar el radar' }).waitFor(); await p.evaluate(() => { window.__m = document.querySelector('main'); }); await p.waitForTimeout(1500); ok(await p.evaluate(() => window.__m === document.querySelector('main')), 'la pantalla no se monta otra vez sola al poco de abrirla');
+  await p.getByRole('button', { name: 'Activar el radar' }).click(); await p.getByRole('heading', { name: 'Próximas misas' }).waitFor();
   await p.getByText('Iglesia de la Victoria (misas.org)').first().waitFor(); ok(await p.getByText('Horario de misas.org').count() > 0, 'horarios de misas.org en el radar'); await p.getByText('Sin misa hoy ni mañana').waitFor(); ok(!(await p.getByText(/Santuario de prueba|Ermita de prueba|Parroquia de la Encarnación|Con horario por revisar|Sin horario todavía/).count()), 'radar: solo misas.org');
   await p.waitForTimeout(700); await shot('19-radar'); await p.screenshot({ path: '.e2e/shots/19c-radar-entero.png', fullPage: true });
   await p.getByRole('button', { name: /Iglesia de la Victoria \(misas.org\), a/ }).first().click(); await p.getByRole('button', { name: 'Ver en misas.org' }).waitFor(); await p.getByRole('article').getByText('Mañana', { exact: true }).waitFor();
@@ -380,4 +381,6 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
   await browser.close();
   console.log(fails.length ? `\nFALLOS: ${fails.length}` : '\nTODO OK');
   process.exit(fails.length ? 1 : 0);
-})().catch((e) => { console.error('ERROR', e.message.slice(0, 800)); process.exit(2); });
+})().catch(async (e) => { console.error('ERROR', e.message.slice(0, 800)); // al fallar, se guarda lo que se veía
+  let n = 0; for (const c of global.B?.contexts() ?? []) for (const pg of c.pages()) { console.error('en', pg.url()); await pg.screenshot({ path: `.e2e/shots/error-${n++}.png` }).catch(() => {}); }
+  process.exit(2); });

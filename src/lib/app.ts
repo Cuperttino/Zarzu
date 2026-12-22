@@ -1,6 +1,6 @@
 /** Enrutado, peticiones a la API con respaldo, recordatorios, compartir imagen y utilidades. */
 import { reduced } from './motion.ts';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { config } from './supabase.ts';
 import { getState, saveProfile, type Reminder } from './store.ts';
@@ -128,11 +128,11 @@ export function useCached<T>(key: string | null, path: string | null): Loaded<T>
   const read = () => { if (!key) return null; try { return JSON.parse(localStorage.getItem(`zarzu.c.${key}`) ?? 'null') as { at: number; v: T } | null; } catch { return null; } };
   const [nonce, setNonce] = useState(0);
   const [st, setSt] = useState<{ data: T | null; error: string | null; loading: boolean; stale: boolean; savedAt: number | null }>(() => { const c = read(); return { data: c?.v ?? null, error: null, loading: true, stale: false, savedAt: c?.at ?? null }; });
+  const same = useRef(true); // al abrir la pantalla ya está leída: no hace falta leerla y pintarla dos veces
   useEffect(() => {
-    if (!path) { setSt((s) => ({ ...s, loading: false })); return; }
+    if (!path) { same.current = false; setSt((s) => (s.loading ? { ...s, loading: false } : s)); return; }
     let live = true;
-    const c = read();
-    setSt({ data: c?.v ?? null, error: null, loading: true, stale: false, savedAt: c?.at ?? null });
+    if (same.current) same.current = false; else { const c = read(); setSt({ data: c?.v ?? null, error: null, loading: true, stale: false, savedAt: c?.at ?? null }); }
     api<T>(path).then((v) => {
       if (!live) return;
       store(`zarzu.c.${key}`, JSON.stringify({ at: Date.now(), v }));
@@ -147,11 +147,13 @@ export function useCached<T>(key: string | null, path: string | null): Loaded<T>
  * sin pasar por el estado de carga (evita el parpadeo al volver a Inicio).
  */
 const memo = new Map<string, unknown>();
+/** Deja un dato listo en memoria antes de que se abra la pantalla que lo usa. */
+export const prime = <T,>(key: string, fn: () => Promise<T>) => (memo.has(key) ? Promise.resolve() : fn().then((v) => { memo.set(key, v); }, () => {}));
 export function usePromise<T>(fn: () => Promise<T>, deps: unknown[], key?: string) {
   const hit = key !== undefined && memo.has(key);
   const [st, setSt] = useState<{ data: T | null; error: string | null; loading: boolean }>(() => hit ? { data: memo.get(key!) as T, error: null, loading: false } : { data: null, error: null, loading: true });
   useEffect(() => {
-    if (key !== undefined && memo.has(key)) { setSt({ data: memo.get(key) as T, error: null, loading: false }); return; }
+    if (key !== undefined && memo.has(key)) { const data = memo.get(key) as T; setSt((s) => (s.data === data && !s.loading ? s : { data, error: null, loading: false })); return; }
     let live = true; setSt((s) => ({ ...s, loading: true, error: null }));
     fn().then((data) => { if (key !== undefined) memo.set(key, data); if (live) setSt({ data, error: null, loading: false }); }).catch((e: Error) => live && setSt({ data: null, error: e.message, loading: false }));
     return () => { live = false; };

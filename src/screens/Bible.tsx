@@ -46,7 +46,7 @@ export function BibleHome() {
 const NT = new Set('MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' '));
 
 export function BibleBook({ code }: { code: string }) {
-  const idx = usePromise(loadIndex, []), b = idx.data?.books.find((x) => x.code === code);
+  const idx = usePromise(loadIndex, [], 'biblia.indice'), b = idx.data?.books.find((x) => x.code === code);
   if (idx.data && !b) return <Page title="Libro no encontrado" back="/biblia"><Notice>Ese libro no existe.</Notice></Page>;
   return <Page wide title={b?.name ?? ''} back="/biblia" subtitle={b ? `${b.chapters} ${b.chapters === 1 ? 'capítulo' : 'capítulos'}` : ''}>
     <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">{Array.from({ length: b?.chapters ?? 0 }, (_, i) => i + 1).map((c) => <Link key={c} to={`/biblia/${code}/${c}`} className="press cell-in tabular grid aspect-square place-items-center rounded-[1.15rem] bg-surface text-[1.15rem] font-semibold transition-colors hover:bg-area hover:text-tinta" style={{ animationDelay: `${Math.min(c, 40) * 12}ms` }}>{c}</Link>)}</div>
@@ -54,7 +54,7 @@ export function BibleBook({ code }: { code: string }) {
 }
 
 export function BibleReader({ code, chapter, verse }: { code: string; chapter: number; verse?: number }) {
-  const idx = usePromise(loadIndex, []), book = usePromise(() => loadBook(code), [code]);
+  const idx = usePromise(loadIndex, [], 'biblia.indice'), book = usePromise(() => loadBook(code), [code]);
   const meta = idx.data?.books.find((b) => b.code === code), vs = book.data?.chapters[String(chapter)];
   const [zen, setZen] = useState(false), [sel, setSel] = useState<number | null>(verse ?? null), scale = useStore((s) => s.settings.readingScale), settings = useStore((s) => s.settings);
   const target = useRef<HTMLElement | null>(null);
@@ -86,7 +86,7 @@ export function BibleReader({ code, chapter, verse }: { code: string; chapter: n
 }
 
 export function BibleSearch({ initial }: { initial: string }) {
-  const idx = usePromise(loadIndex, []), [q, setQ] = useState(initial), [t, setT] = useState<'' | 'AT' | 'NT'>(''), [bookF, setBookF] = useState('');
+  const idx = usePromise(loadIndex, [], 'biblia.indice'), [q, setQ] = useState(initial), [t, setT] = useState<'' | 'AT' | 'NT'>(''), [bookF, setBookF] = useState('');
   const [res, setRes] = useState<{ hits: SearchHit[]; total: number; q: string } | null>(null), [pct, setPct] = useState<number | null>(null);
   const run = async (text = q) => {
     const s = text.trim(); if (!s || !idx.data) return;

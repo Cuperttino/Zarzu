@@ -136,7 +136,8 @@ button { cursor: pointer; }
 .glass-aura > i { position: absolute; inset: -12%; animation: aura 26s linear infinite; background: radial-gradient(36% 34% at 28% 30%, var(--a), transparent 72%), radial-gradient(34% 36% at 74% 70%, var(--b), transparent 72%); opacity: .74; }
 .glass-aura > i + i { animation-duration: 38s; animation-direction: reverse; background: radial-gradient(32% 34% at 72% 26%, var(--c), transparent 72%), radial-gradient(34% 32% at 26% 74%, var(--d), transparent 72%); }
 @keyframes aura { to { transform: rotate(360deg); } }
-.glass-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.glass-fx { position: absolute; inset: 0; animation: glass-on .6s ease backwards; overflow: hidden; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+@keyframes glass-on { from { opacity: 0; } }
 .glass-fx > i { position: absolute; inset: -22%; background: conic-gradient(from 0deg, transparent 0 4%, rgb(255 255 255 / .95) 13%, transparent 24% 52%, rgb(255 255 255 / .8) 63%, transparent 74%); animation: aura 9s linear infinite; }
 .glass-aura > i, .glass-fx > i { animation-play-state: paused; }
 .glass-aura.is-live > i, .glass-fx.is-live > i { animation-play-state: running; }
@@ -191,12 +192,6 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
 .tab-pop { display: inline-block; animation: tab-pop .32s var(--ease-spring); }
 @keyframes tab-pop { from { transform: scale(.8); } }
 
-/* Llegar por primera vez a una pantalla (no al volver a ella): el rosetón de la banda se asienta y el título sube un poco. Los bloques los mueve
-   transition.ts. Siempre piezas sueltas, nunca la pantalla entera, y nada arranca invisible: ver las reglas allí. */
-.entra .band-rose { animation: rose-in 1s var(--ease-out) backwards; }
-@keyframes rose-in { from { transform: rotate(-42deg) scale(.9); } }
-.entra .done-in { animation: done-in .5s .25s var(--ease-spring) backwards; }
-@keyframes done-in { from { transform: scale(.55); } }
 /* Desplegables: el contenido baja al abrirse. */
 .open-in, details[open] > :not(summary) { animation: open-in .26s var(--ease-out); }
 @keyframes open-in { from { opacity: .35; transform: translateY(-7px); } }
@@ -212,8 +207,8 @@ html[data-nav="theme"]::view-transition-old(root), html[data-nav="theme"]::view-
   @keyframes mini-title { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 /* Con la lista de temas abierta, la barra de la que cuelga queda por encima del resto y la cabecera de Hoy no la recorta. */
-.band-bar:has(.theme-menu), .hero:has(.theme-menu) { z-index: 25; }
-.hero:has(.theme-menu) { overflow: visible; overflow-x: clip; }
+.band-bar[data-menu], .hero[data-menu] { z-index: 25; }
+.hero[data-menu] { overflow: visible; overflow-x: clip; }
 .menu-in { transform-origin: top right; animation: menu-in .18s var(--ease-out); }
 @keyframes menu-in { from { opacity: 0; transform: scale(.94); } }
 .theme-spin { display: grid; animation: theme-spin .4s var(--ease-out); }

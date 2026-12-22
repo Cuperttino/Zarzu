@@ -1,7 +1,8 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Button, Icon, Link, Spinner, useFirst, useTitle, Wordmark, type Area } from './components/ui.tsx';
-import { markUpdateReady, navigate, setPrepare, usePath } from './lib/app.ts';
+import { Button, Icon, Link, Spinner, useTitle, Wordmark, type Area } from './components/ui.tsx';
+import { markUpdateReady, navigate, prime, setPrepare, usePath } from './lib/app.ts';
 import { enterScreen } from './lib/transition.ts';
 import { configReady, consumeAuthRedirect } from './lib/supabase.ts';
 import { initSync, paintStatusBar, pull } from './lib/store.ts';
@@ -10,7 +11,7 @@ import { NarratorBar } from './components/Narrator.tsx';
 import { Home, Onboarding } from './screens/Home.tsx';
 import { WelcomeLayer } from './components/Welcome.tsx';
 import { BadgeCelebration } from './screens/Badges.tsx';
-import { refreshOffline } from './lib/bible.ts';
+import { loadIndex, refreshOffline } from './lib/bible.ts';
 import { part, preload, usePart, type Part } from './lib/lazy.ts';
 import './lib/groups.ts';
 
@@ -118,7 +119,8 @@ function Router({ path }: { path: string }): ReactNode {
   const v = match(path);
   if (v === null) return <Home />;
   if (!v) return <Message kicker="Error 404" title="Esta página no existe"><Button onClick={() => navigate('/')}>Volver al inicio</Button></Message>;
-  return v.part.now() ? v.el() : <Loading key={path} v={v} />;
+  // Siempre por <Loading>, esté o no la parte: si se alternase con la pantalla directa, al repintar la app se montaría otra vez y se perdería lo que estuvieras haciendo.
+  return <Loading v={v} />;
 }
 
 /** Red de seguridad: si una pantalla falla, se avisa y se puede seguir; antes la app entera se quedaba en blanco. */
@@ -145,10 +147,24 @@ const TABS: { to: string; icon: string; label: string; area: Area; match: (s: st
 let booted = false;
 function Screen({ path, children }: { path: string; children: ReactNode }) {
   const [first] = useState(() => !booted);
-  const box = useRef<HTMLDivElement>(null), fresh = useFirst(path);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => { booted = true; }, [path]);
-  useLayoutEffect(() => { if (box.current) enterScreen(box.current, fresh); }, []); // eslint-disable-line
+  useLayoutEffect(() => { if (box.current) enterScreen(box.current); }, []); // eslint-disable-line
   return <div ref={box} className={`nav-anim min-w-0 ${first ? '' : 'calm'}`}>{children}</div>;
+}
+
+const TAB_PATHS = ['/oracion', '/biblia', '/descubrir', '/perfil', '/todo'], TAB_PARTS = [S.prayer, S.bible, S.discover, S.profile, S.todo];
+/** Ensayo de las pestañas: nada más abrir la app, y solo cuando el móvil está libre, se monta cada una una vez fuera de la página
+ *  (no se ve, no ejecuta efectos y no cuenta como visita) y se tira. Así, al entrar de verdad, ya no hay que preparar nada y no da tirones. */
+function Warm() {
+  const [i, setI] = useState(-1), [box] = useState(() => document.createElement('div'));
+  useEffect(() => {
+    // Primero, lo de la barra de abajo (se puede tocar enseguida); después, el resto.
+    const t = setTimeout(async () => { for (const f of ['16px Unbounded', '16px Onest', '16px Literata', 'italic 16px Literata']) void document.fonts?.load(f).catch(() => {}); await preload(TAB_PARTS); setI(0); void prime('biblia.indice', loadIndex); await new Promise((r) => setTimeout(r, 2500)); await preload(); void refreshOffline(); }, 350); return () => clearTimeout(t);
+  }, []);
+  useEffect(() => { if (i < 0 || i >= TAB_PATHS.length) return; const t = setTimeout(() => setI(i + 1), 450); return () => clearTimeout(t); }, [i]);
+  const to = TAB_PATHS[i]; if (!to) return null;
+  const v = match(to); return v?.part.now() ? createPortal(<Activity key={to} mode="hidden">{v.el()}</Activity>, box) : null;
 }
 
 function App() {
@@ -171,7 +187,6 @@ function App() {
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
       }).catch(() => {});
     }
-    const t = setTimeout(() => void preload().then(refreshOffline), 1200); return () => clearTimeout(t);
   }, []);
   const seg = path.split('?')[0].split('/')[1] ?? '';
   const active = TABS.findIndex((t) => t.match(seg)), todo = seg === 'todo';
@@ -200,6 +215,7 @@ function App() {
       {__PREVIEW__ && <p className="border-b border-line px-4 py-2 text-center text-xs leading-snug text-muted">Vista previa sin servidor. Lecturas, noticias y cuentas se activan al publicar la app.</p>}
       <Safe><Router path={path} /></Safe>
     </Screen>
+    <Safe quiet><Warm /></Safe>
     <Safe quiet><NarratorBar /></Safe>
     <Onboarding />
     <Safe quiet><BadgeCelebration /><WelcomeLayer /></Safe>
