@@ -29,9 +29,12 @@ export const endOf = (g: Go) => g.x ?? g.s + DURA;
 export const fielOf = (mas: Mas, id: string) => obj<Fiel>(mas[`st:${id}`]);
 export const daysOf = (mas: Mas) => Object.keys(mas).filter((k) => k.startsWith('go:')).map((k) => k.slice(3)).sort().reverse();
 export const hereOf = (mas: Mas, day: string): Record<string, string> => Object.fromEntries(Object.entries(mas).filter(([k]) => k.startsWith(`a:${day}:`)).map(([k, v]) => [k.slice(day.length + 3), v]));
+/** Días en los que se ha pedido una hora concreta en vez de la sorpresa: [hora, minutos] de España. */
+const FIJAS: Record<string, [number, number]> = { '2026-12-28': [12, 30] };
+export const fija = (day: string) => (FIJAS[day] ? madridMs(day, FIJAS[day][0]) + FIJAS[day][1] * 60000 : 0);
 /** ¿Toca empezar ya? Si el despertador llega tarde, empieza al llegar; a partir de las 19:00 cuenta como si hubiera sido a en punto. */
 export function due(mas: Mas, day: string, now: number): number {
-  const at = Number(mas[`at:${day}`] ?? 0), end = madridMs(day, HASTA);
+  const at = fija(day) || Number(mas[`at:${day}`] ?? 0), end = madridMs(day, HASTA);
   return !at || mas[`go:${day}`] || now < at || now >= end ? 0 : Math.min(now, end - DURA);
 }
 /** Se espera a quien ha rezado con el grupo en la última semana: así alguien que ya no entra no deja a los demás sin sobre dorado. */

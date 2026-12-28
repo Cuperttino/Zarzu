@@ -661,6 +661,10 @@ test('hora zarzu: siempre cabe entera entre las 11:00 y las 20:00, también en l
   const d = '2027-01-14', at = madridMs(d, 15), mas = { [`at:${d}`]: String(at) };
   assert.equal(due(mas, d, at - 1), 0); assert.equal(due(mas, d, at + 5000), at + 5000); assert.equal(due(mas, d, madridMs(d, 19) + 9e5), madridMs(d, 19)); assert.equal(due(mas, d, madridMs(d, 20)), 0); assert.equal(due({ ...mas, [`go:${d}`]: '{}' }, d, at + 1), 0);
 });
+test('hora zarzu: un día con hora pedida no espera a la sorpresa', () => {
+  const d = '2026-12-28', t = Date.parse('2026-12-28T11:30:00Z'), mas = { [`at:${d}`]: String(madridMs(d, 18)) };
+  assert.equal(due(mas, d, t - 1), 0); assert.equal(due(mas, d, t + 9000), t + 9000); assert.equal(due({ ...mas, [`go:${d}`]: '{}' }, d, t + 9000), 0, 'si ya ha sido, no se repite'); assert.equal(due({ 'at:2026-12-29': String(madridMs('2026-12-29', 18)) }, '2026-12-29', Date.parse('2026-12-29T11:31:00Z')), 0, 'mañana, sorpresa otra vez');
+});
 test('hora zarzu: racha de asistencias, fases de la aureola y aviso para cada uno', () => {
   let s = attend(null, '2027-01-10', null, null); assert.deepEqual([s.s, s.n], [1, 1]);
   s = attend(s, '2027-01-11', '2027-01-10', null); s = attend(s, '2027-01-11', '2027-01-10', null); assert.deepEqual([s.s, s.n], [2, 2]);

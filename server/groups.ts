@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, clientIp, env, fetchWithTimeout, json } from './http.js';
 import { generateVapid, sendPush, type PushSub, type Vapid } from './push.js';
-import { DURA, HASTA, attend, aviso, due, endOf, expected, fielOf, goOf, golden, madridMs, mergeRacha, pick, rachaNow, readRacha, stale, view, type Go, type Mas, type Racha } from './hora.js';
+import { DURA, HASTA, attend, aviso, due, endOf, expected, fielOf, fija, goOf, golden, madridMs, mergeRacha, pick, rachaNow, readRacha, stale, view, type Go, type Mas, type Racha } from './hora.js';
 
 // ---------- almacenamiento ----------
 interface Store {
@@ -265,7 +265,7 @@ export async function horaTick(req: Request): Promise<Response> {
   const now = Date.now(), today = madridDay(); let started = 0;
   if (now >= madridMs(today, HASTA)) return json({ ok: true, started });
   const all = Object.entries(await db().hgetall(K.horas())).map(([c, v]) => ({ c, ...(JSON.parse(v) as { v: string; d: string; at: number; go: number }) }));
-  const todo = all.filter((x) => Date.parse(today) - Date.parse(x.v) <= 14 * 86400000 && (x.d !== today || (x.at && x.at <= now && !x.go)));
+  const at = fija(today), todo = all.filter((x) => Date.parse(today) - Date.parse(x.v) <= 14 * 86400000 && (x.d !== today || (!x.go && (at || x.at) && (at || x.at) <= now)));
   await Promise.all(todo.map(async ({ c }) => {
     const [raw, mem, mas] = await Promise.all([db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.mas(c))]);
     if (!raw || !Object.keys(mem).length) { await db().hdel(K.horas(), c); return; }
