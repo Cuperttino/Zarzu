@@ -7,7 +7,7 @@ import { SobreIcon } from '../components/HoraCards.tsx';
 import { SobreDialog } from '../components/SobreDialog.tsx';
 import { Button, Icon, Link, Notice, Page, Section, Spinner, Tile } from '../components/ui.tsx';
 import { CuentaAtras, Vela } from '../components/Vela.tsx';
-import { COLECCIONES, cromo } from '../data/cromos.ts';
+import { COLECCIONES, CROMOS, cromo } from '../data/cromos.ts';
 import { tengo, TOTAL } from '../lib/album.ts';
 import { navigate, repaint } from '../lib/app.ts';
 import { avatarOf, cheerPushOn, enableCheerPush, groupDo, groupsStatus, onCheerPush, type GState } from '../lib/groups.ts';
@@ -91,6 +91,7 @@ function Prueba({ g, st, onState }: { g: GroupRef; st: GState; onState: (d: GSta
       <B onClick={() => go('sorpresa', 'Cierra Zarzu ya. En menos de un minuto te llegará el aviso.')}><Icon name="bell" size={18} />Que salte sola en menos de un minuto</B>
       <B disabled={!live} onClick={() => go('todos', 'Han llegado los demás.')}><Icon name="users" size={18} />Que lleguen los demás (sobre dorado)</B>
       <B disabled={!live} onClick={() => go('acabar', 'Ha terminado.')}><Icon name="close" size={18} />Terminarla</B>
+      <B onClick={() => navigate('/perfil/album?todos=1')}><Icon name="image" size={18} />Desbloquear los 60 cromos para verlos</B>
     </div>
     <p className="mb-2 mt-4 text-[14px] font-medium text-muted">Ver mi aureola con estas seguidas</p>
     <div className="flex gap-2">{METAS.map((n) => <Button key={n} kind="ghost" className="flex-1 !px-0" onClick={() => go('fase', `Tu aureola, con ${n} ${n === 1 ? 'Hora Zarzu' : 'seguidas'}.`, { n })}>{n}</Button>)}</div>
@@ -103,13 +104,16 @@ export function AlbumLink({ className = 'mt-9' }: { className?: string }) {
   const album = useStore((s) => s.album), n = tengo(album).size;
   return <Link to="/perfil/album" className={`press tile flex items-center gap-4 rounded-3xl p-4 ${className}`}><span className="niche !size-14"><Icon name="saint" size={28} /></span><span className="min-w-0 flex-1"><b className="block text-[16.5px] font-semibold">Álbum de santos</b><span className="mt-0.5 block text-[13.5px] text-muted">{n >= TOTAL ? 'Completo: los tienes todos' : n ? `Tienes ${n} de ${TOTAL}` : 'Se llena con los sobres de la Hora Zarzu'}</span></span><Icon name="chevron" size={16} className="text-muted/70" /></Link>;
 }
+/** En la rama de prueba se pueden enseñar todos los cromos. Solo se ven: tu álbum no cambia. */
+let verTodos = false;
 export function AlbumScreen() {
-  const album = useStore((s) => s.album), grupos = useStore((s) => s.grupos), have = tengo(album), full = have.size >= TOTAL, [see, setSee] = useState<string | null>(null), [open, setOpen] = useState<Sobre | null>(null), sobres = misSobres();
+  const [todos, setTodos] = useState(() => !!config().prueba && (verTodos ||= location.search.includes('todos=1'))), album = useStore((s) => s.album), grupos = useStore((s) => s.grupos), have = todos ? new Set(CROMOS.map((c) => c.id)) : tengo(album), full = have.size >= TOTAL, [see, setSee] = useState<string | null>(null), [open, setOpen] = useState<Sobre | null>(null), sobres = misSobres();
   return <Page wide title="Álbum de santos" back="/perfil" subtitle={`${have.size} de ${TOTAL} cromos`}>
     <div className="h-3 overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-pop transition-[width] duration-700" style={{ width: `${(have.size / TOTAL) * 100}%` }} /></div>
     {sobres.length > 0 && <button onClick={() => setOpen(sobres[0])} className="hora-viva press mt-4 flex w-full items-center gap-4 rounded-3xl p-4 text-left text-tinta"><SobreIcon gold={sobres[0].gold} size={60} /><b className="flex-1 text-[16.5px] font-bold">{sobres.length > 1 ? `Abre tus ${sobres.length} sobres` : sobres[0].gold ? 'Abre tu sobre dorado' : 'Abre tu sobre'}</b><Icon name="chevron" size={18} /></button>}
     {!have.size && !sobres.length && <p className="mt-4 rounded-3xl bg-surface p-5 text-[15px] leading-relaxed">Está por estrenar. Cada vez que llegas a la Hora Zarzu de tu grupo, abres un sobre con un santo distinto. {grupos.length ? '' : <Link to="/grupos" className="font-semibold text-gold underline underline-offset-4">Entra en un grupo para empezar</Link>}</p>}
-    {full && <p className="mt-4 rounded-3xl bg-pop-soft p-5 text-[15.5px] font-semibold leading-snug">¡Álbum completo! Tienes los {TOTAL} santos.</p>}
+    {config().prueba && <Button kind="ghost" className="mt-4 w-full !border-2 !border-dashed !border-line" onClick={() => { verTodos = !todos; setTodos(verTodos); }}><Icon name={todos ? 'close' : 'image'} size={18} />{todos ? 'Volver a mi álbum' : 'Prueba: desbloquear los 60 cromos'}</Button>}
+    {full && !todos && <p className="mt-4 rounded-3xl bg-pop-soft p-5 text-[15.5px] font-semibold leading-snug">¡Álbum completo! Tienes los {TOTAL} santos.</p>}
     {COLECCIONES.map((c) => { const n = c.cards.filter((x) => have.has(x.id)).length, done = n === c.cards.length; return <Section key={c.id} title={c.title} action={<span className={`text-[14px] font-semibold tabular ${done ? 'text-ok' : 'text-muted'}`}>{done ? 'Completa' : `${n} de ${c.cards.length}`}</span>}>
       <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-6">{c.cards.map((x) => <li key={x.id}><CromoMini id={x.id} got={have.has(x.id)} onClick={() => setSee(x.id)} /></li>)}</ul></Section>; })}
     {see && <CromoDialog id={see} onClose={() => setSee(null)} />}

@@ -24,16 +24,19 @@ export function abrir(s: Sobre): string | null {
 const IK = 'zarzu.cromos.img', going = new Map<string, Promise<string | null>>();
 const saved = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(IK) ?? '{}'); } catch { return {}; } };
 export const fotoGuardada = (id: string) => saved()[id] ?? null;
+/** De cuatro en cuatro, para no pedirle a Wikipedia sesenta fotos de golpe. */
+let libres = 4; const cola: (() => void)[] = [];
+const turno = async <T,>(f: () => Promise<T>): Promise<T> => { if (libres > 0) libres--; else await new Promise<void>((ok) => cola.push(ok)); try { return await f(); } finally { const n = cola.shift(); if (n) n(); else libres++; } };
 export function foto(c: Cromo): Promise<string | null> {
   const had = saved()[c.id]; if (had) return Promise.resolve(had);
   let p = going.get(c.id);
-  if (!p) going.set(c.id, (p = (async () => {
+  if (!p) going.set(c.id, (p = turno(async () => {
     let img: string | null = null;
     for (const t of c.wiki ?? WIKI_EXACT[c.name] ?? []) { img = (await wikiExact(t).catch(() => null))?.image ?? null; if (img) break; }
     img ??= (await wikipedia(c.name).catch(() => null))?.image ?? null;
     if (img) try { localStorage.setItem(IK, JSON.stringify({ ...saved(), [c.id]: img })); } catch {} else going.delete(c.id);
     return img;
-  })()));
+  })));
   return p;
 }
 /** La misma foto a otro tamaño: pequeña para el álbum, grande para verla de cerca. */
