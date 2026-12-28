@@ -9,6 +9,7 @@ import { LATEST } from '../data/novedades.ts';
 import { BelenBanner } from '../components/Belen.tsx';
 import { MisaCard } from '../components/Misa.tsx';
 import { GroupsHomeCard } from '../components/GroupCard.tsx';
+import { HoraStrip } from '../components/HoraCards.tsx';
 import { FavoriteButton, Icon, Input, Link, LIT_SWATCH, Mark, Ribbon, Section, ShareButton, StarGarland, ThemePicker, ThemeTools, useTitle, Wordmark } from '../components/ui.tsx';
 import { COLOR_LABEL, litDay, type LitDay } from '../lib/calendar.ts';
 import { longDate, parse, streakOf, today } from '../lib/dates.ts';
@@ -89,6 +90,7 @@ export function Home() {
           <StarGarland />
           <h1 className="display mt-3 text-[1.9rem] md:text-[2.8rem] lg:text-[3.6rem]">{greeting()}{name ? <>,<br />{name}</> : ''}</h1>
           <Link to="/liturgia" label={`${lit.title}. ${lit.seasonLabel}. Color ${COLOR_LABEL[lit.color].toLowerCase()}`} className="press mt-3 block text-[15px] leading-snug text-on-deep-2"><span className="block first-letter:uppercase">{longDate(d)}</span><span className="flex items-baseline gap-2 font-semibold text-on-deep"><Ribbon color={lit.color} className="self-center" />{lit.title}</span></Link>
+          <HoraStrip />
           <p className="mt-6 hidden max-w-[34ch] text-[17px] leading-relaxed text-on-deep-2 lg:block">{lightsText}</p>
           <StartButton className="mt-6 hidden lg:flex" disabled={!v} done={done} onClick={() => setStories(true)} />
         </div>

@@ -377,3 +377,57 @@ html[data-navidad] .xmas-rule { display: flex; align-items: center; gap: .5rem; 
 @keyframes pp-ink { 0% { opacity: 0; transform: scale(1.07); filter: blur(1.6px); } 30% { opacity: 1; } 100% { opacity: 1; transform: scale(1); filter: blur(0); } }
 .pp-speck { z-index: 1; opacity: 0; translate: -50% -50%; animation: pp-speck .55s .93s ease-out both; }
 @keyframes pp-speck { 0% { opacity: .9; transform: translate(0,0) scale(.4); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+
+/* ---------- Hora Zarzu ---------- */
+/* La aureola: va por fuera del avatar y no ocupa sitio. Oro propio, igual en todos los temas. --s: tamaño del avatar. */
+.aureola { --oro: #f2b92e; position: relative; display: inline-grid; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 calc(var(--s) * .04) var(--halo-hueco, var(--surface)), 0 0 0 calc(var(--s) * .1) var(--oro), 0 0 calc(var(--s) * .26) calc(var(--s) * .07) rgb(255 196 46 / .6); }
+.aureola > :not(.aureola-rayos) { position: relative; }
+.aureola-rayos { position: absolute; inset: -36%; width: 172%; height: 172%; max-width: none; fill: var(--oro); }
+.aureola-4 { box-shadow: 0 0 0 calc(var(--s) * .035) var(--halo-hueco, var(--surface)), 0 0 0 calc(var(--s) * .09) #ffd763, 0 0 0 calc(var(--s) * .105) #d98a06, 0 0 calc(var(--s) * .4) calc(var(--s) * .2) rgb(255 190 40 / .7); }
+.aureola-4 .aureola-rayos { animation: gira 48s linear infinite; }
+@keyframes gira { to { transform: rotate(1turn); } }
+
+/* La vela y su llama */
+.vela-llama { transform-box: fill-box; transform-origin: 50% 100%; animation: llama 2.6s ease-in-out infinite; }
+.vela-halo { transform-box: fill-box; transform-origin: 50% 50%; animation: vela-halo 3.4s ease-in-out infinite; }
+@keyframes llama { 0%, 100% { transform: scale(1) rotate(-1deg); } 22% { transform: scale(.96, 1.05) rotate(1.500deg); } 45% { transform: scale(1.04, .95) rotate(-2deg); } 70% { transform: scale(.98, 1.03) rotate(1deg); } }
+@keyframes vela-halo { 50% { opacity: .78; transform: scale(1.05); } }
+.hora-viva { background: linear-gradient(105deg, #ffdf7c, #f7b93c 60%, #f09a3a); color: #2e0a13; }
+
+/* Cromos */
+.cromo { position: relative; display: block; border-radius: 1.1rem; background: linear-gradient(155deg, color-mix(in srgb, var(--c1) 78%, #fff), var(--c1) 32%, var(--c2)); color: #2a1512; text-align: left; }
+.cromo-in { display: block; height: 100%; background: #fffaf0; }
+.cromo-foto { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(170deg, var(--c1), var(--c2)); color: #fff; }
+.cromo-full { width: min(19rem, 80vw); padding: .55rem; border-radius: 1.6rem; overflow: hidden; box-shadow: 0 24px 60px -18px rgb(0 0 0 / .6); }
+.cromo-full .cromo-in { padding: .8rem .95rem 1.05rem; border-radius: 1.15rem; }
+.cromo-full .cromo-foto { width: 100%; aspect-ratio: 1 / 1.02; margin-top: .55rem; border-radius: 46% 46% .8rem .8rem / 38% 38% .8rem .8rem; }
+.cromo-mini { width: 100%; padding: .28rem; }
+.cromo-mini .cromo-in { overflow: hidden; border-radius: .88rem; }
+.cromo-mini .cromo-foto { width: 100%; aspect-ratio: 1 / 1.1; }
+.cromo-nombre { display: grid; place-items: center; height: 2.35rem; padding: 0 .25rem; overflow: hidden; font-size: 11.5px; font-weight: 600; line-height: 1.12; text-align: center; }
+.cromo-hueco { height: 100%; min-height: 7.6rem; background: var(--sand); color: var(--muted); }
+.cromo-hueco .cromo-in { background: var(--surface); }
+.cromo-oro { background: linear-gradient(135deg, #fff1b8, #e9ae34 24%, #fff0b0 44%, #c98812 66%, #ffe49a 84%, #b87a0e); }
+.cromo-oro .cromo-in { background: linear-gradient(180deg, #fffdf2, #fff1cc); }
+.cromo-brillo { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .7) 50%, transparent 62%); transform: translateX(-110%); animation: brillo 1.5s .7s ease-out both; }
+@keyframes brillo { to { transform: translateX(110%); } }
+.cromo-dorso { display: grid; place-items: center; aspect-ratio: 1 / 1.42; }
+.cromo-vuelta { animation: vuelta .75s cubic-bezier(.2, .8, .25, 1) backwards; }
+@keyframes vuelta { from { transform: perspective(900px) rotateY(88deg) scale(.86); } }
+
+/* El sobre: fondo, cromo, frente con sus pliegues, solapa y lacre */
+.sobre { isolation: isolate; --p1: #f7e4d2; --p2: #e9cdb2; --p3: #fffaf3; --p4: #cfa985; position: relative; width: min(17.5rem, 76vw); aspect-ratio: 1.36; animation: flota 3.6s ease-in-out infinite; }
+.sobre-oro { --p1: #f6cf62; --p2: #e2a92b; --p3: #fff0b8; --p4: #b87a0e; }
+.sobre > span { position: absolute; }
+.sobre-fondo { inset: 0; border-radius: 1rem; background: var(--p4); box-shadow: 0 26px 50px -20px rgb(0 0 0 / .55); }
+.sobre-cromo { z-index: 1; inset: 5% 7% auto; height: 88%; overflow: hidden; border-radius: 1rem; transition: transform .6s .38s cubic-bezier(.3, .9, .3, 1); }
+.sobre-cromo > .cromo { width: 100%; height: 100%; aspect-ratio: auto; box-shadow: none; }
+.sobre-frente { z-index: 2; inset: 0; border-radius: 1rem; background: var(--p1); clip-path: polygon(0 0, 50% 53%, 100% 0, 100% 100%, 0 100%); }
+.sobre-frente::after { content: ''; position: absolute; inset: 0; background: var(--p2); clip-path: polygon(0 100%, 46% 47%, 50% 44%, 54% 47%, 100% 100%); }
+.sobre-solapa { z-index: 3; inset: 0 0 auto; height: 62%; background: var(--p3); clip-path: polygon(0 0, 100% 0, 54% 95%, 50% 100%, 46% 95%); border-radius: 1rem 1rem 0 0; transform-origin: 50% 0; transition: transform .38s ease-in, z-index 0s .22s; }
+.sobre-lacre { z-index: 4; left: 50%; top: 58%; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; margin: -1.8rem 0 0 -1.8rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b8324c, #7a1428 70%); color: #ffd98a; box-shadow: 0 3px 8px rgb(0 0 0 / .3), inset 0 0 0 3px rgb(255 217 138 / .25); transition: opacity .2s, transform .3s; }
+.sobre-abre { animation: none; }
+.sobre-abre .sobre-solapa { transform: perspective(700px) rotateX(178deg); z-index: 0; }
+.sobre-abre .sobre-lacre { opacity: 0; transform: scale(1.5); }
+.sobre-abre .sobre-cromo { transform: translateY(-62%); }
+@keyframes flota { 50% { transform: translateY(-8px) rotate(-1deg); } }

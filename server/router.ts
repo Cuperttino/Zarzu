@@ -4,7 +4,7 @@ import { liturgyRoute } from './liturgy.js';
 import { newsRoute, FEEDS } from './news.js';
 import { geocodeRoute, placesRoute } from './places.js';
 import { cronRoute } from './push.js';
-import { groupsConfigured, groupsRoute } from './groups.js';
+import { esPrueba, groupsConfigured, groupsRoute, horaTick, setHost } from './groups.js';
 
 function configRoute(): Response {
   return json({
@@ -14,6 +14,8 @@ function configRoute(): Response {
     tileUrl: env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     // Grupos de oración: con Redis (Upstash) configurado, o en memoria solo para probar en local (GROUPS_MEMORY=1).
     groups: groupsConfigured() || env('GROUPS_MEMORY') === '1',
+    // La rama de prueba enseña unos botones para probar la Hora Zarzu sin esperar.
+    ...(esPrueba() ? { prueba: true } : {}),
   }, { cache: 'public, max-age=300' });
 }
 
@@ -41,7 +43,7 @@ async function healthRoute(url: URL): Promise<Response> {
 }
 
 export async function route(req: Request): Promise<Response> {
-  const url = new URL(req.url);
+  const url = new URL(req.url); setHost(url.hostname);
   const path = url.pathname.replace(/\/+$/, '');
   const m = req.method;
   try {
@@ -54,6 +56,7 @@ export async function route(req: Request): Promise<Response> {
       case '/api/misas': return await misasRoute(url);
       case '/api/geocode': return await geocodeRoute(url);
       case '/api/cron/reminders': return await cronRoute(req);
+      case '/api/cron/hora': return await horaTick(req);
     }
     if (m === 'POST') switch (path) {
       case '/api/cron/reminders': return await cronRoute(req);

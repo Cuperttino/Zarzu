@@ -4,6 +4,12 @@ export interface NewsItem { icon: string; title: string; text: string; to: strin
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
+  { id: '2026-12-hora', date: '2026-12-28', items: [
+    { icon: 'candle', title: 'La Hora Zarzu', text: 'Una vez al día, a una hora sorpresa, tu grupo tiene 60 minutos para rezar. Activa los avisos para enterarte.', to: '/grupos' },
+    { icon: 'sun', title: 'Tu aureola', text: 'Si llegas, tu avatar brilla hasta la siguiente. Con 3 seguidas tiene destellos, con 7 le salen rayos y con 30 se ilumina entera.', to: '/grupos' },
+    { icon: 'saint', title: 'Álbum de santos', text: 'En cada Hora Zarzu abres un sobre con un santo distinto. Son 60, y seis de ellos solo salen en los sobres dorados.', to: '/perfil/album' },
+    { icon: 'flame', title: 'Las rachas de tu grupo', text: 'En tu grupo ves los días seguidos que lleva cada uno en Zarzu.', to: '/grupos' },
+  ] },
   { id: '2026-12-cristal', date: '2026-12-22', items: [
     { icon: 'sun', title: 'Vidrieras de cristal', text: 'La tuya y la de tu grupo son ahora de cristal transparente: se ven las luces de detrás y el brillo recorre los bordes.', to: '/' },
     { icon: 'play', title: 'Animaciones suaves', text: 'Las pantallas y los botones se mueven con más suavidad. Si tu móvil va lento, quítalas en Ajustes.', to: '/perfil/ajustes' },

@@ -8,21 +8,10 @@ import { getState, useStore, type GroupRef } from '../lib/store.ts';
 import { Avatar, groupColors } from '../components/GroupCard.tsx';
 import { AvatarPicker } from '../components/AvatarPicker.tsx';
 import { AVATARS } from '../data/avatares.ts';
+import { streakOf } from '../lib/dates.ts';
+import { haloOf, useGroup } from '../lib/hora.ts';
 import { GroupWindow, MiniWindow } from '../components/GroupWindow.tsx';
-
-/** Estado de un grupo: lo guardado al instante y lo nuevo cada 30 segundos mientras la pantalla está abierta. */
-function useGroup(g: GroupRef | undefined) {
-  const [st, setSt] = useState<GState | null>(() => (g ? cached(g.code) : null)), [err, setErr] = useState('');
-  useEffect(() => {
-    if (!g) return;
-    let live = true;
-    const load = () => groupState(g).then((d) => { if (live) { setSt(d); setErr(''); } }).catch((e: Error) => live && setErr(e.message));
-    const visible = () => { if (document.visibilityState === 'visible') void load(); };
-    void load(); const t = setInterval(visible, 30000); document.addEventListener('visibilitychange', visible);
-    return () => { live = false; clearInterval(t); document.removeEventListener('visibilitychange', visible); };
-  }, [g?.code, g?.member]); // eslint-disable-line
-  return { st, err, apply: setSt, reload: () => g && groupState(g).then(setSt).catch(() => {}) };
-}
+import { HoraGroupCard } from '../components/HoraCards.tsx';
 
 /** Mientras llega la configuración (por ejemplo, al abrir una invitación de WhatsApp) se espera; solo se avisa si de verdad no hay grupos. */
 function Unavailable() {
@@ -109,6 +98,7 @@ export function GroupScreen({ code }: { code: string }) {
             <p className="mt-2.5 text-[13px] leading-snug text-on-deep-2">{pct >= 1 ? '¡Meta de la semana cumplida! ' : ''}Cada oración, rosario, evangelio o capítulo de la Biblia enciende un cristal y suma uno. Desde que empezasteis: {st.total}.</p>
           </div>
         </section>
+        <HoraGroupCard st={st} />
         {myAvatar === null && !me?.avatar && <Link to={`/grupos/${st.group.code}/${st.me}`} className="press tile mt-3 flex items-center gap-3.5 rounded-3xl p-4">
           <span aria-hidden="true" className="flex -space-x-3">{['paloma', 'maria', 'vela'].map((id) => <Avatar key={id} name="" id={id} size={40} />)}</span>
           <span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">Elige tu avatar</b><span className="block text-[13px] text-muted">Hay {AVATARS.length} para salir con algo más que tu inicial</span></span><Icon name="chevron" size={16} className="text-muted/70" />
@@ -124,13 +114,15 @@ export function GroupScreen({ code }: { code: string }) {
       </div>
       <div className="mt-2 lg:mt-0">
         <Section title={`${st.members.length} ${st.members.length === 1 ? 'persona' : 'personas'}`} className="lg:!mt-0">
-          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} color={color(m.id, m.name)} avatar={avatarOf(st, m.id)} /></li>)}</ul>
+          <p className="-mt-1 mb-3 flex items-center gap-1.5 text-[13.5px] text-muted"><Icon name="flame" size={16} fill className="text-[color:var(--flame)]" />Días seguidos de cada uno en Zarzu</p>
+          <ul className="space-y-2">{st.members.map((m) => <li key={m.id}><MemberRow m={m} code={st.group.code} me={m.id === st.me} color={color(m.id, m.name)} avatar={avatarOf(st, m.id)} halo={haloOf(st, m.id)} /></li>)}</ul>
           <Button kind="ghost" className="mt-4 w-full" onClick={invite}><Icon name="share" size={18} />{copied ? 'Invitación copiada' : 'Invitar amigos'}</Button>
           <p className="mt-2 text-center text-[13px] text-muted">Código del grupo: <b className="font-mono text-[15px] tracking-[.25em] text-ink">{st.group.code}</b></p>
         </Section>
         <Section title="Ajustes">
           <Link to={`/grupos/${st.group.code}/${st.me}`} className="mb-4 flex min-h-11 items-center justify-between gap-3 text-[15px]"><span>Cambiar mi avatar</span><Avatar name={me?.name ?? ''} id={avatarOf(st, st.me)} size={36} color={color(st.me, me?.name ?? '')} /></Link>
           <CheerPush />
+          <Link to={`/grupos/${st.group.code}/hora`} className="mt-3 flex min-h-11 items-center justify-between gap-3 text-[15px]"><span>Avisos de la Hora Zarzu</span><Icon name="chevron" size={16} className="text-muted/70" /></Link>
           <label className="mt-4 flex items-center justify-between gap-3 text-[15px]"><span>Que vean lo que leo de la Biblia</span>
             <input type="checkbox" checked={shareOn} onChange={(e) => { setShare(e.target.checked); void groupSettings(g, { shareReading: e.target.checked }).then(reload); }} className="size-6 accent-[var(--pop)]" /></label>
           <div className="mt-5">{!ask ? <Button kind="ghost" onClick={() => setAsk(true)}><Icon name="close" size={18} />Salir del grupo</Button>
@@ -201,12 +193,17 @@ function CheerPush() {
   </div>;
 }
 
-function MemberRow({ m, code, me, color, avatar }: { m: GMember; code: string; me: boolean; color: string; avatar?: string }) {
-  return <Link to={`/grupos/${code}/${m.id}`} className="press hoverable flex items-center gap-3 rounded-2xl bg-surface p-3">
-    <Avatar name={m.name} id={avatar} color={color} />
+/** La racha de Zarzu de alguien: días seguidos rezando o leyendo, la misma que ve en su app. */
+export function RachaPill({ n, big }: { n: number; big?: boolean }) {
+  return <span className={`inline-flex items-center justify-center gap-1 rounded-full font-extrabold tabular ${big ? 'h-11 px-4 text-[19px]' : 'h-9 min-w-[3.6rem] pl-2 pr-3 text-[16.5px]'} ${n ? 'bg-pop-soft' : 'bg-sand text-muted'}`}><Icon name="flame" size={big ? 22 : 18} fill={n > 0} className={n ? 'text-[color:var(--flame)]' : ''} />{n}</span>;
+}
+function MemberRow({ m, code, me, color, avatar, halo }: { m: GMember; code: string; me: boolean; color: string; avatar?: string; halo: number }) {
+  const racha = me ? Math.max(m.racha ?? m.streak, myStreak()) : m.racha ?? m.streak;
+  return <Link to={`/grupos/${code}/${m.id}`} label={`${m.name}${me ? ' (tú)' : ''}. Racha: ${racha} ${racha === 1 ? 'día' : 'días'}. ${m.week} ${m.week === 1 ? 'vez' : 'veces'} esta semana`} className="press hoverable flex items-center gap-3 rounded-2xl bg-surface p-3">
+    <Avatar name={m.name} id={avatar} color={color} halo={halo} />
     <span className="min-w-0 flex-1"><b className="block truncate text-[15.5px] font-bold">{m.name}{me && <span className="font-medium text-muted"> (tú)</span>}</b>
       <span className="block truncate text-[13px] text-muted">{m.lastAt ? `${ago(m.lastAt)} · ${m.lastLabel}` : 'Aún no ha rezado en el grupo'}</span></span>
-    <span className="text-right"><b className="block text-[18px] font-extrabold tabular">{m.week}</b><span className="text-[11px] text-muted">semana</span></span>
+    <span className="shrink-0 text-right"><RachaPill n={racha} /><span className="mt-1 block text-[11.5px] text-muted">{m.week} esta semana</span></span>
   </Link>;
 }
 
@@ -228,11 +225,11 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
     catch (e) { setCheered({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); sending.current = false; repaint(); }
   };
-  const [book, ch] = m.reading?.ref.split('.') ?? [];
+  const [book, ch] = m.reading?.ref.split('.') ?? [], racha = isMe ? Math.max(m.racha ?? m.streak, myStreak()) : m.racha ?? m.streak;
   return <Page title={isMe ? `${m.name} (tú)` : m.name} back={`/grupos/${code}`} subtitle={`En «${st.group.name}» desde ${new Date(m.joined).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`}>
-    <div className="flex items-center gap-4"><Avatar name={m.name} id={avatarOf(st, m.id)} size={72} color={groupColors(st)(m.id, m.name)} />
+    <div className="flex items-center gap-6 pt-3" style={{ '--halo-hueco': 'var(--paper)' } as React.CSSProperties}><Avatar name={m.name} id={avatarOf(st, m.id)} size={72} color={groupColors(st)(m.id, m.name)} halo={haloOf(st, m.id)} />
       <div className="grid flex-1 grid-cols-3 gap-2 text-center">
-        {[[m.week, 'esta semana'], [m.total, 'en total'], [m.streak, m.streak === 1 ? 'día seguido' : 'días seguidos']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[1.24rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
+        {[[m.week, 'esta semana'], [m.total, 'en total'], [racha, racha === 1 ? 'día de racha' : 'días de racha']].map(([n, l]) => <div key={l as string} className="rounded-2xl bg-surface py-3"><b className="display block text-[1.24rem] leading-none">{n}</b><span className="text-[11.5px] text-muted">{l}</span></div>)}
       </div>
     </div>
     {isMe && <Section title="Tu avatar"><p className="-mt-1 mb-4 text-[14.5px] leading-snug text-muted">Toca uno y lo verán en todos tus grupos.</p><AvatarPicker name={m.name} color={groupColors(st)(m.id, m.name)} current={m.avatar} /></Section>}
@@ -256,4 +253,6 @@ export function MemberScreen({ code, id }: { code: string; id: string }) {
   </Page>;
 }
 
+/** Tu racha tal como la ves en Hoy. */
+const myStreak = () => streakOf(new Set(getState().activity.map((a) => a.day)));
 export const getGroups = () => getState().grupos;

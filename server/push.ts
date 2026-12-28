@@ -43,7 +43,7 @@ export async function sendPush(sub: PushSub, data: object, keys?: Vapid): Promis
   const res = await fetchWithTimeout(sub.endpoint, {
     method: 'POST', timeoutMs: 8000, body: new Uint8Array(body),
     headers: {
-      'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'normal',
+      'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'high',
       authorization: keys ? vapidHeader(sub.endpoint, keys.publicKey, keys.privateKey, keys.subject ?? env('VAPID_SUBJECT', 'mailto:zarzu@vercel.app'))
         : vapidHeader(sub.endpoint, env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'), env('VAPID_SUBJECT', 'mailto:admin@example.com')),
     },

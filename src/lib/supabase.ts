@@ -1,6 +1,6 @@
 /** Cliente mínimo de Supabase sobre su API REST pública (GoTrue y PostgREST), sin dependencias. */
 export interface Session { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email: string } }
-export interface RuntimeConfig { supabaseUrl: string | null; supabaseAnonKey: string | null; pushPublicKey: string | null; tileUrl: string; groups?: boolean }
+export interface RuntimeConfig { supabaseUrl: string | null; supabaseAnonKey: string | null; pushPublicKey: string | null; tileUrl: string; groups?: boolean; /** Rama de prueba: salen los botones para probar la Hora Zarzu. */ prueba?: boolean }
 
 const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let cfg: RuntimeConfig = { supabaseUrl: null, supabaseAnonKey: null, pushPublicKey: null, tileUrl: DEFAULT_TILES };

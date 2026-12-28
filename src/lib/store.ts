@@ -78,6 +78,8 @@ export interface State {
   grupos: GroupRef[];
   /** Grupos de los que has salido, con la hora: así no vuelven al sincronizar con otro dispositivo. */
   gruposGone: Record<string, number>;
+  /** Álbum de santos: qué cromo salió en cada sobre. Así se junta entre dispositivos sin perder ninguno. */
+  album: Record<string, string>;
   /** El tour por la app está pendiente de mostrarse (usuario recién llegado). Solo en este dispositivo. */
   tourPending?: boolean;
   /** Cuándo cambió por última vez cada apartado sincronizable (para saber cuál gana entre dispositivos). */
@@ -88,7 +90,7 @@ export interface State {
 const initial: State = {
   name: '', onboarded: false, settings: { theme: 'light', readingScale: 1 }, place: null,
   notifications: { enabled: false, reminders: [{ id: 'morning', time: '08:00', enabled: true }, { id: 'gospel', time: '08:30', enabled: false }, { id: 'evening', time: '22:00', enabled: false }] },
-  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, misa: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, avatar: null, grupos: [], gruposGone: {}, rev: {}, favGone: {},
+  verses: [], favorites: [], activity: [], lastRead: null, rosary: null, badgesSeen: null, parish: null, misa: null, mySaint: null, journal: {}, godSpeaks: [], examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, avatar: null, grupos: [], gruposGone: {}, album: {}, rev: {}, favGone: {},
 };
 const KEY = 'zarzu.v2';
 const load = (): State => { try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; } };
@@ -178,9 +180,11 @@ export function toggleFavorite(f: Omit<Favorite, 'at'>) {
 }
 /** Avisos cuando se registra algo nuevo (los grupos de oración lo comparten con tus amigos). */
 export const activityHooks = new Set<(a: Activity) => void>();
+/** Avisos cuando se repite algo ya registrado hoy: no suma otra vez, pero cuenta para llegar a la Hora Zarzu. */
+export const repeatHooks = new Set<(a: Activity) => void>();
 export function logActivity(a: Omit<Activity, 'day'>) {
   const day = today();
-  if (state.activity.some((x) => x.kind === a.kind && x.ref === a.ref && x.day === day)) return;
+  if (state.activity.some((x) => x.kind === a.kind && x.ref === a.ref && x.day === day)) { repeatHooks.forEach((f) => { try { f({ ...a, day }); } catch {} }); return; }
   const entry = { ...a, ref: a.ref.slice(0, 120), label: a.label.slice(0, 160), day };
   commit({ activity: [entry, ...state.activity].slice(0, 3000) });
   activityHooks.forEach((f) => { try { f(entry); } catch {} });

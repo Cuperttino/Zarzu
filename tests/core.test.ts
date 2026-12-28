@@ -217,7 +217,7 @@ test('tu santo: búsqueda por nombre', () => {
 });
 
 import { mergeDocs, activityByYear, type Doc } from '../src/lib/cloudMerge.ts';
-const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, misa: null, avatar: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
+const doc = (p: Partial<Doc>): Doc => ({ name: '', settings: { theme: 'light', readingScale: 1 }, place: null, lastRead: null, rosary: null, parish: null, misa: null, avatar: null, mySaint: null, favorites: [], favGone: {}, verses: [], godSpeaks: [], badgesSeen: null, album: {}, activity: [], journal: {}, examenes: {}, novena: {}, corona: {}, pasaporte: {}, plan: null, newsSeen: null, grupos: [], gruposGone: {}, rev: {}, ...p });
 test('sincronización: une dos dispositivos sin perder nada', () => {
   const fav = (id: string, at: string) => ({ kind: 'verse' as const, id, title: id, at });
   const móvil = doc({ name: 'Santi', rev: { name: 100, settings: 300 }, settings: { theme: 'dark', readingScale: 1 }, favorites: [fav('a', '2026-12-01T10:00:00Z'), fav('b', '2026-12-01T11:00:00Z')],
@@ -492,7 +492,7 @@ test('grupos de oración: con Redis de Upstash, todo en pocas peticiones', async
   const run = ([c, k, ...a]: string[]): unknown => { commands++; switch (c) {
     case 'GET': return kv.get(k) ?? null; case 'SET': if (a[1] === 'NX' && kv.has(k)) return null; kv.set(k, String(a[0])); return 'OK';
     case 'INCR': { const n = Number(kv.get(k) ?? 0) + 1; kv.set(k, String(n)); return n; } case 'EXPIRE': return 1; case 'DEL': return kv.delete(k) ? 1 : 0;
-    case 'HGET': return H(k).get(a[0]) ?? null; case 'HSET': H(k).set(a[0], a[1]); return 1; case 'HDEL': return H(k).delete(a[0]) ? 1 : 0; case 'HGETALL': return [...H(k)].flat();
+    case 'HGET': return H(k).get(a[0]) ?? null; case 'HSET': H(k).set(a[0], a[1]); return 1; case 'HDEL': return H(k).delete(a[0]) ? 1 : 0; case 'HSETNX': if (H(k).has(a[0])) return 0; H(k).set(a[0], a[1]); return 1; case 'HGETALL': return [...H(k)].flat();
     case 'HINCRBY': { const n = Number(H(k).get(a[0]) ?? 0) + Number(a[1]); H(k).set(a[0], String(n)); return n; }
     case 'LPUSH': l.set(k, [a[0], ...(l.get(k) ?? [])]); return 1; case 'LTRIM': l.set(k, (l.get(k) ?? []).slice(0, Number(a[1]) + 1)); return 'OK'; case 'LRANGE': return (l.get(k) ?? []).slice(0, Number(a[1]) + 1);
   } throw new Error(`orden ${c}`); };
@@ -506,7 +506,7 @@ test('grupos de oración: con Redis de Upstash, todo en pocas peticiones', async
     requests = commands = 0;
     const st = await call({ action: 'state', ...A });
     assert.equal(st.total, 1); assert.equal(st.week.count, 1); assert.equal(st.members[0].lastLabel, 'Rosario'); assert.equal(st.feed.length, 2);
-    assert.equal(requests, 1); assert.equal(commands, 8);
+    assert.equal(requests, 1); assert.equal(commands, 9);
     await assert.rejects(call({ action: 'state', ...A, secret: 'mala' }), /No perteneces/);
   } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; resetGroupsForTests(); }
 });
@@ -641,4 +641,89 @@ test('almacenamiento: si se llena, se borran las copias y se guarda lo del usuar
     cap = 1000; const now = Date.now(); m.set('zarzu.c.lit.a', JSON.stringify({ at: now - 20 * 86400000 })); m.set('zarzu.c.lit.b', JSON.stringify({ at: now })); m.set('zarzu.c.roto', '{');
     pruneCaches(now); assert.deepEqual([...m.keys()].sort(), ['zarzu.c.lit.b', 'zarzu.v2']);
   } finally { if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete (globalThis as Record<string, unknown>).localStorage; }
+});
+
+// ---------- La Hora Zarzu ----------
+import { attend, aviso, due, golden, madridMs, mergeRacha, pick, readRacha, stale } from '../server/hora.ts';
+import { horaTick } from '../server/groups.ts';
+import { draw, tengo } from '../src/lib/album.ts';
+import { TOTAL, faseDe, parts, pendientes } from '../src/lib/hora.ts';
+import { COLECCIONES, CROMOS } from '../src/data/cromos.ts';
+
+test('hora zarzu: siempre cabe entera entre las 11:00 y las 20:00, también en los cambios de hora', () => {
+  assert.equal(new Date(madridMs('2027-01-14', 11)).toISOString(), '2027-01-14T10:00:00.000Z');
+  assert.equal(new Date(madridMs('2027-07-14', 20)).toISOString(), '2027-07-14T18:00:00.000Z');
+  assert.equal(new Date(madridMs('2027-03-28', 11)).toISOString(), '2027-03-28T09:00:00.000Z');
+  const seen = new Set<number>();
+  for (let i = 0; i < 400; i++) { const at = pick('2027-01-14', Date.parse('2027-01-14T03:00:00Z')); assert.ok(at >= madridMs('2027-01-14', 11) && at <= madridMs('2027-01-14', 19), String(at)); seen.add(new Date(at).getUTCHours()); }
+  assert.equal(seen.size >= 8, true, 'sale a cualquier hora');
+  assert.ok(pick('2027-01-14', madridMs('2027-01-14', 15)) >= madridMs('2027-01-14', 15)); assert.equal(pick('2027-01-14', madridMs('2027-01-14', 19)), 0);
+  const d = '2027-01-14', at = madridMs(d, 15), mas = { [`at:${d}`]: String(at) };
+  assert.equal(due(mas, d, at - 1), 0); assert.equal(due(mas, d, at + 5000), at + 5000); assert.equal(due(mas, d, madridMs(d, 19) + 9e5), madridMs(d, 19)); assert.equal(due(mas, d, madridMs(d, 20)), 0); assert.equal(due({ ...mas, [`go:${d}`]: '{}' }, d, at + 1), 0);
+});
+test('hora zarzu: racha de asistencias, fases de la aureola y aviso para cada uno', () => {
+  let s = attend(null, '2027-01-10', null, null); assert.deepEqual([s.s, s.n], [1, 1]);
+  s = attend(s, '2027-01-11', '2027-01-10', null); s = attend(s, '2027-01-11', '2027-01-10', null); assert.deepEqual([s.s, s.n], [2, 2]);
+  s = attend(s, '2027-01-14', '2027-01-11', null); assert.equal(s.s, 3, 'los días sin Hora Zarzu no la rompen');
+  const late = attend(s, '2027-01-09', null, '2027-01-09'); assert.deepEqual([late.s, late.n, late.l], [4, 4, '2027-01-14'], 'rezado sin conexión y enviado después');
+  s = attend(s, '2027-01-16', '2027-01-15', null); assert.deepEqual([s.s, s.n, s.b], [1, 4, 3]);
+  assert.deepEqual([0, 1, 2, 3, 6, 7, 29, 30, 99].map(faseDe), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  const st = (s: number) => ({ l: 'a', f: 'a', s, n: s, b: s });
+  assert.match(aviso('Coro', null, null, '18:42').body, /Basta un avemaría.*18:42/); assert.match(aviso('Coro', st(6), 'a', '18:42').body, /le salen rayos/); assert.match(aviso('Coro', st(2), 'a', '18:42').body, /destellos/);
+  assert.match(aviso('Coro', st(4), 'a', '18:42').body, /Llevas 4 seguidas/); assert.match(aviso('Coro', st(4), 'b', '18:42').body, /volver a encender/); assert.equal(aviso('Coro', st(1), 'a', '18:42').title, '🕯️ ¡Hora Zarzu en Coro!');
+  assert.deepEqual(parts(42 * 60000 + 17000), ['00', '42', '17']); assert.deepEqual(parts(3600000), ['01', '00', '00']); assert.deepEqual(parts(-5), ['00', '00', '00']);
+});
+test('hora zarzu: de principio a fin en el servidor', async (t) => {
+  resetGroupsForTests(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-14T07:00:00Z') });
+  const sent: { to: string; title: string; body: string; url: string }[] = []; setPushForTests(async (s, d) => { sent.push({ to: s.endpoint.split('/').pop()!, ...(d as { title: string; body: string; url: string }) }); return 201; });
+  const call = async (body: object) => { const r = await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) })); return r.json(); }, tick = async () => (await horaTick(new Request('http://x/api/cron/hora'))).json(), at = (iso: string) => t.mock.timers.setTime(Date.parse(iso));
+  const a = await call({ action: 'create', name: 'Coro', memberName: 'Ana' }), code = a.group.code, M: Record<string, { code: string; member: string; secret: string }> = { Ana: { code, member: a.me, secret: a.secret } };
+  for (const n of ['Berto', 'Carla', 'Dani']) { const x = await call({ action: 'join', code, memberName: n }); M[n] = { code, member: x.me, secret: x.secret }; }
+  for (const n in M) await call({ action: 'push', ...M[n], sub: { endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: 'A'.repeat(87), auth: 'B'.repeat(22) } } });
+  const pray = (n: string, ref = 'ave-maria') => call({ action: 'log', ...M[n], kind: 'prayer', label: 'Ave María', ref });
+  for (const n of ['Ana', 'Berto', 'Carla']) await pray(n); // Dani no ha rezado esta semana: no se le espera
+  await call({ action: 'horaPush', ...M.Carla, on: false });
+  let s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.last, null); assert.deepEqual(s.hora.sobres, []); assert.ok(!/"at"|next|plan/.test(JSON.stringify(s.hora)), 'la hora sorpresa no se cuenta');
+  assert.deepEqual(await tick(), { ok: true, started: 0 });
+  at('2027-01-14T18:00:00Z'); assert.equal((await tick()).started, 1); assert.equal((await tick()).started, 0, 'solo empieza una vez');
+  assert.deepEqual(sent.map((x) => x.to).sort(), ['Ana', 'Berto', 'Dani'], 'Carla lo ha silenciado'); assert.equal(sent[0].url, `/grupos/${code}/hora`); assert.match(sent[0].body, /20:00/); sent.length = 0;
+  await pray('Ana'); s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.last.day, '2027-01-14'); assert.equal(s.hora.last.end - s.hora.last.start, 3600000); assert.deepEqual(Object.keys(s.hora.last.here), [M.Ana.member]); assert.equal(s.hora.last.gold, false); assert.deepEqual(s.hora.sobres.map((x: { day: string; gold: boolean }) => [x.day, x.gold]), [['2027-01-14', false]]);
+  const before = s.total; await call({ action: 'presente', ...M.Berto }); s = await call({ action: 'state', ...M.Berto }); assert.equal(s.total, before, 'repetir una oración no suma'); assert.ok(s.hora.last.here[M.Berto.member], 'pero sí cuenta para llegar');
+  await pray('Carla'); assert.deepEqual(sent.map((x) => [x.to, x.title]).sort(), [['Ana', '✨ ¡Estáis todos!'], ['Berto', '✨ ¡Estáis todos!']]); sent.length = 0;
+  s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.last.gold, true); assert.equal(s.hora.sobres[0].gold, true);
+  at('2027-01-14T19:30:00Z'); await pray('Dani'); s = await call({ action: 'state', ...M.Dani }); assert.ok(!s.hora.last.here[M.Dani.member], 'fuera de la hora no cuenta'); assert.deepEqual(s.hora.sobres, []);
+  // Al día siguiente
+  at('2027-01-15T07:00:00Z'); await tick(); at('2027-01-15T18:00:00Z'); await tick(); assert.match(sent.find((x) => x.to === 'Ana')!.body, /Tu aureola está encendida/); await pray('Ana');
+  s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.st[M.Ana.member].s, 2); assert.equal(s.hora.prev.day, '2027-01-14'); assert.equal(s.hora.sobres.length, 2);
+  // Rezado sin conexión durante la hora y enviado más tarde
+  at('2027-01-15T20:00:00Z'); await call({ action: 'log', ...M.Berto, kind: 'prayer', label: 'Gloria', ref: 'gloria', at: '2027-01-15T18:20:00Z' }); s = await call({ action: 'state', ...M.Berto }); assert.equal(s.hora.st[M.Berto.member].s, 2);
+  await call({ action: 'leave', ...M.Berto }); s = await call({ action: 'state', ...M.Ana }); assert.ok(!s.hora.st[M.Berto.member] && !s.hora.last.here[M.Berto.member]);
+  // Un grupo en el que nadie entra en dos semanas deja de recibir avisos
+  sent.length = 0; at('2027-02-02T18:00:00Z'); await tick(); assert.equal(sent.length, 0);
+  await assert.rejects(async () => { const r = await call({ action: 'horaTest', ...M.Ana, what: 'ya' }); if (r.error) throw new Error(r.error); }, /rama de prueba/);
+  setPushForTests(null);
+});
+test('hora zarzu: limpieza y sobre dorado', () => {
+  const mas = { 'at:2027-01-01': '1', 'go:2027-01-01': '{}', 'a:2027-01-01:x': 'y', 'go:2027-01-20': '{"s":1,"p":null,"e":["a","b"]}', 'a:2027-01-20:a': 't', 'st:a': '{}', 'z:a': '{}' };
+  assert.deepEqual(stale(mas, '2027-01-21').sort(), ['a:2027-01-01:x', 'at:2027-01-01', 'go:2027-01-01']);
+  assert.equal(golden(mas, '2027-01-20', () => true), false); assert.equal(golden({ ...mas, 'a:2027-01-20:b': 't' }, '2027-01-20', () => true), true); assert.equal(golden(mas, '2027-01-20', (id) => id === 'a'), false, 'uno solo no es un grupo');
+});
+test('rachas en el grupo: la de Zarzu de cada uno, sin que un móvil con menos historial la baje', async (t) => {
+  assert.deepEqual(mergeRacha({ n: 40, d: '2027-01-13' }, { n: 1, d: '2027-01-14' }), { n: 41, d: '2027-01-14' }); assert.deepEqual(mergeRacha({ n: 40, d: '2027-01-14' }, { n: 3, d: '2027-01-14' }), { n: 40, d: '2027-01-14' });
+  assert.deepEqual(mergeRacha({ n: 40, d: '2027-01-10' }, { n: 2, d: '2027-01-14' }), { n: 2, d: '2027-01-14' }); assert.deepEqual(mergeRacha(null, { n: 5, d: '2027-01-14' }), { n: 5, d: '2027-01-14' });
+  assert.equal(readRacha({ n: -1, d: '2027-01-14' }, '2027-01-14'), null); assert.equal(readRacha({ n: 5, d: '2027-03-14' }, '2027-01-14'), null); assert.equal(readRacha('x', '2027-01-14'), null);
+  resetGroupsForTests(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-14T07:00:00Z') });
+  const call = async (body: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const a = await call({ action: 'create', name: 'G', memberName: 'Ana' }), A = { code: a.group.code, member: a.me, secret: a.secret }, b = await call({ action: 'join', code: A.code, memberName: 'Berto' }), B = { code: A.code, member: b.me, secret: b.secret }, of = (s: { members: { name: string; racha: number }[] }) => Object.fromEntries(s.members.map((m) => [m.name, m.racha]));
+  await call({ action: 'log', ...B, kind: 'prayer', label: 'x', ref: 'x' }); // versión antigua de la app: no manda su racha
+  assert.deepEqual(of(await call({ action: 'state', ...A, racha: { n: 57, d: '2027-01-13' } })), { Ana: 57, Berto: 1 });
+  t.mock.timers.setTime(Date.parse('2027-01-14T21:00:00Z')); assert.deepEqual(of(await call({ action: 'state', ...B })), { Ana: 57, Berto: 1 }); t.mock.timers.setTime(Date.parse('2027-01-15T09:00:00Z')); assert.equal(of(await call({ action: 'state', ...B })).Ana, 0, 'dos días sin rezar: racha terminada');
+});
+test('álbum de santos: siempre uno distinto hasta completarlo, y sin perder ninguno entre móviles', () => {
+  assert.equal(CROMOS.length, 60); assert.equal(TOTAL, 60); assert.equal(new Set(CROMOS.map((c) => c.id)).size, 60); assert.ok(CROMOS.every((c) => c.text.length > 40 && c.text.length < 150 && c.feast)); assert.deepEqual(COLECCIONES.map((c) => c.cards.length), [9, 9, 9, 9, 9, 9, 6]);
+  const have = new Set<string>(), oro = new Set(COLECCIONES[6].cards.map((c) => c.id)); for (let i = 0; i < 54; i++) { const c = draw(false, have)!; assert.ok(!have.has(c.id)); assert.ok(!oro.has(c.id), 'los dorados no salen en un sobre normal'); have.add(c.id); }
+  for (let i = 0; i < 6; i++) { const c = draw(i % 2 === 0, have)!; assert.ok(!have.has(c.id)); have.add(c.id); } assert.equal(have.size, 60); assert.equal(draw(false, have), null); assert.equal(draw(true, have), null);
+  assert.deepEqual([...tengo({ 'G:1': 'pedro', 'G:2': 'ines', 'pv:G:9': 'maria', 'G:3': 'noexiste' })], ['pedro', 'ines'], 'los de la prueba no cuentan en la app de verdad');
+  const m = mergeDocs(doc({ album: { a: 'pedro', b: 'ines' } }), { album: { b: 'ana', c: 'lucia' } }); assert.deepEqual(m.album, { a: 'pedro', b: 'ana', c: 'lucia' }); assert.deepEqual(mergeDocs(doc({ album: m.album }), {}).album, m.album, 'un móvil con la versión antigua no borra el álbum');
+  const st = { group: { code: 'G', name: 'Coro' }, hora: { sobres: [{ day: '2027-01-14', gold: true, start: 5 }] } } as never; assert.deepEqual(pendientes([st], { 'G:2027-01-14': 'pedro' }, '').map((x) => x.key), ['G:2027-01-14:o']);
 });

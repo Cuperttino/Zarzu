@@ -1,15 +1,18 @@
 // Grupos de oración (cliente): crear, unirse, leer el estado y compartir automáticamente lo que rezas.
 import { b64ToBytes, store } from './local.ts';
 import { config, configLoaded, configReady } from './supabase.ts';
-import { today } from './dates.ts';
-import { activityHooks, getState, setState, subscribe, type Activity, type GroupRef } from './store.ts';
+import { addDays, streakOf, today } from './dates.ts';
+import { activityHooks, repeatHooks, getState, setState, subscribe, type Activity, type GroupRef } from './store.ts';
 
-export interface GMember { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; week: number; streak: number; avatar?: string }
+export interface GMember { id: string; name: string; joined: string; lastAt: string | null; lastKind: string | null; lastLabel: string | null; reading: { ref: string; label: string; at: string } | null; shareReading: boolean; total: number; week: number; streak: number; avatar?: string; /** Su racha de Zarzu, la misma que ve en su app. */ racha?: number }
 export interface GFeed { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 /** Un cristal encendido de la vidriera de hoy: quién lo encendió y con qué. */
 export interface GPane { m: string; name: string; kind: string; at: string }
 export interface GIntention { id: string; m: string; name: string; text: string; at: string; /** Quiénes han rezado por ella. */ prays: string[]; /** Ya he rezado hoy por ella. */ mine: boolean }
-export interface GState { group: { code: string; name: string; created: string }; me: string; members: GMember[]; feed: GFeed[]; week: { start: string; count: number; goal: number }; total: number; /** Falta en las copias guardadas por versiones anteriores. */ today?: { day: string; panes: number; count: number; lit: GPane[] }; intentions?: GIntention[] }
+/** Una Hora Zarzu que ya ha empezado: quién ha llegado (y a qué hora) y a quién se espera. */
+export interface GHora1 { day: string; start: number; end: number; here: Record<string, string>; expected: string[]; gold: boolean }
+export interface GHora { today: string; now: number; from: number; to: number; last: GHora1 | null; prev: GHora1 | null; st: Record<string, { last: string; s: number; n: number; b: number }>; sobres: { day: string; gold: boolean; start: number }[]; quiet: boolean; /** Diferencia entre el reloj del servidor y el de este móvil. */ skew?: number }
+export interface GState { group: { code: string; name: string; created: string }; me: string; members: GMember[]; feed: GFeed[]; week: { start: string; count: number; goal: number }; total: number; /** Falta en las copias guardadas por versiones anteriores. */ today?: { day: string; panes: number; count: number; lit: GPane[] }; intentions?: GIntention[]; hora?: GHora }
 
 /** ¿Hay grupos en este servidor? `null` mientras aún no se sabe (la configuración está llegando). */
 export const groupsStatus = (): boolean | null => (config().groups ? true : configLoaded() ? false : null);
@@ -36,6 +39,7 @@ const CK = (c: string) => `zarzu.grp.${c}`;
 export const cached = (c: string): GState | null => { try { return JSON.parse(localStorage.getItem(CK(c)) ?? 'null'); } catch { return null; } };
 const cacheSubs = new Set<() => void>(), freshAt = new Map<string, number>();
 const cache = (d: GState) => {
+  if (d.hora) d.hora.skew = d.hora.now - Date.now(); // la cuenta atrás va con el reloj del servidor, aunque el del móvil esté mal puesto
   try { const { secret: _, ...rest } = d as GState & { secret?: string }; store(CK(d.group.code), JSON.stringify(rest)); } catch {}
   freshAt.set(d.group.code, Date.now()); cacheSubs.forEach((f) => f());
 };
@@ -56,7 +60,11 @@ export async function joinGroup(code: string, memberName: string) {
   const mine = getState().grupos.find((g) => g.code === c); if (mine) return mine;
   return remember(await call<GState & { secret: string }>({ action: 'join', code: c, memberName, avatar: getState().avatar ?? undefined }));
 }
-export async function groupState(g: GroupRef): Promise<GState> { const d = await call<GState>({ action: 'state', ...auth(g) }); cache(d); return d; }
+/** Tu racha de Zarzu, para que la vean en tus grupos. Solo se lee tu historial: aquí no se cambia nada. */
+function myRacha() { const days = new Set(getState().activity.map((a) => a.day)), n = streakOf(days), t = today(); return n ? { n, d: days.has(t) ? t : addDays(t, -1) } : undefined; }
+export async function groupState(g: GroupRef): Promise<GState> { const d = await call<GState>({ action: 'state', ...auth(g), racha: myRacha() }); cache(d); return d; }
+/** Lo demás de la Hora Zarzu: cada acción devuelve el grupo ya actualizado. */
+export const groupDo = async (g: GroupRef, action: 'horaPush' | 'horaTest', b: object) => keep(await call<GState>({ ...b, action, ...auth(g) }));
 export const cheer = (g: GroupRef, to: string) => call<{ ok: true; notified?: boolean }>({ action: 'cheer', ...auth(g), to });
 const keep = <T extends GState>(d: T) => { cache(d); return d; };
 export const askPrayer = async (g: GroupRef, text: string) => keep(await call<GState>({ action: 'ask', ...auth(g), text }));
@@ -96,7 +104,7 @@ subscribe(() => {
 
 // Lo que rezas o lees se apunta primero en este dispositivo y se envía a tus grupos de uno en uno.
 // Sin conexión se queda esperando, con su hora, y se envía al volver internet: no se pierde ninguna oración.
-interface Pending { code: string; member: string; kind: string; label: string; ref: string; at: string }
+interface Pending { code: string; member: string; kind: string; label: string; ref: string; at: string; /** Ya estaba contado hoy: solo apunta que has llegado a la Hora Zarzu. */ solo?: true }
 const QK = 'zarzu.grp.q';
 const readQ = (): Pending[] => { try { return JSON.parse(localStorage.getItem(QK) ?? '[]'); } catch { return []; } };
 const writeQ = (q: Pending[]) => { q.length ? store(QK, JSON.stringify(q.slice(-200))) : localStorage.removeItem(QK); };
@@ -106,8 +114,8 @@ async function sendPending() {
   sending = true; const sent = new Set<string>();
   try {
     for (let q = readQ(); q.length; q = readQ()) {
-      const { code, member, ...act } = q[0], g = getState().grupos.find((x) => x.code === code && x.member === member);
-      if (g) try { await call({ action: 'log', ...auth(g), ...act }); sent.add(code); } catch (e) { if ((e as GroupError).retry) return; }
+      const { code, member, solo, ...act } = q[0], g = getState().grupos.find((x) => x.code === code && x.member === member);
+      if (g) try { await call({ action: solo ? 'presente' : 'log', ...auth(g), ...act }); sent.add(code); } catch (e) { if ((e as GroupError).retry) return; }
       writeQ(readQ().slice(1));
     }
   } finally {
@@ -123,6 +131,12 @@ activityHooks.add((a: Activity) => {
   const at = new Date().toISOString();
   writeQ([...readQ(), ...gs.map((g) => ({ code: g.code, member: g.member, kind: a.kind, label: a.label, ref: a.ref, at }))]);
   void sendPending();
+});
+// Volver a rezar algo que ya habías rezado hoy no suma otra vez, pero sí cuenta para llegar a la Hora Zarzu.
+repeatHooks.add((a: Activity) => {
+  if (!KINDS.has(a.kind)) return; const now = Date.now(), at = new Date().toISOString();
+  const gs = getState().grupos.filter((g) => { const d = cached(g.code), h = d?.hora, t = now + (h?.skew ?? 0); return !!h && h.today === today() && !(h.last && h.last.day === today() && (h.last.here[d.me] || t > h.last.end)); }); if (!gs.length) return;
+  writeQ([...readQ(), ...gs.map((g) => ({ code: g.code, member: g.member, kind: a.kind, label: a.label, ref: a.ref, at, solo: true as const }))]); void sendPending();
 });
 if (typeof window !== 'undefined') {
   addEventListener('online', () => { void sendPending(); void sendAvatar(); });
@@ -155,13 +169,15 @@ export function ago(iso: string | null): string {
 // ---------- avisos cuando te animan ----------
 // Es cosa de cada dispositivo (cada uno tiene su propia suscripción), así que no se sincroniza con Puter:
 // se guarda aquí si los avisos están activados y en qué grupos se ha apuntado ya este dispositivo.
-const PK = 'zarzu.grp.push', PD = 'zarzu.grp.pushed';
+const PK = 'zarzu.grp.push', PD0 = 'zarzu.grp.pushed';
+/** En la rama de prueba se vuelve a apuntar el dispositivo: los avisos de la prueba solo van a los que la tienen abierta. */
+const pd = () => (config().prueba ? `${PD0}.pv` : PD0);
 const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 export const cheerPushOn = () => ls.get(PK) === '1';
 const pushSubs = new Set<() => void>(), pushChanged = () => pushSubs.forEach((f) => f());
 export const onCheerPush = (f: () => void) => { pushSubs.add(f); return () => { pushSubs.delete(f); }; };
 export const cheerPushSupported = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const pushed = (): string[] => { try { return JSON.parse(ls.get(PD) ?? '[]'); } catch { return []; } };
+const pushed = (): string[] => { try { return JSON.parse(ls.get(pd()) ?? '[]'); } catch { return []; } };
 
 async function subscription(): Promise<PushSubscription> {
   const reg = await navigator.serviceWorker.ready;
@@ -178,14 +194,14 @@ async function registerAll() {
   const done = new Set(pushed()), todo = getState().grupos.filter((g) => !done.has(g.code + g.member)); if (!todo.length) return;
   const sub = (await subscription()).toJSON();
   for (const g of todo) { try { await call({ action: 'push', ...auth(g), sub }); done.add(g.code + g.member); } catch {} }
-  ls.set(PD, JSON.stringify([...done]));
+  ls.set(pd(), JSON.stringify([...done]));
 }
 /** Devuelve un mensaje si no se ha podido activar. */
 export async function enableCheerPush(): Promise<string | null> {
   if (!cheerPushSupported()) return /iPhone|iPad/.test(navigator.userAgent) ? 'En iPhone y iPad los avisos solo funcionan con Zarzu en la pantalla de inicio: en Safari, pulsa Compartir › «Añadir a pantalla de inicio» y ábrela desde ahí.' : 'Este navegador no admite avisos.';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return 'Has rechazado los avisos. Puedes permitirlos en los ajustes de notificaciones del móvil.';
-  ls.set(PK, '1'); ls.set(PD, null);
+  ls.set(PK, '1'); ls.set(pd(), null);
   try { await registerAll(); } catch { ls.set(PK, null); return 'No se han podido activar los avisos. Inténtalo de nuevo.'; }
   pushChanged(); return null;
 }
@@ -195,7 +211,7 @@ export async function disableCheerPush() {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) for (const g of getState().grupos) void call({ action: 'unpush', ...auth(g), endpoint: sub.endpoint }).catch(() => {});
   } catch {}
-  ls.set(PD, null);
+  ls.set(pd(), null);
 }
 // Al entrar en un grupo nuevo (también desde otro dispositivo, por Puter) se apunta este dispositivo solo.
 subscribe(() => { if (cheerPushOn()) void configReady().then((c) => (c.groups ? registerAll() : undefined)).catch(() => {}); });

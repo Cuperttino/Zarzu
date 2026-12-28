@@ -7,7 +7,7 @@ import type { State } from './store.ts';
 
 export const SCALARS = ['name', 'settings', 'place', 'lastRead', 'rosary', 'parish', 'misa', 'mySaint', 'novena', 'corona', 'plan', 'newsSeen', 'avatar'] as const;
 export type Scalar = (typeof SCALARS)[number];
-export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'pasaporte' | 'grupos' | 'gruposGone' | 'rev'>;
+export type Doc = Pick<State, Scalar | 'favorites' | 'favGone' | 'verses' | 'godSpeaks' | 'badgesSeen' | 'activity' | 'journal' | 'examenes' | 'pasaporte' | 'grupos' | 'gruposGone' | 'album' | 'rev'>;
 
 export const favKey = (f: { kind: string; id: string }) => `${f.kind}:${f.id}`;
 const actKey = (a: { kind: string; ref: string; day: string }) => `${a.kind}:${a.ref}:${a.day}`;
@@ -15,7 +15,7 @@ const byDayDesc = (a: { day: string }, b: { day: string }) => b.day.localeCompar
 
 export function toDoc(s: State): Doc {
   const d = {} as Doc;
-  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'pasaporte', 'grupos', 'gruposGone', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
+  for (const k of [...SCALARS, 'favorites', 'favGone', 'verses', 'godSpeaks', 'badgesSeen', 'activity', 'journal', 'examenes', 'pasaporte', 'grupos', 'gruposGone', 'album', 'rev'] as const) (d as Record<string, unknown>)[k] = s[k];
   return d;
 }
 
@@ -53,6 +53,9 @@ export function mergeDocs(local: Doc, remote: Partial<Doc>): Doc {
   const lp = local.plan, rp = remote.plan;
   if (lp && rp && lp.start === rp.start && out.plan) out.plan = { ...out.plan, read: { ...rp.read, ...lp.read } };
   const g = mergeGroups(local, remote); out.grupos = g.grupos; out.gruposGone = g.gruposGone;
+  // Álbum de santos: se juntan los sobres abiertos en todos los dispositivos. Si uno se abrió en dos a la vez, vale el mismo cromo en todos.
+  const alb = { ...(local.album ?? {}) }; for (const [k, v] of Object.entries(remote.album ?? {})) if (!alb[k] || v < alb[k]) alb[k] = v;
+  out.album = Object.fromEntries(Object.entries(alb).sort(([a], [b]) => a.localeCompare(b)));
   out.badgesSeen = local.badgesSeen || remote.badgesSeen ? [...new Set([...(local.badgesSeen ?? []), ...(remote.badgesSeen ?? [])])] : null;
   return out;
 }

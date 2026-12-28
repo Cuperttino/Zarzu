@@ -1,0 +1,26 @@
+# El despertador de la Hora Zarzu. Entre las 11:00 y las 20:00 pregunta al servidor si a algún grupo le toca empezar, para que
+# el aviso llegue aunque nadie tenga la app abierta. No necesita claves: la llamada no revela nada y solo empieza lo que ya tocaba.
+# GitHub solo lo ejecuta desde la rama main. La hora va en UTC y cubre el horario de invierno y el de verano.
+name: Hora Zarzu
+on:
+  schedule:
+    - cron: '*/10 9-18 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency: hora-zarzu
+jobs:
+  despertador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Preguntar tres veces, cada tres minutos
+        run: |
+          for i in 1 2 3; do
+            curl -fsS -m 30 --retry 2 https://zarzu.vercel.app/api/cron/hora || true; echo
+            [ "$i" = 3 ] || sleep 180
+          done
+      - name: Que GitHub no lo apague por falta de cambios en el repositorio
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/hora.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}

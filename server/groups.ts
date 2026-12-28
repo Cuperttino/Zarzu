@@ -4,6 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, clientIp, env, fetchWithTimeout, json } from './http.js';
 import { generateVapid, sendPush, type PushSub, type Vapid } from './push.js';
+import { DURA, HASTA, attend, aviso, due, endOf, expected, fielOf, goOf, golden, madridMs, mergeRacha, pick, rachaNow, readRacha, stale, view, type Go, type Mas, type Racha } from './hora.js';
 
 // ---------- almacenamiento ----------
 interface Store {
@@ -14,6 +15,8 @@ interface Store {
   del(k: string): Promise<void>;
   hget(k: string, f: string): Promise<string | null>;
   hset(k: string, f: string, v: string): Promise<void>;
+  /** Guarda el campo solo si no existe; devuelve si lo ha guardado. */
+  hsetnx(k: string, f: string, v: string): Promise<boolean>;
   hdel(k: string, f: string): Promise<void>;
   hgetall(k: string): Promise<Record<string, string>>;
   hincr(k: string, f: string, by?: number): Promise<number>;
@@ -44,6 +47,7 @@ function redisStore(url: string, token: string): Store {
     del: async (k) => { await cmd('DEL', k); },
     hget: async (k, f) => (await cmd('HGET', k, f)) as string | null,
     hset: async (k, f, v) => { await cmd('HSET', k, f, v); },
+    hsetnx: async (k, f, v) => Number(await cmd('HSETNX', k, f, v)) === 1,
     hdel: async (k, f) => { await cmd('HDEL', k, f); },
     hgetall: async (k) => { const a = ((await cmd('HGETALL', k)) ?? []) as string[]; const o: Record<string, string> = {}; for (let i = 0; i < a.length; i += 2) o[a[i]] = a[i + 1]; return o; },
     hincr: async (k, f, by = 1) => Number(await cmd('HINCRBY', k, f, by)),
@@ -64,6 +68,7 @@ function memoryStore(): Store {
     del: async (k) => { kv.delete(k); hs.delete(k); ls.delete(k); },
     hget: async (k, f) => h(k).get(f) ?? null,
     hset: async (k, f, v) => { h(k).set(f, v); },
+    hsetnx: async (k, f, v) => { if (h(k).has(f)) return false; h(k).set(f, v); return true; },
     hdel: async (k, f) => { h(k).delete(f); },
     hgetall: async (k) => Object.fromEntries(h(k)),
     hincr: async (k, f, by = 1) => { const n = Number(h(k).get(f) ?? 0) + by; h(k).set(f, String(n)); return n; },
@@ -98,7 +103,14 @@ export interface Member { id: string; name: string; joined: string; lastAt: stri
 export interface Intention { id: string; m: string; name: string; text: string; at: string }
 export interface FeedItem { type: 'act' | 'cheer'; m: string; name: string; kind?: string; label?: string; to?: string; toName?: string; at: string }
 
-const K = { group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
+/** En la rama de prueba, la Hora Zarzu y las rachas se guardan aparte y solo avisan a los móviles que tienen abierta la prueba:
+ *  comparte base de datos con la app publicada, y así probar no molesta a nadie ni cambia nada de verdad. */
+let host = '';
+/** Lo llama cada petición, por si Vercel no dice en qué entorno está: cualquier dirección suya que no sea la publicada es de prueba. */
+export const setHost = (h: string) => { host = h; };
+export const esPrueba = () => (env('VERCEL_ENV') ? env('VERCEL_ENV') !== 'production' : env('HORA_PRUEBA') === '1' || (host.endsWith('.vercel.app') && host !== 'zarzu.vercel.app'));
+const pv = () => (esPrueba() ? 'pv:' : '');
+const K = { mas: (c: string) => `${pv()}grp:${c}:hora`, horas: () => `${pv()}horas`, group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
 
 /** Solo el nombre corto de un avatar («paloma»); cualquier otra cosa se ignora. */
 const avatarId = (v: unknown) => (typeof v === 'string' && /^[a-z][a-z-]{1,23}$/.test(v) ? v : undefined);
@@ -138,23 +150,26 @@ async function dropAsk(c: string, id: string, prays: Record<string, string>) {
 }
 
 /** El grupo tal como lo ve `me`. Todo se lee en una sola petición a Redis. */
-async function state(c: string, who: Member | { id: unknown; secret: unknown }) {
+async function state(c: string, who: Member | { id: unknown; secret: unknown }, racha?: unknown) {
   const today = madridDay(), w = weekOf(today), id = String(who.id ?? '');
-  const [hash, raw, mem, week, feed, total, asks, prays] = await Promise.all([db().get(K.sec(id)), db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), FEED), db().get(K.total(c)), db().hgetall(K.asks(c)), db().hgetall(K.prays(c))]);
+  const [hash, raw, mem, week, feed, total, asks, prays, mas] = await Promise.all([db().get(K.sec(id)), db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.week(c, w)), db().lrange(K.feed(c), FEED), db().get(K.total(c)), db().hgetall(K.asks(c)), db().hgetall(K.prays(c)), db().hgetall(K.mas(c))]);
   if ('secret' in who && (!hash || typeof who.secret !== 'string' || hash !== sha(who.secret) || !mem[id])) throw new HttpError(403, 'No perteneces a este grupo.', 'forbidden');
   if (!raw) throw new HttpError(404, 'No existe ningún grupo con ese código.', 'no_group');
-  const all = Object.values(mem).map((r) => JSON.parse(r) as Member);
+  const all = Object.values(mem).map((r) => JSON.parse(r) as Member), g = JSON.parse(raw) as { code: string; name: string; created: string };
+  await Promise.all([ensureHora(c, g.name, all, mas, today, true), saveRacha(c, id, mas, racha, today)]);
   // Quien no comparte su lectura: los demás no ven el capítulo en ningún sitio (ni en su perfil, ni en la lista, ni en «Lo último»).
   const hidden = new Set(all.filter((m) => !m.shareReading && m.id !== id).map((m) => m.id));
   const members = all.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
-    .map(({ days, ...m }) => ({ ...m, ...(hidden.has(m.id) ? { reading: null, lastLabel: m.lastKind === 'reading' ? 'la Biblia' : m.lastLabel } : {}), week: Number(week[m.id] ?? 0), streak: streak(days, today) }));
+    .map(({ days, ...m }) => ({ ...m, ...(hidden.has(m.id) ? { reading: null, lastLabel: m.lastKind === 'reading' ? 'la Biblia' : m.lastLabel } : {}), week: Number(week[m.id] ?? 0), streak: streak(days, today),
+      // Su racha de Zarzu, la misma que ve en su app. Hasta que abra la versión nueva se enseña la que consta en el grupo.
+      racha: Math.max(rachaNow(mas[`z:${m.id}`], today), streak(days, today)) }));
   const items = feed.map((f) => JSON.parse(f) as FeedItem);
   // La vidriera de hoy sale de «Lo último»: cada cosa rezada hoy enciende un cristal, por orden.
   const acts = items.filter((f) => f.type === 'act' && KINDS.has(f.kind ?? '') && madridDay(new Date(f.at)) === today).reverse().sort((a, b) => a.at.localeCompare(b.at));
   const panes = panesFor(members.length);
   const weekCount = Object.values(week).reduce((s, v) => s + Number(v), 0);
   return {
-    group: JSON.parse(raw) as { code: string; name: string; created: string }, me: id, members,
+    group: g, me: id, members, hora: view(mas, id, today, Date.now(), all.map((m) => m.id)),
     today: { day: today, panes, count: acts.length, lit: acts.slice(0, panes).map((f) => ({ m: f.m, name: f.name, kind: f.kind!, at: f.at })) },
     intentions: Object.values(asks).map((v) => JSON.parse(v) as Intention).filter((x) => fresh(x) && mem[x.m]).sort((a, b) => b.at.localeCompare(a.at))
       .map((x) => ({ ...x, prays: Object.keys(prays).filter((f) => f.startsWith(`${x.id}:`)).map((f) => f.slice(x.id.length + 1)), mine: prays[`${x.id}:${id}`] === today })),
@@ -184,8 +199,8 @@ function pushSub(v: unknown): PushSub {
 let pushTest: ((sub: PushSub, data: object) => Promise<number>) | null = null;
 export const setPushForTests = (f: typeof pushTest) => { pushTest = f; };
 /** Manda un aviso a todos los dispositivos de un miembro y olvida los que ya no existen. */
-async function notify(memberId: string, data: { title: string; body: string; url: string; tag?: string }) {
-  const subs = await db().hgetall(K.push(memberId)); if (!Object.keys(subs).length) return 0;
+async function notify(memberId: string, data: { title: string; body: string; url: string; tag?: string }, ok: (s: PushSub & { h?: string }) => boolean = () => true) {
+  const subs = Object.fromEntries(Object.entries(await db().hgetall(K.push(memberId))).filter(([, v]) => ok(JSON.parse(v)))); if (!Object.keys(subs).length) return 0;
   const keys = await vapidKeys(); let sent = 0;
   await Promise.all(Object.entries(subs).map(async ([f, raw]) => {
     const st = await (pushTest ?? ((s, d) => sendPush(s, d, keys)))(JSON.parse(raw) as PushSub, data).catch(() => 0);
@@ -193,6 +208,70 @@ async function notify(memberId: string, data: { title: string; body: string; url
     if (st === 404 || st === 410) await db().hdel(K.push(memberId), f);
   }));
   return sent;
+}
+
+// ---------- La Hora Zarzu (las reglas están en hora.ts) ----------
+const aqui = (s: { h?: string }) => (s.h === 'pv') === esPrueba();
+const hm = (ms: number) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+/** Guarda un campo en la base de datos y en la copia que se está usando. */
+const put = async (c: string, mas: Mas, f: string, v: string) => { mas[f] = v; await db().hset(K.mas(c), f, v); };
+/** Avisa a los del grupo, menos a quien haya silenciado la Hora Zarzu y a `not`. */
+const tell = (ids: string[], mas: Mas, c: string, text: (id: string) => { title: string; body: string }, not?: string) => Promise.all(ids.filter((id) => id !== not && mas[`nq:${id}`] !== '1').map((id) => notify(id, { ...text(id), url: `/grupos/${c}/hora`, tag: `hora-${c}` }, aqui).catch(() => 0)));
+
+/** Prepara la hora sorpresa de hoy y, si ya ha llegado, la empieza y avisa a todos. Lo llaman el despertador y cualquiera que abra el grupo:
+ *  da igual quién llegue primero, solo empieza una vez. Cambia `mas` para que quien llama vea lo último. */
+async function ensureHora(c: string, name: string, members: Member[], mas: Mas, today: string, visit: boolean): Promise<boolean> {
+  const now = Date.now(), jobs: Promise<unknown>[] = []; let planned = false;
+  if (!mas[`at:${today}`]) {
+    planned = true;
+    const at = String(pick(today, now));
+    mas[`at:${today}`] = (await db().hsetnx(K.mas(c), `at:${today}`, at)) ? at : (await db().hget(K.mas(c), `at:${today}`)) ?? at;
+    for (const f of stale(mas, today)) { delete mas[f]; jobs.push(db().hdel(K.mas(c), f)); }
+  }
+  const s = due(mas, today, now); let started = false;
+  if (s) started = await startHora(c, name, members, mas, today, s);
+  // Lista de grupos para el despertador. Un grupo en el que no entra nadie en dos semanas deja de recibir avisos.
+  const came = visit && mas.seen !== today; if (came) jobs.push(put(c, mas, 'seen', today));
+  if (planned || started || came) jobs.push(db().hset(K.horas(), c, JSON.stringify({ v: mas.seen ?? today, d: today, at: Number(mas[`at:${today}`]), go: mas[`go:${today}`] ? 1 : 0 })));
+  await Promise.all(jobs); return started;
+}
+async function startHora(c: string, name: string, members: Member[], mas: Mas, today: string, s: number): Promise<boolean> {
+  const prev = Object.keys(mas).filter((k) => k.startsWith('go:') && k.slice(3) < today).map((k) => k.slice(3)).sort().pop() ?? null;
+  const go: Go = { s, p: prev, e: expected(members, Date.now()) };
+  if (!(await db().hsetnx(K.mas(c), `go:${today}`, JSON.stringify(go)))) { mas[`go:${today}`] = (await db().hget(K.mas(c), `go:${today}`)) ?? JSON.stringify(go); return false; }
+  mas[`go:${today}`] = JSON.stringify(go);
+  await tell(members.map((m) => m.id), mas, c, (id) => aviso(name, fielOf(mas, id), prev, hm(s + DURA)));
+  return true;
+}
+/** Quien reza durante la hora queda apuntado solo, sin pulsar nada. */
+async function attendHora(c: string, me: Member, when: Date) {
+  const day = madridDay(when), today = madridDay(), [mas, mem, raw] = await Promise.all([db().hgetall(K.mas(c)), db().hgetall(K.mem(c)), db().get(K.group(c))]);
+  const members = Object.values(mem).map((r) => JSON.parse(r) as Member), name = raw ? (JSON.parse(raw) as { name: string }).name : '';
+  await ensureHora(c, name, members, mas, today, true);
+  const g = goOf(mas, day), t = when.getTime(); if (!g || t < g.s - 60000 || t > endOf(g) || mas[`a:${day}:${me.id}`]) return;
+  if (!(await db().hsetnx(K.mas(c), `a:${day}:${me.id}`, when.toISOString()))) return;
+  mas[`a:${day}:${me.id}`] = when.toISOString();
+  const old = fielOf(mas, me.id); await put(c, mas, `st:${me.id}`, JSON.stringify(attend(old, day, g.p, old ? goOf(mas, old.f)?.p ?? null : null)));
+  const alive = (id: string) => !!mem[id];
+  if (golden(mas, day, alive) && (await db().hsetnx(K.mas(c), `gold:${day}`, '1'))) await tell(Object.keys(mem).filter((id) => mas[`a:${day}:${id}`]), mas, c, () => ({ title: '✨ ¡Estáis todos!', body: `${name} ha llegado entero a la Hora Zarzu. Corre a abrir tu sobre dorado.` }), me.id);
+}
+async function saveRacha(c: string, id: string, mas: Mas, v: unknown, today: string) {
+  const neu = readRacha(v, today); if (!neu) return;
+  const old = mas[`z:${id}`] ? JSON.parse(mas[`z:${id}`]) as Racha : null, next = JSON.stringify(mergeRacha(old, neu)); if (next !== mas[`z:${id}`]) await put(c, mas, `z:${id}`, next);
+}
+/** El despertador: mira todos los grupos con una sola lectura y empieza las horas que tocan. Se puede llamar las veces que se quiera. */
+export async function horaTick(req: Request): Promise<Response> {
+  await limit(req, 'tick', 120);
+  const now = Date.now(), today = madridDay(); let started = 0;
+  if (now >= madridMs(today, HASTA)) return json({ ok: true, started });
+  const all = Object.entries(await db().hgetall(K.horas())).map(([c, v]) => ({ c, ...(JSON.parse(v) as { v: string; d: string; at: number; go: number }) }));
+  const todo = all.filter((x) => Date.parse(today) - Date.parse(x.v) <= 14 * 86400000 && (x.d !== today || (x.at && x.at <= now && !x.go)));
+  await Promise.all(todo.map(async ({ c }) => {
+    const [raw, mem, mas] = await Promise.all([db().get(K.group(c)), db().hgetall(K.mem(c)), db().hgetall(K.mas(c))]);
+    if (!raw || !Object.keys(mem).length) { await db().hdel(K.horas(), c); return; }
+    if (await ensureHora(c, (JSON.parse(raw) as { name: string }).name, Object.values(mem).map((r) => JSON.parse(r) as Member), mas, today, false).catch((e) => { console.error(e); return false; })) started++;
+  }));
+  return json({ ok: true, started });
 }
 
 // ---------- ruta ----------
@@ -222,13 +301,13 @@ export async function groupsRoute(req: Request): Promise<Response> {
       await db().lpush(K.feed(c), JSON.stringify({ type: 'act', m: m.id, name: who, kind: 'joined', label: g.name, at: m.joined } satisfies FeedItem), FEED);
       return json({ ...(await state(c, m)), secret });
     }
-    case 'state': return json(await state(c, { id: b.member, secret: b.secret }));
+    case 'state': return json(await state(c, { id: b.member, secret: b.secret }, b.racha));
     case 'vapid': return json({ publicKey: (await vapidKeys()).publicKey });
     case 'push': {
       const me = await auth(c, b.member, b.secret), sub = pushSub(b.sub), mine = await db().hgetall(K.push(me.id));
       const f = sha(sub.endpoint).slice(0, 16);
       if (!mine[f] && Object.keys(mine).length >= 8) throw new HttpError(409, 'Demasiados dispositivos con avisos.', 'full');
-      await db().hset(K.push(me.id), f, JSON.stringify(sub));
+      await db().hset(K.push(me.id), f, JSON.stringify(esPrueba() ? { ...sub, h: 'pv' } : sub));
       return json({ ok: true });
     }
     case 'unpush': {
@@ -252,7 +331,38 @@ export async function groupsRoute(req: Request): Promise<Response> {
         db().incr(K.total(c)),
         db().lpush(K.feed(c), JSON.stringify({ type: 'act', m: me.id, name: me.name, kind, label: kind === 'reading' && !me.shareReading ? 'la Biblia' : label, at: now } satisfies FeedItem), FEED),
       ]);
+      await attendHora(c, me, when).catch((e) => console.error(e)); // un fallo aquí nunca puede perder una oración
       return json({ ok: true });
+    }
+    // Repetir algo ya contado hoy: no suma ni sale en «Lo último», pero sirve para llegar a la Hora Zarzu.
+    case 'presente': {
+      const me = await auth(c, b.member, b.secret), sent = Date.parse(String(b.at ?? ''));
+      if ((await db().incr(`rlh:${me.id}:${new Date().toISOString().slice(0, 13)}`, 3600)) > 60) throw new HttpError(429, 'Demasiadas actividades seguidas.', 'rate');
+      await attendHora(c, me, sent > Date.now() - 3 * 86400000 && sent <= Date.now() ? new Date(sent) : new Date()); return json({ ok: true });
+    }
+    case 'horaPush': {
+      const me = await auth(c, b.member, b.secret);
+      if (b.on === false) await db().hset(K.mas(c), `nq:${me.id}`, '1'); else await db().hdel(K.mas(c), `nq:${me.id}`);
+      return json(await state(c, me));
+    }
+    // Botones que solo existen en la rama de prueba: para no tener que esperar a la hora sorpresa.
+    case 'horaTest': {
+      if (!esPrueba()) throw new HttpError(404, 'Solo está en la rama de prueba.', 'not_found');
+      const me = await auth(c, b.member, b.secret), today = madridDay();
+      if (b.what === 'sorpresa') await new Promise((r) => setTimeout(r, Math.min(Number(b.ms) || Infinity, 12000 + Math.random() * 28000)));
+      const [mas, mem, g] = await Promise.all([db().hgetall(K.mas(c)), db().hgetall(K.mem(c)), groupOf(c)]), members = Object.values(mem).map((r) => JSON.parse(r) as Member), go = goOf(mas, today);
+      if (b.what === 'ya' || b.what === 'sorpresa') {
+        for (const k of Object.keys(mas)) if (k === `go:${today}` || k === `gold:${today}` || k.startsWith(`a:${today}:`)) { delete mas[k]; await db().hdel(K.mas(c), k); }
+        await startHora(c, g.name, members, mas, today, Date.now());
+      } else if (go && b.what === 'acabar') await put(c, mas, `go:${today}`, JSON.stringify({ ...go, x: Date.now() }));
+      else if (go && b.what === 'todos') {
+        for (const m of members) if (!mas[`a:${today}:${m.id}`] && m.id !== me.id) { await put(c, mas, `a:${today}:${m.id}`, new Date().toISOString()); await put(c, mas, `st:${m.id}`, JSON.stringify(attend(fielOf(mas, m.id), today, go.p, null))); }
+        await put(c, mas, `gold:${today}`, '1');
+      } else if (b.what === 'fase') {
+        const n = Math.max(1, Math.min(99, Number(b.n) || 1)), day = today; if (!go) await put(c, mas, `go:${today}`, JSON.stringify({ s: Date.now() - DURA, p: null, e: [], x: Date.now() } satisfies Go));
+        await put(c, mas, `a:${day}:${me.id}`, new Date().toISOString()); await put(c, mas, `st:${me.id}`, JSON.stringify({ l: day, f: day, s: n, n, b: n }));
+      }
+      return json(await state(c, me));
     }
     case 'cheer': {
       const me = await auth(c, b.member, b.secret), to = clean(b.to, 20), raw = await db().hget(K.mem(c), to);
@@ -307,7 +417,7 @@ export async function groupsRoute(req: Request): Promise<Response> {
       const me = await auth(c, b.member, b.secret);
       const [asks, prays] = await Promise.all([db().hgetall(K.asks(c)), db().hgetall(K.prays(c))]);
       const mine = Object.values(asks).map((v) => JSON.parse(v) as Intention).filter((x) => x.m === me.id);
-      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id)), db().del(K.push(me.id)), ...mine.map((x) => dropAsk(c, x.id, prays)), ...Object.keys(prays).filter((f) => f.endsWith(`:${me.id}`)).map((f) => db().hdel(K.prays(c), f))]);
+      await Promise.all([db().hdel(K.mem(c), me.id), db().del(K.sec(me.id)), db().del(K.push(me.id)), ...mine.map((x) => dropAsk(c, x.id, prays)), ...Object.keys(prays).filter((f) => f.endsWith(`:${me.id}`)).map((f) => db().hdel(K.prays(c), f)), ...['st', 'z', 'nq'].map((k) => db().hdel(K.mas(c), `${k}:${me.id}`))]);
       return json({ ok: true });
     }
   }

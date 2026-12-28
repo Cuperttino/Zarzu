@@ -14,6 +14,7 @@ import { BadgeCelebration } from './screens/Badges.tsx';
 import { loadIndex, refreshOffline } from './lib/bible.ts';
 import { part, preload, usePart, type Part } from './lib/lazy.ts';
 import './lib/groups.ts';
+import { SobreToast } from './components/HoraCards.tsx';
 
 // Pantallas que se descargan aparte (ver lib/lazy.ts).
 const S = {
@@ -22,7 +23,7 @@ const S = {
   profile: part(() => import('./screens/Profile.tsx')), advent: part(() => import('./screens/Advent.tsx')), radar: part(() => import('./screens/Radar.tsx')),
   temples: part(() => import('./screens/Temples.tsx')), passport: part(() => import('./screens/Pasaporte.tsx')), wallpaper: part(() => import('./screens/Wallpaper.tsx')),
   rezo: part(() => import('./screens/Rezo.tsx')), music: part(() => import('./screens/Music.tsx')), badges: part(() => import('./screens/Badges.tsx')),
-  extras: part(() => import('./screens/Extras.tsx')), todo: part(() => import('./screens/Todo.tsx')), god: part(() => import('./screens/GodSpeaks.tsx')), welcome: part(() => import('./components/Welcome.tsx')),
+  extras: part(() => import('./screens/Extras.tsx')), todo: part(() => import('./screens/Todo.tsx')), god: part(() => import('./screens/GodSpeaks.tsx')), hora: part(() => import('./screens/Hora.tsx')), welcome: part(() => import('./components/Welcome.tsx')),
 };
 type View = { part: Part<unknown>; el: () => ReactNode } | null;
 const view = <T,>(p: Part<T>, el: (m: T) => ReactNode): View => ({ part: p, el: () => el(p.now()!) });
@@ -70,6 +71,7 @@ function match(path: string): View | undefined {
         }
       });
     case 'perfil':
+      if (seg[1] === 'album') return view(S.hora, (m) => <m.AlbumScreen />);
       if (seg[1] === 'pasaporte') return view(S.passport, (m) => <m.PassportScreen />);
       if (seg[1] === 'novedades') return view(S.welcome, (m) => <m.NewsScreenList />);
       if (seg[1] === 'insignias') return view(S.badges, (m) => <m.BadgesScreen />);
@@ -88,6 +90,7 @@ function match(path: string): View | undefined {
         }
       });
     case 'grupos':
+      if (seg[1] && seg[2] === 'hora') return view(S.hora, (m) => <m.HoraScreen code={seg[1].toUpperCase()} />);
       return view(S.groups, (m) => {
         const code = seg[1]?.toUpperCase();
         if (seg[1] === 'unirse') return <m.GroupsScreen joinCode={seg[2]?.toUpperCase()} />;
@@ -217,6 +220,7 @@ function App() {
     </Screen>
     <Safe quiet><Warm /></Safe>
     <Safe quiet><NarratorBar /></Safe>
+    <Safe quiet><SobreToast /></Safe>
     <Onboarding />
     <Safe quiet><BadgeCelebration /><WelcomeLayer /></Safe>
   </div>;

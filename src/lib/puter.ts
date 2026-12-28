@@ -5,6 +5,7 @@
 //   zarzu:a:<año>    historial de lectura y oración de ese año
 //   zarzu:j:<día>    una entrada del diario
 //   zarzu:x:<id>     un examen de conciencia guardado
+//   zarzu:c          álbum de santos (aparte: una versión antigua de la app abierta en otro móvil no lo toca)
 // Así ningún valor pasa del límite de 399 KB por valor de Puter.
 import { useSyncExternalStore } from 'react';
 import { activityByYear, mergeDocs, toDoc, type Doc } from './cloudMerge.ts';
@@ -47,7 +48,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 async function runSync(p: PuterSDK) {
   const kv = p.kv;
-  const [main, fav, pas] = await Promise.all([kv.get('zarzu:main').then((v) => obj<Main>(v)), kv.get('zarzu:fav').then((v) => obj<Fav>(v)), kv.get('zarzu:p').then((v) => obj<Doc['pasaporte']>(v))]);
+  const [main, fav, pas, alb] = await Promise.all([kv.get('zarzu:main').then((v) => obj<Main>(v)), kv.get('zarzu:fav').then((v) => obj<Fav>(v)), kv.get('zarzu:p').then((v) => obj<Doc['pasaporte']>(v)), kv.get('zarzu:c').then((v) => obj<Doc['album']>(v))]);
   const local = toDoc(getState());
   // Del historial y el diario solo se descarga lo que ha cambiado.
   const localYears = activityByYear(local.activity);
@@ -60,6 +61,7 @@ async function runSync(p: PuterSDK) {
     Promise.all(exIds.map((id) => kv.get(`zarzu:x:${id}`).then((v) => [id, obj<Doc['examenes'][string]>(v)] as const))),
   ]);
   const remote: Partial<Doc> = main ? { ...main, ...(fav ?? {}), activity: acts.flat(), journal: Object.fromEntries(entries.filter(([, e]) => e)) as Doc['journal'], examenes: Object.fromEntries(exams.filter(([, e]) => e)) as Doc['examenes'], ...(pas ? { pasaporte: pas } : {}) } : { ...(fav ?? {}), ...(pas ? { pasaporte: pas } : {}) };
+  if (alb) remote.album = alb;
   const merged = mergeDocs(local, remote);
   if (!same(merged, local)) applyRemote({ ...merged, ...(merged.name ? { onboarded: true } : {}) });
 
@@ -72,6 +74,7 @@ async function runSync(p: PuterSDK) {
   const xIdx: Record<string, string> = {};
   for (const [id, e] of Object.entries(merged.examenes ?? {})) { xIdx[id] = e.updated; if (main?.xIdx?.[id] !== e.updated) writes.push(kv.set(`zarzu:x:${id}`, e, OPT)); }
   if (!same(merged.pasaporte ?? {}, pas ?? {})) writes.push(kv.set('zarzu:p', merged.pasaporte ?? {}, OPT));
+  if (!same(merged.album, alb ?? {})) writes.push(kv.set('zarzu:c', merged.album, OPT));
   const nextFav: Fav = { favorites: merged.favorites, favGone: merged.favGone };
   if (!same(nextFav, fav ?? {})) writes.push(kv.set('zarzu:fav', nextFav, OPT));
   await Promise.all(writes); // el índice se sube después, cuando ya están las piezas
