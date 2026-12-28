@@ -731,3 +731,12 @@ test('álbum de santos: siempre uno distinto hasta completarlo, y sin perder nin
   const m = mergeDocs(doc({ album: { a: 'pedro', b: 'ines' } }), { album: { b: 'ana', c: 'lucia' } }); assert.deepEqual(m.album, { a: 'pedro', b: 'ana', c: 'lucia' }); assert.deepEqual(mergeDocs(doc({ album: m.album }), {}).album, m.album, 'un móvil con la versión antigua no borra el álbum');
   const st = { group: { code: 'G', name: 'Coro' }, hora: { sobres: [{ day: '2027-01-14', gold: true, start: 5 }] } } as never; assert.deepEqual(pendientes([st], { 'G:2027-01-14': 'pedro' }, '').map((x) => x.key), ['G:2027-01-14:o']);
 });
+
+test('alarmas de Vercel: caben en el plan gratuito y cubren la Hora Zarzu en invierno y en verano', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { crons } = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string; schedule: string }[] };
+  assert.ok(crons.length <= 100); assert.equal(new Set(crons.map((c) => c.schedule)).size, crons.length);
+  for (const c of crons) { assert.equal(c.path, '/api/cron/hora'); assert.match(c.schedule, /^\d{1,2} \d{1,2} \* \* \*$/, 'solo una vez al día cada una'); }
+  const horas = new Set(crons.map((c) => Number(c.schedule.split(' ')[1])));
+  for (const desfase of [1, 2]) for (let h = 11; h < 20; h++) assert.ok(horas.has(h - desfase), `falta alarma a las ${h}:00 con UTC+${desfase}`);
+});
