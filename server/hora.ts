@@ -63,7 +63,8 @@ export function view(mas: Mas, me: string, today: string, now: number, ids: stri
   const alive = (id: string) => ids.includes(id), days = daysOf(mas).filter((d) => d <= today);
   const one = (d: string | undefined) => { const g = d ? goOf(mas, d) : null; return g ? { day: d!, start: g.s, end: endOf(g), here: Object.fromEntries(Object.entries(hereOf(mas, d!)).filter(([id]) => alive(id))), expected: g.e.filter(alive), gold: golden(mas, d!, alive) } : null; };
   return {
-    today, now, from: DESDE, to: HASTA, last: one(days[0]), prev: one(days[1]),
+    // `no`: hoy ya no habrá. El margen de horas tampoco se cuenta.
+    today, now, no: !mas[`go:${today}`] && (mas[`at:${today}`] === '0' || now >= madridMs(today, HASTA)), last: one(days[0]), prev: one(days[1]),
     st: Object.fromEntries(ids.map((id) => [id, fielOf(mas, id)]).filter((x): x is [string, Fiel] => !!x[1]).map(([id, s]) => [id, { last: s.l, s: s.s, n: s.n, b: s.b }])),
     // Sobres que te corresponden: uno por cada Hora Zarzu a la que llegaste y otro dorado si llegasteis todos. Se pueden abrir durante una semana.
     sobres: days.filter((d) => d >= prevDay(today, 7) && mas[`a:${d}:${me}`]).map((d) => ({ day: d, start: goOf(mas, d)?.s ?? 0, gold: golden(mas, d, alive) })),

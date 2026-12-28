@@ -40,7 +40,7 @@ export function HoraGroupCard({ st }: { st: GState }) {
   return <Link to={`/grupos/${st.group.code}/hora`} label="Hora Zarzu" className={`press mt-3 flex items-center gap-4 rounded-3xl p-4 ${h ? 'hora-viva text-tinta' : 'tile'}`}>
     {sobre && !h ? <SobreIcon gold={sobre.gold} size={54} /> : <span className={`grid h-16 w-14 shrink-0 place-items-center rounded-2xl ${h ? '' : 'bg-deep'}`}><Vela lit={!!h} left={h ? (h.end - now) / (h.end - h.start) : .8} className="h-14" /></span>}
     <span className="min-w-0 flex-1"><b className="block text-[16.5px] font-semibold">Hora Zarzu</b>
-      {h ? <span className="mt-1 block"><CuentaAtras ms={h.end - now} size="sm" /></span> : <span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{sobre ? `Tienes un sobre${sobre.gold ? ' dorado' : ''} por abrir` : today ? `La de hoy fue a las ${reloj(last!.start)}. ${n === 0 ? 'No llegó nadie.' : n === 1 ? 'Llegó una persona.' : `Llegasteis ${n}.`}` : 'Hoy puede saltar en cualquier momento, de 11:00 a 20:00'}</span>}</span>
+      {h ? <span className="mt-1 block"><CuentaAtras ms={h.end - now} size="sm" /></span> : <span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{sobre ? `Tienes un sobre${sobre.gold ? ' dorado' : ''} por abrir` : today ? `La de hoy fue a las ${reloj(last!.start)}. ${n === 0 ? 'No llegó nadie.' : n === 1 ? 'Llegó una persona.' : `Llegasteis ${n}.`}` : st.hora.no ? 'Hoy no ha habido. Mañana, otra' : 'Hoy, a una hora sorpresa'}</span>}</span>
     <Icon name="chevron" size={16} className={h ? '' : 'text-muted/70'} />
   </Link>;
 }

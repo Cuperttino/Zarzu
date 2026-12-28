@@ -683,7 +683,7 @@ test('hora zarzu: de principio a fin en el servidor', async (t) => {
   const pray = (n: string, ref = 'ave-maria') => call({ action: 'log', ...M[n], kind: 'prayer', label: 'Ave María', ref });
   for (const n of ['Ana', 'Berto', 'Carla']) await pray(n); // Dani no ha rezado esta semana: no se le espera
   await call({ action: 'horaPush', ...M.Carla, on: false });
-  let s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.last, null); assert.deepEqual(s.hora.sobres, []); assert.ok(!/"at"|next|plan/.test(JSON.stringify(s.hora)), 'la hora sorpresa no se cuenta');
+  let s = await call({ action: 'state', ...M.Ana }); assert.equal(s.hora.last, null); assert.deepEqual(s.hora.sobres, []); assert.ok(!/"at"|next|plan/.test(JSON.stringify(s.hora)), 'la hora sorpresa no se cuenta'); assert.ok(!('from' in s.hora || 'to' in s.hora) && s.hora.no === false, 'ni el margen');
   assert.deepEqual(await tick(), { ok: true, started: 0 });
   at('2027-01-14T18:00:00Z'); assert.equal((await tick()).started, 1); assert.equal((await tick()).started, 0, 'solo empieza una vez');
   assert.deepEqual(sent.map((x) => x.to).sort(), ['Ana', 'Berto', 'Dani'], 'Carla lo ha silenciado'); assert.equal(sent[0].url, `/grupos/${code}/hora`); assert.match(sent[0].body, /20:00/); sent.length = 0;

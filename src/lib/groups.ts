@@ -11,7 +11,7 @@ export interface GPane { m: string; name: string; kind: string; at: string }
 export interface GIntention { id: string; m: string; name: string; text: string; at: string; /** Quiénes han rezado por ella. */ prays: string[]; /** Ya he rezado hoy por ella. */ mine: boolean }
 /** Una Hora Zarzu que ya ha empezado: quién ha llegado (y a qué hora) y a quién se espera. */
 export interface GHora1 { day: string; start: number; end: number; here: Record<string, string>; expected: string[]; gold: boolean }
-export interface GHora { today: string; now: number; from: number; to: number; last: GHora1 | null; prev: GHora1 | null; st: Record<string, { last: string; s: number; n: number; b: number }>; sobres: { day: string; gold: boolean; start: number }[]; quiet: boolean; /** Diferencia entre el reloj del servidor y el de este móvil. */ skew?: number }
+export interface GHora { today: string; now: number; /** Hoy ya no habrá. */ no?: boolean; last: GHora1 | null; prev: GHora1 | null; st: Record<string, { last: string; s: number; n: number; b: number }>; sobres: { day: string; gold: boolean; start: number }[]; quiet: boolean; /** Diferencia entre el reloj del servidor y el de este móvil. */ skew?: number }
 export interface GState { group: { code: string; name: string; created: string }; me: string; members: GMember[]; feed: GFeed[]; week: { start: string; count: number; goal: number }; total: number; /** Falta en las copias guardadas por versiones anteriores. */ today?: { day: string; panes: number; count: number; lit: GPane[] }; intentions?: GIntention[]; hora?: GHora }
 
 /** ¿Hay grupos en este servidor? `null` mientras aún no se sabe (la configuración está llegando). */

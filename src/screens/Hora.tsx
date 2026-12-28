@@ -36,8 +36,8 @@ export function HoraScreen({ code }: { code: string }) {
         <div className="mt-6 text-pop"><CuentaAtras ms={h.end - now} /></div>
         <p className="mt-5 text-[15.5px] leading-snug">{yo ? <b className="font-semibold">Has llegado a las {reloj(Date.parse(here[st.me]) + 0)}. Tu aureola está encendida.</b> : `Reza lo que quieras antes de las ${reloj(h.end - (st.hora.skew ?? 0))}`}</p>
       </> : <>
-        <h2 className="display mt-6 text-[1.4rem]">{today ? 'La de hoy ya ha pasado' : now >= limite(st, st.hora.to) ? 'Hoy no ha habido' : now < limite(st, st.hora.from) ? 'Hoy, a una hora sorpresa' : 'Puede saltar en cualquier momento'}</h2>
-        <p className="mx-auto mt-2.5 max-w-[32ch] text-[15px] leading-snug text-on-deep-2">{today ? `Fue de ${reloj(last!.start)} a ${reloj(last!.end)}. ${n === 0 ? 'No llegó nadie.' : n === 1 ? 'Llegó una persona.' : last!.gold ? `Llegasteis ${n}, todos los que faltabais.` : `Llegasteis ${n}.`} Mañana, otra.` : now >= limite(st, st.hora.to) ? 'Mañana, entre las 11:00 y las 20:00, habrá otra.' : 'Una vez al día, entre las 11:00 y las 20:00, a una hora que no sabe nadie. Dura 60 minutos.'}</p>
+        <h2 className="display mt-6 text-[1.4rem]">{today ? 'La de hoy ya ha pasado' : st.hora.no ? 'Hoy no ha habido' : 'Hoy, a una hora sorpresa'}</h2>
+        <p className="mx-auto mt-2.5 max-w-[32ch] text-[15px] leading-snug text-on-deep-2">{today ? `Fue de ${reloj(last!.start)} a ${reloj(last!.end)}. ${n === 0 ? 'No llegó nadie.' : n === 1 ? 'Llegó una persona.' : last!.gold ? `Llegasteis ${n}, todos los que faltabais.` : `Llegasteis ${n}.`} Mañana, otra.` : st.hora.no ? 'Mañana habrá otra, a una hora sorpresa.' : 'Salta una vez al día, cuando menos te lo esperas, y dura 60 minutos.'}</p>
       </>}
     </section>
 
@@ -61,7 +61,7 @@ export function HoraScreen({ code }: { code: string }) {
     <AlbumLink />
     <Section title="Avisos"><HoraPush g={g} st={st} onState={apply} /></Section>
     <Section title="Cómo funciona"><ul className="space-y-3 text-[15px] leading-snug">{[
-      'Cada día empieza a una hora distinta, entre las 11:00 y las 20:00. No la sabe nadie hasta que salta.',
+      'Cada día empieza a una hora distinta. No la sabe nadie hasta que salta.',
       'Tenéis 60 minutos. Cuenta cualquier oración, el rosario, el evangelio o un capítulo de la Biblia que abras en Zarzu.',
       'Al llegar se enciende tu aureola y ganas un sobre con un santo, siempre uno distinto.',
       'Si llegáis todos los que habéis rezado en la última semana, cada uno gana además un sobre dorado.',
@@ -70,7 +70,6 @@ export function HoraScreen({ code }: { code: string }) {
     {open && <SobreDialog sobre={open} onClose={() => setOpen(null)} />}
   </Page>;
 }
-const limite = (st: GState, h: number) => new Date(`${st.hora!.today}T${String(h).padStart(2, '0')}:00:00`).getTime();
 
 function HoraPush({ g, st, onState }: { g: GroupRef; st: GState; onState: (d: GState) => void }) {
   const push = useSyncExternalStore(onCheerPush, cheerPushOn), on = push && !st.hora!.quiet, [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
