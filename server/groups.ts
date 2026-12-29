@@ -110,7 +110,7 @@ let host = '';
 export const setHost = (h: string) => { host = h; };
 export const esPrueba = () => (env('VERCEL_ENV') ? env('VERCEL_ENV') !== 'production' : env('HORA_PRUEBA') === '1' || (host.endsWith('.vercel.app') && host !== 'zarzu.vercel.app'));
 const pv = () => (esPrueba() ? 'pv:' : '');
-const K = { mas: (c: string) => `${pv()}grp:${c}:hora`, horas: () => `${pv()}horas`, group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
+const K = { mas: (c: string) => `${pv()}grp:${c}:hora`, horas: () => `${pv()}horas`, alarma: () => `${pv()}alarma`, group: (c: string) => `grp:${c}`, mem: (c: string) => `grp:${c}:mem`, feed: (c: string) => `grp:${c}:feed`, week: (c: string, w: string) => `grp:${c}:w:${w}`, total: (c: string) => `grp:${c}:total`, asks: (c: string) => `grp:${c}:int`, prays: (c: string) => `grp:${c}:intp`, sec: (id: string) => `sec:${id}`, push: (id: string) => `push:${id}` };
 
 /** Solo el nombre corto de un avatar («paloma»); cualquier otra cosa se ignora. */
 const avatarId = (v: unknown) => (typeof v === 'string' && /^[a-z][a-z-]{1,23}$/.test(v) ? v : undefined);
@@ -259,11 +259,19 @@ async function saveRacha(c: string, id: string, mas: Mas, v: unknown, today: str
   const neu = readRacha(v, today); if (!neu) return;
   const old = mas[`z:${id}`] ? JSON.parse(mas[`z:${id}`]) as Racha : null, next = JSON.stringify(mergeRacha(old, neu)); if (next !== mas[`z:${id}`]) await put(c, mas, `z:${id}`, next);
 }
+/** Apunta cuándo suenan las alarmas de Vercel (hoy y el último día anterior), para poder comprobar que de verdad llaman. No dice nada de la hora de ningún grupo. */
+async function apunta(req: Request, day: string, now: number): Promise<{ vercel?: Toques[] }> {
+  const old = JSON.parse((await db().get(K.alarma()).catch(() => null)) ?? '[]') as Toques[];
+  if (!req.headers.has('x-vercel-cron-schedule')) return old.length ? { vercel: old } : {};
+  const hoy = old[0]?.day === day ? old[0] : null, next = [{ day, n: (hoy?.n ?? 0) + 1, first: hoy?.first ?? hm(now), last: hm(now) }, ...old.filter((x) => x.day !== day)].slice(0, 2);
+  await db().set(K.alarma(), JSON.stringify(next)).catch(() => {}); return { vercel: next };
+}
+interface Toques { day: string; n: number; first: string; last: string }
 /** El despertador: mira todos los grupos con una sola lectura y empieza las horas que tocan. Se puede llamar las veces que se quiera. */
 export async function horaTick(req: Request): Promise<Response> {
   await limit(req, 'tick', 120);
-  const now = Date.now(), today = madridDay(); let started = 0;
-  if (now >= madridMs(today, HASTA)) return json({ ok: true, started });
+  const now = Date.now(), today = madridDay(), vercel = await apunta(req, today, now); let started = 0;
+  if (now >= madridMs(today, HASTA)) return json({ ok: true, started, ...vercel });
   const all = Object.entries(await db().hgetall(K.horas())).map(([c, v]) => ({ c, ...(JSON.parse(v) as { v: string; d: string; at: number; go: number }) }));
   const at = fija(today), todo = all.filter((x) => Date.parse(today) - Date.parse(x.v) <= 14 * 86400000 && (x.d !== today || (!x.go && (at || x.at) && (at || x.at) <= now)));
   await Promise.all(todo.map(async ({ c }) => {
@@ -271,7 +279,7 @@ export async function horaTick(req: Request): Promise<Response> {
     if (!raw || !Object.keys(mem).length) { await db().hdel(K.horas(), c); return; }
     if (await ensureHora(c, (JSON.parse(raw) as { name: string }).name, Object.values(mem).map((r) => JSON.parse(r) as Member), mas, today, false).catch((e) => { console.error(e); return false; })) started++;
   }));
-  return json({ ok: true, started });
+  return json({ ok: true, started, ...vercel });
 }
 
 // ---------- ruta ----------

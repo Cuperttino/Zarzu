@@ -44,7 +44,7 @@ async function healthRoute(url: URL): Promise<Response> {
 
 export async function route(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  // Las alarmas de Vercel solo existen en la app real, aunque lleguen por la dirección interna del despliegue.
+  // Las alarmas de Vercel solo están encendidas en la app real, aunque lleguen por la dirección interna del despliegue.
   setHost(req.headers.has('x-vercel-cron-schedule') ? 'zarzu.vercel.app' : url.hostname);
   const path = url.pathname.replace(/\/+$/, '');
   const m = req.method;

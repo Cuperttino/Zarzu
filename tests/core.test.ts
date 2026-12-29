@@ -732,11 +732,17 @@ test('álbum de santos: siempre uno distinto hasta completarlo, y sin perder nin
   const st = { group: { code: 'G', name: 'Coro' }, hora: { sobres: [{ day: '2027-01-14', gold: true, start: 5 }] } } as never; assert.deepEqual(pendientes([st], { 'G:2027-01-14': 'pedro' }, '').map((x) => x.key), ['G:2027-01-14:o']);
 });
 
-test('alarmas de Vercel: caben en el plan gratuito y cubren la Hora Zarzu en invierno y en verano', async () => {
+test('alarmas de Vercel: caben en el plan gratuito, cubren toda la Hora Zarzu y se apunta que suenan', async (t) => {
   const { readFileSync } = await import('node:fs');
-  const { crons } = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string; schedule: string }[] };
-  assert.ok(crons.length <= 100); assert.equal(new Set(crons.map((c) => c.schedule)).size, crons.length);
-  for (const c of crons) { assert.equal(c.path, '/api/cron/hora'); assert.match(c.schedule, /^\d{1,2} \d{1,2} \* \* \*$/, 'solo una vez al día cada una'); }
-  const horas = new Set(crons.map((c) => Number(c.schedule.split(' ')[1])));
-  for (const desfase of [1, 2]) for (let h = 11; h < 20; h++) assert.ok(horas.has(h - desfase), `falta alarma a las ${h}:00 con UTC+${desfase}`);
+  const conf = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons?: unknown; schedules: Record<string, { schedule: string; timezone: string; path: string; requestMethod: string }> };
+  assert.equal(conf.crons, undefined, 'las antiguas, fuera: si no, sonarían dos veces');
+  const all = Object.values(conf.schedules).map((c) => { assert.deepEqual([c.timezone, c.path, c.requestMethod], ['Europe/Madrid', '/api/cron/hora', 'GET']); const [m, h, ...r] = c.schedule.split(' '); assert.equal(r.join(' '), '* * *'); assert.equal(h, '11-19'); return m.split(',').map(Number); });
+  for (const m of all) assert.ok([...m, m[0] + 60].every((x, i, a) => !i || x - a[i - 1] >= 15), 'el plan gratuito pide 15 minutos entre toques');
+  assert.deepEqual(all.flat().sort((a, b) => a - b), [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]); assert.ok(all.flat().length * 9 * 31 <= 5000, 'tope de toques al mes');
+  resetGroupsForTests(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-14T10:03:00Z') });
+  const toca = async (iso: string, v = true) => { t.mock.timers.setTime(Date.parse(iso)); return (await horaTick(new Request('http://x/api/cron/hora', v ? { headers: { 'x-vercel-cron-schedule': '0 11-19 * * *' } } : {}))).json(); };
+  assert.deepEqual(await toca('2027-01-14T10:03:00Z', false), { ok: true, started: 0 });
+  await toca('2027-01-14T10:03:00Z'); await toca('2027-01-14T19:10:00Z');
+  assert.deepEqual((await toca('2027-01-15T10:09:00Z')).vercel, [{ day: '2027-01-15', n: 1, first: '11:09', last: '11:09' }, { day: '2027-01-14', n: 2, first: '11:03', last: '20:10' }]);
+  assert.equal((await toca('2027-01-15T10:20:00Z', false)).vercel[0].n, 1, 'preguntar desde fuera no cuenta como toque');
 });
