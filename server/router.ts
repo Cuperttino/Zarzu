@@ -4,6 +4,7 @@ import { liturgyRoute } from './liturgy.js';
 import { newsRoute, FEEDS } from './news.js';
 import { geocodeRoute, placesRoute } from './places.js';
 import { cronRoute } from './push.js';
+import { panelDatos, panelPagina } from './panel.js';
 import { esPrueba, groupsConfigured, groupsRoute, horaTick, setHost } from './groups.js';
 
 function configRoute(): Response {
@@ -59,10 +60,12 @@ export async function route(req: Request): Promise<Response> {
       case '/api/geocode': return await geocodeRoute(url);
       case '/api/cron/reminders': return await cronRoute(req);
       case '/api/cron/hora': return await horaTick(req);
+      case '/api/panel': return panelPagina();
     }
     if (m === 'POST') switch (path) {
       case '/api/cron/reminders': return await cronRoute(req);
       case '/api/groups': return await groupsRoute(req);
+      case '/api/panel': return await panelDatos(req);
     }
     return json({ error: 'Ruta no encontrada.', code: 'not_found' }, { status: 404 });
   } catch (e) {

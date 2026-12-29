@@ -746,3 +746,15 @@ test('alarmas de Vercel: caben en el plan gratuito, cubren toda la Hora Zarzu y 
   assert.deepEqual((await toca('2027-01-15T10:09:00Z')).vercel, [{ day: '2027-01-15', n: 1, first: '11:09', last: '11:09' }, { day: '2027-01-14', n: 2, first: '11:03', last: '20:10' }]);
   assert.equal((await toca('2027-01-15T10:20:00Z', false)).vercel[0].n, 1, 'preguntar desde fuera no cuenta como toque');
 });
+
+test('página privada de grupos: solo con la clave, y sin códigos ni nombres de personas', async () => {
+  const { route } = await import('../server/router.ts'), { setHuellaForTests } = await import('../server/panel.ts'), { createHash } = await import('node:crypto');
+  resetGroupsForTests(); setHuellaForTests(createHash('sha256').update('clave-buena').digest('hex'));
+  const post = (path: string, body: object, h = {}) => route(new Request(`http://x${path}`, { method: 'POST', body: JSON.stringify(body), headers: h }));
+  const a = await (await post('/api/groups', { action: 'create', name: 'Coro', memberName: 'Ana' })).json(); await post('/api/groups', { action: 'join', code: a.group.code, memberName: 'Luis' });
+  await post('/api/groups', { action: 'create', name: 'Familia', memberName: 'Eva' });
+  for (const h of [{}, { 'x-clave': 'mala' }]) { const r = await post('/api/panel', {}, h); assert.equal(r.status, 403); assert.doesNotMatch(await r.text(), /Coro/); }
+  const r = await post('/api/panel', {}, { 'x-clave': 'clave-buena' }), t = await r.text(), g = (JSON.parse(t) as { grupos: { nombre: string; miembros: number }[] }).grupos;
+  assert.equal(r.status, 200); assert.deepEqual(g.map((x) => [x.nombre, x.miembros]).sort(), [['Coro', 2], ['Familia', 1]]); for (const no of [a.group.code, a.me, 'Ana', 'Luis']) assert.ok(!t.includes(no), no);
+  const page = await route(new Request('http://x/api/panel')); assert.match(page.headers.get('content-type')!, /text\/html/); assert.doesNotMatch(await page.text(), /Coro/); setHuellaForTests('');
+});

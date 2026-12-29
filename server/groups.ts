@@ -24,6 +24,8 @@ interface Store {
   lrange(k: string, n: number): Promise<string[]>;
   incr(k: string, ttl?: number): Promise<number>;
   expire(k: string, ttl: number): Promise<void>;
+  /** Claves que encajan con un patrón («?» es una letra). Recorre toda la base de datos: solo para la página privada. */
+  scan(match: string): Promise<string[]>;
 }
 
 function redisStore(url: string, token: string): Store {
@@ -55,6 +57,7 @@ function redisStore(url: string, token: string): Store {
     lrange: async (k, n) => ((await cmd('LRANGE', k, 0, n - 1)) ?? []) as string[],
     incr: async (k, ttl) => { const [n] = await Promise.all([cmd('INCR', k), ...(ttl ? [cmd('EXPIRE', k, ttl, 'NX')] : [])]); return Number(n); },
     expire: async (k, ttl) => { await cmd('EXPIRE', k, ttl); },
+    scan: async (match) => { const out = new Set<string>(); let c = '0'; do { const [n, ks] = await cmd('SCAN', c, 'MATCH', match, 'COUNT', 1000) as [string | number, string[]]; ks.forEach((k) => out.add(k)); c = String(n); } while (c !== '0'); return [...out]; },
   };
 }
 
@@ -76,6 +79,7 @@ function memoryStore(): Store {
     lrange: async (k, n) => (ls.get(k) ?? []).slice(0, n),
     incr: async (k) => { const n = Number(kv.get(k) ?? 0) + 1; kv.set(k, String(n)); return n; },
     expire: async () => {},
+    scan: async (match) => { const re = new RegExp(`^${match.replaceAll('?', '.')}$`); return [...kv.keys()].filter((k) => re.test(k)); },
   };
 }
 
@@ -126,7 +130,7 @@ async function auth(c: string, id: unknown, secret: unknown): Promise<Member> {
   return JSON.parse(raw) as Member;
 }
 /** Tope por conexión y hora: evita que alguien llene la base de datos o pruebe códigos al azar. */
-async function limit(req: Request, what: string, max: number) {
+export async function limit(req: Request, what: string, max: number) {
   if ((await db().incr(`ip:${what}:${sha(clientIp(req)).slice(0, 16)}:${new Date().toISOString().slice(0, 13)}`, 3600)) > max) throw new HttpError(429, 'Demasiados intentos seguidos. Prueba dentro de un rato.', 'rate');
 }
 async function groupOf(c: string) {
@@ -280,6 +284,16 @@ export async function horaTick(req: Request): Promise<Response> {
     if (await ensureHora(c, (JSON.parse(raw) as { name: string }).name, Object.values(mem).map((r) => JSON.parse(r) as Member), mas, today, false).catch((e) => { console.error(e); return false; })) started++;
   }));
   return json({ ok: true, started, ...vercel });
+}
+
+/** Lo mínimo de cada grupo para la página privada: ni códigos, ni nombres de personas, ni intenciones. Los usados hace menos, primero. */
+export async function resumenGrupos(): Promise<{ nombre: string; creado: string; miembros: number; ultima: string | null }[]> {
+  const all = await Promise.all((await db().scan('grp:??????')).map(async (k) => {
+    const c = k.slice(4), [raw, mem] = await Promise.all([db().get(K.group(c)), db().hgetall(K.mem(c))]); if (!raw) return null;
+    const g = JSON.parse(raw) as { name: string; created: string }, last = Object.values(mem).map((r) => (JSON.parse(r) as Member).lastAt ?? '').sort().pop();
+    return { nombre: g.name, creado: g.created, miembros: Object.keys(mem).length, ultima: last || null };
+  }));
+  return all.filter((x) => x !== null).sort((a, b) => (b.ultima ?? b.creado).localeCompare(a.ultima ?? a.creado));
 }
 
 // ---------- ruta ----------
