@@ -781,3 +781,9 @@ test('página privada de grupos: solo con la clave, y sin códigos ni nombres de
   assert.equal(r.status, 200); assert.deepEqual(g.map((x) => [x.nombre, x.miembros]).sort(), [['Coro', 2], ['Familia', 1]]); for (const no of [a.group.code, a.me, 'Ana', 'Luis']) assert.ok(!t.includes(no), no);
   const page = await route(new Request('http://x/api/panel')); assert.match(page.headers.get('content-type')!, /text\/html/); assert.doesNotMatch(await page.text(), /Coro/); setHuellaForTests('');
 });
+
+test('novedades: lo publicado sin avisar no sale, ni hace que vuelva a salir lo anterior', async () => {
+  const { ANUNCIOS, LATEST, RELEASES, porVer } = await import('../src/data/novedades.ts'), ids = (s: string | null) => porVer(s).map((r) => r.id);
+  assert.deepEqual(ids(LATEST), []); assert.deepEqual(ids('2026-12-aureola'), [], 'quien la vio antes de quitarla'); assert.deepEqual(ids('2026-12-hora'), [], 'quien aún no la había visto');
+  assert.deepEqual(ids('2026-12-cristal'), ['2026-12-hora']); assert.deepEqual(ids(null), [ANUNCIOS[0].id]); assert.ok(ids(RELEASES.at(-1)!.id).length <= 3); assert.ok(!ANUNCIOS.some((r) => r.id === '2026-12-aureola'));
+});
