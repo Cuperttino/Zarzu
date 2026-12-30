@@ -50,13 +50,14 @@ function ReleaseList({ r }: { r: Release }) {
   </li>)}</ul>;
 }
 
-function WhatsNew({ onClose }: { onClose: () => void }) {
-  const r = RELEASES[0];
+/** Lo publicado desde la última vez que entró, para que quien lleva días sin abrir la app no se pierda nada. */
+function WhatsNew({ seen, onClose }: { seen: string | null; onClose: () => void }) {
+  const n = RELEASES.findIndex((x) => x.id === seen), rs = RELEASES.slice(0, Math.min(3, Math.max(1, n))), one = rs.length === 1 && rs[0].items.length === 1;
   return createPortal(<div className="fade-in fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-[4px] md:items-center md:p-6" role="dialog" aria-modal="true" aria-labelledby="wn-t" onClick={onClose}>
     <div className="sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
       <h2 id="wn-t" className="display mt-4 text-[1.61rem] leading-[.95]">Lo nuevo de Zarzu</h2>
-      <p className="mt-2 text-[14.5px] text-muted">Hemos añadido esto. Toca una para probarla.</p>
-      <div className="mt-5" onClick={onClose}><ReleaseList r={r} /></div>
+      <p className="mt-2 text-[14.5px] text-muted">{one ? 'Hemos cambiado esto. Tócalo para ir a verlo.' : 'Hemos añadido esto. Toca una para probarla.'}</p>
+      <div className="mt-5 space-y-2.5" onClick={onClose}>{rs.map((r) => <ReleaseList key={r.id} r={r} />)}</div>
       <button onClick={onClose} className="press display mt-6 min-h-15 w-full rounded-full bg-pop text-[1.15rem] text-tinta">¡Genial!</button>
     </div>
   </div>, document.body);
@@ -67,7 +68,7 @@ export function WelcomeLayer() {
   const onboarded = useStore((s) => s.onboarded), tour = useStore((s) => !!s.tourPending), seen = useStore((s) => s.newsSeen);
   if (!onboarded) return null;
   if (tour) return <Tour onClose={() => setState({ tourPending: false, newsSeen: LATEST })} />;
-  if (seen !== LATEST) return <WhatsNew onClose={() => setState({ newsSeen: LATEST })} />;
+  if (seen !== LATEST) return <WhatsNew seen={seen} onClose={() => setState({ newsSeen: LATEST })} />;
   return null;
 }
 /** ¿Hay que enseñar algo antes (para que otras ventanas, como las insignias, esperen)? */

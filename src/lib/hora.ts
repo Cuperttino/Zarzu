@@ -12,13 +12,16 @@ export function running(st: St, now = horaNow(st)): GHora1 | null { const h = st
 /** Horas Zarzu seguidas que hacen falta para cada fase de la aureola. */
 export const METAS = [1, 3, 7, 30];
 export const faseDe = (s: number) => METAS.filter((m) => s >= m).length;
-/** La aureola dura hasta que acaba la siguiente Hora Zarzu. 0: apagada. 1: aro. 2: tres seguidas. 3: siete. 4: treinta. */
-export function haloOf(st: St, id: string): number {
-  const h = st?.hora; if (!h?.last) return 0;
-  if (!h.last.here[id] && !(running(st) && h.prev?.here[id])) return 0;
-  return faseDe(h.st[id]?.s ?? 1);
+/** A cuántas Horas Zarzu seguidas ha faltado. La que está en marcha no cuenta como falta hasta que acaba. */
+export function faltasDe(st: St, id: string): number {
+  const h = st?.hora, f = h?.st[id]; if (!h?.last || (!f && !h.last.here[id])) return 9;
+  return h.last.here[id] ? 0 : (f!.m ?? (h.prev?.here[id] ? 0 : 9)) + (running(st) ? 0 : 1);
 }
-/** Horas Zarzu seguidas. Si faltó a la última, la racha está parada en cero. */
+/** La aureola aguanta una falta; con dos seguidas se apaga. 0: apagada. 1: aro. 2: tres seguidas. 3: siete. 4: treinta. */
+export const haloOf = (st: St, id: string): number => (faltasDe(st, id) <= 1 ? faseDe(st!.hora!.st[id]?.s ?? 1) : 0);
+/** Ha faltado a una: si falta a la siguiente, la pierde. */
+export const enPeligro = (st: St, id: string) => faltasDe(st, id) === 1;
+/** Horas Zarzu de la racha. Con la aureola apagada, cero. */
 export const seguidas = (st: St, id: string) => (haloOf(st, id) ? st!.hora!.st[id]?.s ?? 1 : 0);
 export const parts = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')) as [string, string, string]; };
 export const reloj = (ms: number) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });

@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, clientIp, env, fetchWithTimeout, json } from './http.js';
 import { generateVapid, sendPush, type PushSub, type Vapid } from './push.js';
-import { DURA, HASTA, attend, aviso, due, endOf, expected, fielOf, fija, goOf, golden, madridMs, mergeRacha, pick, rachaNow, readRacha, stale, view, type Go, type Mas, type Racha } from './hora.js';
+import { DURA, HASTA, PERDON, attend, aviso, due, endOf, expected, faltas, fielOf, fija, goOf, golden, madridMs, mergeRacha, pick, prevDay, rachaNow, readRacha, stale, view, type Go, type Mas, type Racha } from './hora.js';
 
 // ---------- almacenamiento ----------
 interface Store {
@@ -215,6 +215,8 @@ const aqui = (s: { h?: string }) => (s.h === 'pv') === esPrueba();
 const hm = (ms: number) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
 /** Guarda un campo en la base de datos y en la copia que se está usando. */
 const put = async (c: string, mas: Mas, f: string, v: string) => { mas[f] = v; await db().hset(K.mas(c), f, v); };
+/** Inicio de racha para los botones de prueba: tan antiguo que no se une con nada. */
+const SUELTA = '2000-01-01';
 /** Avisa a los del grupo, menos a quien haya silenciado la Hora Zarzu y a `not`. */
 const tell = (ids: string[], mas: Mas, c: string, text: (id: string) => { title: string; body: string }, not?: string) => Promise.all(ids.filter((id) => id !== not && mas[`nq:${id}`] !== '1').map((id) => notify(id, { ...text(id), url: `/grupos/${c}/hora`, tag: `hora-${c}` }, aqui).catch(() => 0)));
 
@@ -240,7 +242,7 @@ async function startHora(c: string, name: string, members: Member[], mas: Mas, t
   const go: Go = { s, p: prev, e: expected(members, Date.now()) };
   if (!(await db().hsetnx(K.mas(c), `go:${today}`, JSON.stringify(go)))) { mas[`go:${today}`] = (await db().hget(K.mas(c), `go:${today}`)) ?? JSON.stringify(go); return false; }
   mas[`go:${today}`] = JSON.stringify(go);
-  await tell(members.map((m) => m.id), mas, c, (id) => aviso(name, fielOf(mas, id), prev, hm(s + DURA)));
+  await tell(members.map((m) => m.id), mas, c, (id) => { const st = fielOf(mas, id); return aviso(name, st, st ? faltas(mas, st.l, today) : 0, hm(s + DURA)); });
   return true;
 }
 /** Quien reza durante la hora queda apuntado solo, sin pulsar nada. */
@@ -251,7 +253,7 @@ async function attendHora(c: string, me: Member, when: Date) {
   const g = goOf(mas, day), t = when.getTime(); if (!g || t < g.s - 60000 || t > endOf(g) || mas[`a:${day}:${me.id}`]) return;
   if (!(await db().hsetnx(K.mas(c), `a:${day}:${me.id}`, when.toISOString()))) return;
   mas[`a:${day}:${me.id}`] = when.toISOString();
-  const old = fielOf(mas, me.id); await put(c, mas, `st:${me.id}`, JSON.stringify(attend(old, day, g.p, old ? goOf(mas, old.f)?.p ?? null : null)));
+  await put(c, mas, `st:${me.id}`, JSON.stringify(attend(fielOf(mas, me.id), day, mas)));
   const alive = (id: string) => !!mem[id];
   if (golden(mas, day, alive) && (await db().hsetnx(K.mas(c), `gold:${day}`, '1'))) await tell(Object.keys(mem).filter((id) => mas[`a:${day}:${id}`]), mas, c, () => ({ title: '✨ ¡Estáis todos!', body: `${name} ha llegado entero a la Hora Zarzu. Corre a abrir tu sobre dorado.` }), me.id);
 }
@@ -364,11 +366,15 @@ export async function groupsRoute(req: Request): Promise<Response> {
         await startHora(c, g.name, members, mas, today, Date.now());
       } else if (go && b.what === 'acabar') await put(c, mas, `go:${today}`, JSON.stringify({ ...go, x: Date.now() }));
       else if (go && b.what === 'todos') {
-        for (const m of members) if (!mas[`a:${today}:${m.id}`] && m.id !== me.id) { await put(c, mas, `a:${today}:${m.id}`, new Date().toISOString()); await put(c, mas, `st:${m.id}`, JSON.stringify(attend(fielOf(mas, m.id), today, go.p, null))); }
+        for (const m of members) if (!mas[`a:${today}:${m.id}`] && m.id !== me.id) { await put(c, mas, `a:${today}:${m.id}`, new Date().toISOString()); await put(c, mas, `st:${m.id}`, JSON.stringify(attend(fielOf(mas, m.id), today, mas))); }
         await put(c, mas, `gold:${today}`, '1');
       } else if (b.what === 'fase') {
         const n = Math.max(1, Math.min(99, Number(b.n) || 1)), day = today; if (!go) await put(c, mas, `go:${today}`, JSON.stringify({ s: Date.now() - DURA, p: null, e: [], x: Date.now() } satisfies Go));
-        await put(c, mas, `a:${day}:${me.id}`, new Date().toISOString()); await put(c, mas, `st:${me.id}`, JSON.stringify({ l: day, f: day, s: n, n, b: n }));
+        await put(c, mas, `a:${day}:${me.id}`, new Date().toISOString()); await put(c, mas, `st:${me.id}`, JSON.stringify({ l: day, f: SUELTA, s: n, n, b: n }));
+      } else if (b.what === 'faltar') { // como si hubieras faltado a las últimas `n`
+        const fin = (d: string) => JSON.stringify({ s: madridMs(d, 12), p: null, e: [], x: madridMs(d, 13) } satisfies Go), s = Math.max(1, fielOf(mas, me.id)?.s ?? 1); let d = today, n = Math.max(1, Math.min(3, Number(b.n) || 1));
+        for (; n > 0; d = prevDay(d)) { if (!PERDON.has(d)) n--; if (!mas[`go:${d}`]) await put(c, mas, `go:${d}`, fin(d)); if (d === today) await put(c, mas, `go:${d}`, JSON.stringify({ ...goOf(mas, d)!, x: Math.min(Date.now(), endOf(goOf(mas, d)!)) })); delete mas[`a:${d}:${me.id}`]; await db().hdel(K.mas(c), `a:${d}:${me.id}`); }
+        if (!mas[`go:${d}`]) await put(c, mas, `go:${d}`, fin(d)); await put(c, mas, `a:${d}:${me.id}`, new Date(madridMs(d, 12)).toISOString()); await put(c, mas, `st:${me.id}`, JSON.stringify({ l: d, f: SUELTA, s, n: s, b: s }));
       }
       return json(await state(c, me));
     }

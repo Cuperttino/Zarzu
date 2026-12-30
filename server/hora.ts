@@ -26,8 +26,21 @@ export function pick(day: string, now: number): number {
 }
 export const goOf = (mas: Mas, day: string) => obj<Go>(mas[`go:${day}`]);
 export const endOf = (g: Go) => g.x ?? g.s + DURA;
-export const fielOf = (mas: Mas, id: string) => obj<Fiel>(mas[`st:${id}`]);
 export const daysOf = (mas: Mas) => Object.keys(mas).filter((k) => k.startsWith('go:')).map((k) => k.slice(3)).sort().reverse();
+/** Horas Zarzu a las que se puede faltar seguidas sin perder la aureola. A la siguiente, se apaga. */
+export const AGUANTA = 1;
+/** Días que no cuentan como falta: el 29 de diciembre las alarmas fallaron y el aviso llegó tarde. */
+export const PERDON = new Set(['2026-12-29']);
+/** Cuántas Horas Zarzu hubo entre dos días, sin contar ninguno de los dos. */
+export const faltas = (mas: Mas, desde: string, hasta: string) => daysOf(mas).filter((d) => d > desde && d < hasta && !PERDON.has(d)).length;
+/** La fidelidad de alguien. Mira hacia atrás en las asistencias guardadas (diez días): si la racha se cortó por una sola falta, o llegó tarde
+ *  algo rezado sin conexión, se vuelve a unir. Así recuperan la suya quienes la perdieron cuando bastaba una falta. */
+export function fielOf(mas: Mas, id: string): Fiel | null {
+  const st = obj<Fiel>(mas[`st:${id}`]); if (!st) return null;
+  let { f, s } = st;
+  for (const d of daysOf(mas)) if (d < f && mas[`a:${d}:${id}`]) { if (faltas(mas, d, f) > AGUANTA) break; f = d; s++; }
+  return { ...st, f, s, b: Math.max(st.b, s) };
+}
 export const hereOf = (mas: Mas, day: string): Record<string, string> => Object.fromEntries(Object.entries(mas).filter(([k]) => k.startsWith(`a:${day}:`)).map(([k, v]) => [k.slice(day.length + 3), v]));
 /** Días en los que se ha pedido una hora concreta en vez de la sorpresa: [hora, minutos] de España. */
 const FIJAS: Record<string, [number, number]> = { '2026-12-28': [12, 35] };
@@ -44,14 +57,13 @@ export const golden = (mas: Mas, day: string, alive: (id: string) => boolean): b
   const g = goOf(mas, day), here = hereOf(mas, day), e = (g?.e ?? []).filter(alive);
   return e.length >= 2 && e.every((id) => here[id]);
 };
-/** Suma una asistencia. La racha cuenta Horas Zarzu seguidas, no días: si un día no hubo, no se pierde. */
-export function attend(st: Fiel | null, day: string, prev: string | null, prevOfFirst: string | null): Fiel {
+/** Suma una asistencia. La racha cuenta Horas Zarzu, no días: si un día no hubo, no se pierde. Tampoco por faltar a una; por faltar a dos seguidas, sí. */
+export function attend(st: Fiel | null, day: string, mas: Mas): Fiel {
   if (!st) return { l: day, f: day, s: 1, n: 1, b: 1 };
   if (st.l === day) return st;
-  if (day < st.l) { // rezado sin conexión y enviado más tarde
-    const joins = prevOfFirst === day, s = st.s + (joins ? 1 : 0); return { ...st, n: st.n + 1, ...(joins ? { s, f: day } : {}), b: Math.max(st.b, s) };
-  }
-  const s = st.l === prev ? st.s + 1 : 1; return { l: day, f: st.l === prev ? st.f : day, s, n: st.n + 1, b: Math.max(st.b, s) };
+  // Rezado sin conexión y enviado más tarde: si cae dentro de la racha, la alarga (y si cae justo antes, ya la ha unido fielOf).
+  if (day < st.l) { const s = st.s + (day > st.f ? 1 : 0); return { ...st, s, n: st.n + 1, b: Math.max(st.b, s) }; }
+  const sigue = faltas(mas, st.l, day) <= AGUANTA, s = sigue ? st.s + 1 : 1; return { l: day, f: sigue ? st.f : day, s, n: st.n + 1, b: Math.max(st.b, s) };
 }
 /** Lo que ya no hace falta guardar: detalles de hace más de diez días (las rachas y los totales no se tocan nunca). */
 export function stale(mas: Mas, today: string): string[] {
@@ -68,7 +80,8 @@ export function view(mas: Mas, me: string, today: string, now: number, ids: stri
   return {
     // `no`: hoy ya no habrá. El margen de horas tampoco se cuenta.
     today, now, no: !mas[`go:${today}`] && (mas[`at:${today}`] === '0' || now >= madridMs(today, HASTA)), last: one(days[0]), prev: one(days[1]),
-    st: Object.fromEntries(ids.map((id) => [id, fielOf(mas, id)]).filter((x): x is [string, Fiel] => !!x[1]).map(([id, s]) => [id, { last: s.l, s: s.s, n: s.n, b: s.b }])),
+    // `m`: a cuántas ha faltado seguidas, sin contar la última de todas (que puede estar en marcha).
+    st: Object.fromEntries(ids.map((id) => [id, fielOf(mas, id)]).filter((x): x is [string, Fiel] => !!x[1]).map(([id, s]) => [id, { last: s.l, s: s.s, n: s.n, b: s.b, m: days[0] ? faltas(mas, s.l, days[0]) : 0 }])),
     // Sobres que te corresponden: uno por cada Hora Zarzu a la que llegaste y otro dorado si llegasteis todos. Se pueden abrir durante una semana.
     sobres: days.filter((d) => d >= prevDay(today, 7) && mas[`a:${d}:${me}`]).map((d) => ({ day: d, start: goOf(mas, d)?.s ?? 0, gold: golden(mas, d, alive) })),
     quiet: mas[`nq:${me}`] === '1',
@@ -77,11 +90,12 @@ export function view(mas: Mas, me: string, today: string, now: number, ids: stri
 export type HoraView = ReturnType<typeof view>;
 
 // ---------- lo que dice el aviso ----------
-/** El texto del aviso, distinto según cómo le vaya a cada uno. `prev`: día de la Hora Zarzu anterior. `end`: «18:42». */
-export function aviso(group: string, st: Fiel | null, prev: string | null, end: string): { title: string; body: string } {
-  const title = `🕯️ ¡Hora Zarzu en ${group}!`, on = !!st && !!prev && st.l === prev, up: Record<number, string> = { 2: 'tu aureola se llena de destellos', 6: 'a tu aureola le salen rayos', 29: 'tu aureola se ilumina entera' };
+/** El texto del aviso, distinto según cómo le vaya a cada uno. `m`: a cuántas ha faltado seguidas. `end`: «18:42». */
+export function aviso(group: string, st: Fiel | null, m: number, end: string): { title: string; body: string } {
+  const title = `🕯️ ¡Hora Zarzu en ${group}!`, up: Record<number, string> = { 2: 'tu aureola se llena de destellos', 6: 'a tu aureola le salen rayos', 29: 'tu aureola se ilumina entera' };
   if (!st) return { title, body: `Tu grupo tiene una hora para rezar. Basta un avemaría: enciendes tu aureola y abres un sobre con un santo. Hasta las ${end}.` };
-  if (!on) return { title, body: `Hoy puedes volver a encender tu aureola. Reza lo que quieras, aunque sea un minuto, y abre tu sobre. Hasta las ${end}.` };
+  if (m > AGUANTA) return { title, body: `Hoy puedes volver a encender tu aureola. Reza lo que quieras, aunque sea un minuto, y abre tu sobre. Hasta las ${end}.` };
+  if (m) return { title, body: `A la última no llegaste, y si faltas a esta tu aureola se apaga. Basta un avemaría antes de las ${end}.` };
   if (up[st.s]) return { title, body: `Si llegas hoy, ${up[st.s]}. Solo tienes que rezar un momento antes de las ${end}.` };
   return { title, body: `${st.s === 1 ? 'Tu aureola está encendida' : `Llevas ${st.s} seguidas`}. Reza un momento y que no se apague${st.s === 1 ? '' : ' tu aureola'}. Tu sobre te espera hasta las ${end}.` };
 }
