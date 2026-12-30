@@ -11,7 +11,7 @@ import { COLECCIONES, CROMOS, cromo } from '../data/cromos.ts';
 import { tengo, TOTAL } from '../lib/album.ts';
 import { navigate, repaint } from '../lib/app.ts';
 import { avatarOf, cheerPushOn, enableCheerPush, groupDo, groupsStatus, onCheerPush, type GState } from '../lib/groups.ts';
-import { haloOf, horaNow, METAS, misSobres, reloj, running, seguidas, useGroup, useTick, type Sobre } from '../lib/hora.ts';
+import { enPeligro, haloOf, horaNow, METAS, misSobres, reloj, running, seguidas, useGroup, useTick, type Sobre } from '../lib/hora.ts';
 import { config } from '../lib/supabase.ts';
 import { useStore, type GroupRef } from '../lib/store.ts';
 
@@ -26,7 +26,7 @@ export function HoraScreen({ code }: { code: string }) {
   if (!g || groupsStatus() !== true) return <Fuera code={code} title="Hora Zarzu" />;
   if (!st?.hora) return <Page title="Hora Zarzu" back={`/grupos/${code}`}>{err ? <Notice>{err}</Notice> : <Spinner />}</Page>;
   const now = horaNow(st), last = st.hora.last, today = last?.day === st.hora.today, shown = h ?? (today ? last : null), here = shown?.here ?? {}, yo = !!here[st.me], n = Object.keys(here).length;
-  const me = st.members.find((m) => m.id === st.me), color = groupColors(st), sobres = misSobres().filter((s) => s.code === code), fase = haloOf(st, st.me), s = seguidas(st, st.me), mine = st.hora.st[st.me];
+  const me = st.members.find((m) => m.id === st.me), color = groupColors(st), sobres = misSobres().filter((s) => s.code === code), fase = haloOf(st, st.me), s = seguidas(st, st.me), mine = st.hora.st[st.me], risk = enPeligro(st, st.me);
   const espera = shown ? shown.expected.filter((id) => !here[id]) : [], sort = [...st.members].sort((a, b) => (here[a.id] ?? '9').localeCompare(here[b.id] ?? '9'));
   return <Page title="Hora Zarzu" back={`/grupos/${code}`} subtitle={st.group.name}>
     {err && <p role="status" className="mb-3 text-[14px] text-warn">{err} Mientras, ves lo último guardado.</p>}
@@ -41,6 +41,7 @@ export function HoraScreen({ code }: { code: string }) {
       </>}
     </section>
 
+    {risk && <p role="status" className="mt-3 flex items-center gap-4 rounded-3xl bg-pop-soft p-4 text-[14.5px] leading-snug"><Icon name="candle" size={30} className="shrink-0 text-gold" /><span><b className="font-semibold">Faltaste a la última.</b> {h ? 'Tu aureola sigue encendida, pero si no rezas en esta se apagará.' : 'Tu aureola sigue encendida, pero si faltas a la próxima se apagará.'}</span></p>}
     {sobres.length > 0 && <button onClick={() => setOpen(sobres[0])} className="hora-viva press mt-3 flex w-full items-center gap-4 rounded-3xl p-4 text-left text-tinta"><SobreIcon gold={sobres[0].gold} size={64} /><span className="min-w-0 flex-1"><b className="block text-[17px] font-bold">{sobres[0].gold ? 'Abre tu sobre dorado' : sobres.length > 1 ? `Tienes ${sobres.length} sobres` : 'Abre tu sobre'}</b><span className="block text-[14px]">{sobres[0].gold ? 'Llegasteis todos: hay un cromo especial' : 'Dentro hay un santo para tu álbum'}</span></span><Icon name="chevron" size={18} /></button>}
     {config().prueba && <Prueba g={g} st={st} onState={apply} />}
     {h && !yo && <Section title="Reza lo que quieras"><div className="grid grid-cols-2 gap-2.5">
@@ -48,15 +49,15 @@ export function HoraScreen({ code }: { code: string }) {
     </div><Link to="/oracion" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-gold">Otras oraciones<Icon name="chevron" size={15} /></Link></Section>}
 
     {shown && <Section title={h ? (n ? `Han llegado ${n}` : 'Aún no ha llegado nadie') : `Llegaron ${n}`}>
-      <ul className="grid grid-cols-4 gap-x-2 gap-y-6 pt-2 sm:grid-cols-6" style={{ '--halo-hueco': 'var(--paper)' } as React.CSSProperties}>{sort.map((m) => { const at = here[m.id]; return <li key={m.id} className="flex min-w-0 flex-col items-center text-center">
-        <span className={at ? '' : 'opacity-45 grayscale'}><Avatar name={m.name} id={avatarOf(st, m.id)} size={54} color={color(m.id, m.name)} halo={at ? haloOf(st, m.id) : 0} /></span>
+      <ul className="grid grid-cols-4 gap-x-2 gap-y-6 pt-2 sm:grid-cols-6" style={{ '--halo-hueco': 'var(--paper)' } as React.CSSProperties}>{sort.map((m) => { const at = here[m.id]; const halo = at || !h ? haloOf(st, m.id) : 0; return <li key={m.id} className="flex min-w-0 flex-col items-center text-center">
+        <span className={at || halo ? '' : 'opacity-45 grayscale'}><Avatar name={m.name} id={avatarOf(st, m.id)} size={54} color={color(m.id, m.name)} halo={halo} /></span>
         <span className={`mt-3.5 w-full truncate text-[13px] font-semibold ${at ? '' : 'text-muted'}`}>{m.id === st.me ? 'Tú' : m.name}</span><span className="text-[12px] text-muted tabular">{at ? reloj(Date.parse(at)) : h ? 'Aún no' : 'No llegó'}</span></li>; })}</ul>
       {h && n > 0 && !h.gold && shown.expected.length > 1 && <p className="mt-6 flex items-center gap-3 rounded-3xl bg-pop-soft p-4 text-[14.5px] leading-snug"><SobreIcon gold size={44} /><span>{espera.length === 1 ? <>Solo {espera[0] === st.me ? 'faltas tú' : <>falta <b className="font-semibold">{st.members.find((m) => m.id === espera[0])?.name}</b></>} para el sobre dorado.</> : `Si llegáis los ${espera.length} que faltáis, hay un sobre dorado para cada uno.`}</span></p>}
       {shown.gold && <p className="mt-6 flex items-center gap-3 rounded-3xl bg-pop-soft p-4 text-[14.5px] leading-snug"><SobreIcon gold size={44} /><span><b className="font-semibold">¡Estáis todos!</b> Hay un sobre dorado para cada uno.</span></p>}
     </Section>}
 
     <Section title="Tu aureola">
-      {mine && <p className="-mt-1 mb-4 text-[14.5px] leading-snug text-muted">{fase ? `Llevas ${s} ${s === 1 ? 'Hora Zarzu' : 'Horas Zarzu seguidas'}.` : 'Ahora está apagada.'} Has llegado a {mine.n} en total{mine.b > 1 ? `, y tu mejor racha es de ${mine.b}` : ''}.</p>}
+      {mine && <p className="-mt-1 mb-4 text-[14.5px] leading-snug text-muted">{fase ? s === 1 ? 'Llevas 1 Hora Zarzu.' : `Tu racha es de ${s} Horas Zarzu.` : 'Ahora está apagada.'} Has llegado a {mine.n} en total{mine.b > 1 ? `, y tu mejor racha fue de ${mine.b}` : ''}.</p>}
       <AureolaGuide name={me?.name ?? ''} avatar={avatarOf(st, st.me)} color={color(st.me, me?.name ?? '')} now={fase} s={s} /></Section>
     <AlbumLink />
     <Section title="Avisos"><HoraPush g={g} st={st} onState={apply} /></Section>
@@ -65,7 +66,8 @@ export function HoraScreen({ code }: { code: string }) {
       'Tenéis 60 minutos. Cuenta cualquier oración, el rosario, el evangelio o un capítulo de la Biblia que abras en Zarzu.',
       'Al llegar se enciende tu aureola y ganas un sobre con un santo, siempre uno distinto.',
       'Si llegáis todos los que habéis rezado en la última semana, cada uno gana además un sobre dorado.',
-      'Si un día no puedes, no pasa nada: tu racha de Zarzu no se toca.',
+      'Si faltas a una, tu aureola aguanta y te avisamos. Si faltas a dos seguidas, se apaga.',
+      'Tu racha de días en Zarzu va aparte: faltar aquí no la toca.',
     ].map((t) => <li key={t} className="flex gap-3"><Icon name="check" size={18} className="mt-0.5 text-gold" />{t}</li>)}</ul></Section>
     {open && <SobreDialog sobre={open} onClose={() => setOpen(null)} />}
   </Page>;
@@ -94,6 +96,8 @@ function Prueba({ g, st, onState }: { g: GroupRef; st: GState; onState: (d: GSta
     </div>
     <p className="mb-2 mt-4 text-[14px] font-medium text-muted">Ver mi aureola con estas seguidas</p>
     <div className="flex gap-2">{METAS.map((n) => <Button key={n} kind="ghost" className="flex-1 !px-0" onClick={() => go('fase', `Tu aureola, con ${n} ${n === 1 ? 'Hora Zarzu' : 'seguidas'}.`, { n })}>{n}</Button>)}</div>
+    <p className="mb-2 mt-4 text-[14px] font-medium text-muted">Como si hubiera faltado a las últimas</p>
+    <div className="flex gap-2">{[1, 2].map((n) => <Button key={n} kind="ghost" className="flex-1 !px-0" onClick={() => go('faltar', n === 1 ? 'Has faltado a una: la conservas, con aviso aquí y en Hoy.' : 'Has faltado a dos seguidas: se ha apagado.', { n })}>{n === 1 ? 'Faltar a una' : 'Faltar a dos'}</Button>)}</div>
     {msg && <p role="status" className="mt-3 text-[14.5px] font-semibold">{msg}</p>}
   </div></Section>;
 }

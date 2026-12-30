@@ -644,10 +644,10 @@ test('almacenamiento: si se llena, se borran las copias y se guarda lo del usuar
 });
 
 // ---------- La Hora Zarzu ----------
-import { attend, aviso, due, golden, madridMs, mergeRacha, pick, readRacha, stale } from '../server/hora.ts';
+import { attend, aviso, due, fielOf, golden, madridMs, mergeRacha, pick, readRacha, stale, view } from '../server/hora.ts';
 import { horaTick } from '../server/groups.ts';
 import { draw, tengo } from '../src/lib/album.ts';
-import { TOTAL, faseDe, parts, pendientes } from '../src/lib/hora.ts';
+import { TOTAL, enPeligro, faseDe, haloOf, parts, pendientes, seguidas } from '../src/lib/hora.ts';
 import { COLECCIONES, CROMOS } from '../src/data/cromos.ts';
 
 test('hora zarzu: siempre cabe entera entre las 11:00 y las 20:00, también en los cambios de hora', () => {
@@ -666,16 +666,39 @@ test('hora zarzu: un día con hora pedida no espera a la sorpresa', () => {
   assert.equal(due(mas, d, t - 1), 0); assert.equal(due(mas, d, t + 9000), t + 9000); assert.equal(due({ ...mas, [`go:${d}`]: '{}' }, d, t + 9000), 0, 'si ya ha sido, no se repite'); assert.equal(due({ 'at:2026-12-29': String(madridMs('2026-12-29', 18)) }, '2026-12-29', Date.parse('2026-12-29T11:31:00Z')), 0, 'mañana, sorpresa otra vez');
 });
 test('hora zarzu: racha de asistencias, fases de la aureola y aviso para cada uno', () => {
-  let s = attend(null, '2027-01-10', null, null); assert.deepEqual([s.s, s.n], [1, 1]);
-  s = attend(s, '2027-01-11', '2027-01-10', null); s = attend(s, '2027-01-11', '2027-01-10', null); assert.deepEqual([s.s, s.n], [2, 2]);
-  s = attend(s, '2027-01-14', '2027-01-11', null); assert.equal(s.s, 3, 'los días sin Hora Zarzu no la rompen');
-  const late = attend(s, '2027-01-09', null, '2027-01-09'); assert.deepEqual([late.s, late.n, late.l], [4, 4, '2027-01-14'], 'rezado sin conexión y enviado después');
-  s = attend(s, '2027-01-16', '2027-01-15', null); assert.deepEqual([s.s, s.n, s.b], [1, 4, 3]);
+  // Horas Zarzu los días 9, 10, 11, 14, 15, 16, 17 y 18 (el 12 y el 13 no hubo)
+  const mas: Record<string, string> = {}; for (const d of ['09', '10', '11', '14', '15', '16', '17', '18']) mas[`go:2027-01-${d}`] = '{}';
+  const llega = (d: string) => { mas[`a:2027-01-${d}:x`] = 't'; const f = attend(fielOf(mas, 'x'), `2027-01-${d}`, mas); mas['st:x'] = JSON.stringify(f); return fielOf(mas, 'x')!; };
+  let s = llega('10'); assert.deepEqual([s.s, s.n], [1, 1]); s = llega('11'); s = llega('11'); assert.deepEqual([s.s, s.n], [2, 2]);
+  s = llega('14'); assert.equal(s.s, 3, 'los días sin Hora Zarzu no la rompen');
+  s = llega('09'); assert.deepEqual([s.s, s.n, s.l], [4, 4, '2027-01-14'], 'rezado sin conexión y enviado después');
+  s = llega('16'); assert.deepEqual([s.s, s.n], [5, 5], 'faltar a una no la rompe'); s = llega('15'); assert.deepEqual([s.s, s.n], [6, 6], 'y si luego llega lo del día que faltaba, suma');
+  mas['go:2027-01-19'] = '{}'; s = llega('19'); assert.deepEqual([s.s, s.n, s.b], [1, 7, 6], 'faltar a dos seguidas, sí');
   assert.deepEqual([0, 1, 2, 3, 6, 7, 29, 30, 99].map(faseDe), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
   const st = (s: number) => ({ l: 'a', f: 'a', s, n: s, b: s });
-  assert.match(aviso('Coro', null, null, '18:42').body, /Basta un avemaría.*18:42/); assert.match(aviso('Coro', st(6), 'a', '18:42').body, /le salen rayos/); assert.match(aviso('Coro', st(2), 'a', '18:42').body, /destellos/);
-  assert.match(aviso('Coro', st(4), 'a', '18:42').body, /Llevas 4 seguidas/); assert.match(aviso('Coro', st(4), 'b', '18:42').body, /volver a encender/); assert.equal(aviso('Coro', st(1), 'a', '18:42').title, '🕯️ ¡Hora Zarzu en Coro!');
+  assert.match(aviso('Coro', null, 0, '18:42').body, /Basta un avemaría.*18:42/); assert.match(aviso('Coro', st(6), 0, '18:42').body, /le salen rayos/); assert.match(aviso('Coro', st(2), 0, '18:42').body, /destellos/);
+  assert.match(aviso('Coro', st(4), 0, '18:42').body, /Llevas 4 seguidas/); assert.match(aviso('Coro', st(4), 2, '18:42').body, /volver a encender/); assert.match(aviso('Coro', st(6), 1, '18:42').body, /A la última no llegaste.*se apaga.*18:42/); assert.equal(aviso('Coro', st(1), 0, '18:42').title, '🕯️ ¡Hora Zarzu en Coro!');
   assert.deepEqual(parts(42 * 60000 + 17000), ['00', '42', '17']); assert.deepEqual(parts(3600000), ['01', '00', '00']); assert.deepEqual(parts(-5), ['00', '00', '00']);
+});
+test('hora zarzu: la aureola aguanta una falta, avisa y se apaga a la segunda', () => {
+  const H = 3600000, ini = (d: string) => madridMs(d, 15), hora = (mas: Record<string, string>, d: string, e: string[] = []) => { mas[`go:${d}`] = JSON.stringify({ s: ini(d), p: null, e }); };
+  const ve = (mas: Record<string, string>, d: string, h: number) => { const now = madridMs(d, h) + 60000, v = view(mas, 'x', d, now, ['x']); return { hora: { ...v, skew: now - Date.now() } } as never; }, es = (st: never) => [haloOf(st, 'x'), enPeligro(st, 'x'), seguidas(st, 'x')];
+  const mas: Record<string, string> = { 'st:x': JSON.stringify({ l: '2027-01-14', f: '2027-01-12', s: 3, n: 3, b: 3 }), 'a:2027-01-14:x': new Date(ini('2027-01-14') + H / 2).toISOString() }; hora(mas, '2027-01-14');
+  assert.deepEqual(es(ve(mas, '2027-01-14', 17)), [2, false, 3]); assert.deepEqual(es(ve(mas, '2027-01-15', 9)), [2, false, 3]);
+  hora(mas, '2027-01-15'); assert.deepEqual(es(ve(mas, '2027-01-15', 15)), [2, false, 3], 'mientras dura aún no ha faltado'); assert.deepEqual(es(ve(mas, '2027-01-15', 17)), [2, true, 3], 'una falta: la conserva, con aviso'); assert.deepEqual(es(ve(mas, '2027-01-16', 9)), [2, true, 3]);
+  hora(mas, '2027-01-16'); assert.deepEqual(es(ve(mas, '2027-01-16', 15)), [2, true, 3], 'última oportunidad'); assert.deepEqual(es(ve(mas, '2027-01-16', 17)), [0, false, 0], 'dos faltas seguidas: apagada');
+  assert.equal(haloOf({ hora: { last: null, st: {} } } as never, 'x'), 0); assert.equal(haloOf(ve(mas, '2027-01-16', 17), 'otra'), 0);
+  // Copia guardada por la versión anterior, sin `m`
+  const old = { hora: { last: { day: 'b', start: 0, end: 1, here: {}, expected: [], gold: false }, prev: { day: 'a', start: 0, end: 1, here: { x: 't' }, expected: [], gold: false }, st: { x: { last: 'a', s: 3, n: 3, b: 3 } } } } as never; assert.deepEqual(es(old), [2, true, 3]);
+});
+test('hora zarzu: quien la perdió con la regla de antes la recupera', () => {
+  const go = (...d: string[]) => Object.fromEntries(d.map((x) => [`go:2026-12-${x}`, JSON.stringify({ s: madridMs(`2026-12-${x}`, 15), p: null, e: [] })])), a = (...d: string[]) => Object.fromEntries(d.map((x) => [`a:2026-12-${x}:x`, 't'])), st = (l: string, f: string, s: number, n: number) => ({ 'st:x': JSON.stringify({ l: `2026-12-${l}`, f: `2026-12-${f}`, s, n, b: s }) });
+  const now = madridMs('2026-12-30', 21), es = (mas: Record<string, string>) => { const v = { hora: { ...view(mas, 'x', '2026-12-30', now, ['x']), skew: now - Date.now() } } as never; return [haloOf(v, 'x'), enPeligro(v, 'x'), seguidas(v, 'x')]; }, H = go('28', '29', '30');
+  assert.deepEqual(es({ ...H, ...a('28', '29'), ...st('29', '28', 2, 2) }), [1, true, 2], 'ha faltado hoy: la conserva');
+  assert.deepEqual(es({ ...H, ...a('28'), ...st('28', '28', 1, 1) }), [1, true, 1], 'faltó ayer, cuando falló la alarma, y hoy: también');
+  assert.deepEqual(es({ ...H, ...a('28', '30'), ...st('30', '30', 1, 2) }), [1, false, 2], 'faltó ayer y ha vuelto hoy: recupera la racha');
+  assert.deepEqual(es({ ...H, ...a('28', '29', '30'), ...st('30', '28', 3, 3) }), [2, false, 3]); assert.deepEqual(es(H), [0, false, 0]);
+  const sig: Record<string, string> = { ...H, ...go('31'), ...a('28', '30', '31'), ...st('30', '30', 1, 2) }; assert.deepEqual(attend(fielOf(sig, 'x'), '2026-12-31', sig), { l: '2026-12-31', f: '2026-12-28', s: 3, n: 3, b: 3 }, 'y ya queda guardada');
 });
 test('hora zarzu: de principio a fin en el servidor', async (t) => {
   resetGroupsForTests(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-14T07:00:00Z') });

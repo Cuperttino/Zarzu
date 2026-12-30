@@ -3,8 +3,8 @@ import { Avatar } from './GroupCard.tsx';
 import { METAS } from '../lib/hora.ts';
 
 export const FASES: [level: number, title: string, how: string][] = [
-  [0, 'Apagada', 'No llegaste a la última Hora Zarzu. La recuperas en la próxima.'],
-  [1, 'Aro de luz', 'Reza lo que quieras durante una Hora Zarzu. Dura hasta que acabe la siguiente.'],
+  [0, 'Apagada', 'Se apaga si faltas a dos Horas Zarzu seguidas. Se enciende otra vez en cuanto llegues a una.'],
+  [1, 'Aro de luz', 'Reza lo que quieras durante una Hora Zarzu. Si faltas a una la conservas; si faltas a dos seguidas, se apaga.'],
   [2, 'Con destellos', 'Llega a 3 Horas Zarzu seguidas.'],
   [3, 'Con rayos', 'Llega a 7 Horas Zarzu seguidas.'],
   [4, 'Resplandor', 'Llega a 30 Horas Zarzu seguidas. Una ráfaga como la de la Virgen, que gira despacio.'],

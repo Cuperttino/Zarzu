@@ -4,7 +4,7 @@ import { Icon, Link } from './ui.tsx';
 import { CuentaAtras, Vela } from './Vela.tsx';
 import { repaint, usePath } from '../lib/app.ts';
 import { cached, groupsAvailable, onGroups, refreshGroup, type GState } from '../lib/groups.ts';
-import { horaNow, misSobres, reloj, running, useTick, type Sobre } from '../lib/hora.ts';
+import { enPeligro, horaNow, misSobres, reloj, running, useTick, type Sobre } from '../lib/hora.ts';
 import { useStore } from '../lib/store.ts';
 
 /** El sobre, cerrado. Dorado si llegó todo el grupo. */
@@ -20,13 +20,17 @@ export function HoraStrip() {
   const all = grupos.map((g) => cached(g.code)).filter((x): x is GState => !!x), live = all.filter((s) => running(s)), st = live.find((s) => !running(s)!.here[s.me]) ?? live[0];
   useTick(!!st, st?.hora?.skew);
   const sobre = misSobres()[0];
-  if (!st) return sobre ? <SobreRow s={sobre} className="mt-5" /> : null;
+  if (!st) { const risk = all.find((s) => enPeligro(s, s.me)); return risk || sobre ? <>{risk && <PeligroRow st={risk} />}{sobre && <SobreRow s={sobre} className={risk ? 'mt-3' : 'mt-5'} />}</> : null; }
   const h = running(st)!, now = horaNow(st), here = !!h.here[st.me];
   return <Link to={`/grupos/${st.group.code}/hora`} label={`Hora Zarzu de ${st.group.name}. ${here ? 'Ya has llegado' : 'Entra a rezar'}`} className="hora-viva press mt-5 flex items-center gap-3 rounded-3xl py-3 pl-3 pr-4 text-tinta">
     <Vela lit left={(h.end - now) / (h.end - h.start)} className="h-[4.6rem] w-[3.85rem] shrink-0" />
-    <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">Hora Zarzu, {st.group.name}</span><span className="mt-1.5 block"><CuentaAtras ms={h.end - now} size="sm" /></span><span className="mt-1.5 block text-[13.5px] font-medium leading-snug">{here ? 'Has llegado. Tu aureola está encendida.' : 'Reza un momento y enciende tu aureola'}</span></span>
+    <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">Hora Zarzu, {st.group.name}</span><span className="mt-1.5 block"><CuentaAtras ms={h.end - now} size="sm" /></span><span className="mt-1.5 block text-[13.5px] font-medium leading-snug">{here ? 'Has llegado. Tu aureola está encendida.' : enPeligro(st, st.me) ? 'Reza un momento o tu aureola se apagará' : 'Reza un momento y enciende tu aureola'}</span></span>
     <Icon name="chevron" size={18} />
   </Link>;
+}
+/** Has faltado a la última: aún la tienes, pero no aguanta otra. */
+function PeligroRow({ st }: { st: GState }) {
+  return <Link to={`/grupos/${st.group.code}/hora`} className="press mt-5 flex items-center gap-4 rounded-3xl bg-pop-soft p-4 text-ink"><Icon name="candle" size={30} className="shrink-0 text-gold" /><span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">No dejes que se apague tu aureola</b><span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">Faltaste a la última Hora Zarzu de {st.group.name}. Si llegas a la próxima, la conservas.</span></span><Icon name="chevron" size={16} /></Link>;
 }
 function SobreRow({ s, className = '' }: { s: Sobre; className?: string }) {
   return <Link to={`/grupos/${s.code}/hora`} className={`press flex items-center gap-4 rounded-3xl bg-deep-2 p-3.5 text-on-deep ${className}`}><SobreIcon gold={s.gold} size={52} /><span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">{s.gold ? 'Tienes un sobre dorado' : 'Tienes un sobre por abrir'}</b><span className="block text-[13.5px] text-on-deep-2">De la Hora Zarzu de {s.group}</span></span><Icon name="chevron" size={16} /></Link>;
