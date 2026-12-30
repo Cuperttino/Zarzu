@@ -769,3 +769,9 @@ test('alarmas de Vercel: caben en el plan gratuito, cubren toda la Hora Zarzu y 
   assert.deepEqual((await toca('2027-01-15T10:09:00Z')).vercel, [{ day: '2027-01-15', n: 1, first: '11:09', last: '11:09' }, { day: '2027-01-14', n: 2, first: '11:03', last: '20:10' }]);
   assert.equal((await toca('2027-01-15T10:20:00Z', false)).vercel[0].n, 1, 'preguntar desde fuera no cuenta como toque');
 });
+
+test('novedades: lo publicado sin avisar no sale, ni hace que vuelva a salir lo anterior', async () => {
+  const { ANUNCIOS, LATEST, RELEASES, porVer } = await import('../src/data/novedades.ts'), ids = (s: string | null) => porVer(s).map((r) => r.id);
+  assert.deepEqual(ids(LATEST), []); assert.deepEqual(ids('2026-12-aureola'), [], 'quien la vio antes de quitarla'); assert.deepEqual(ids('2026-12-hora'), [], 'quien aún no la había visto');
+  assert.deepEqual(ids('2026-12-cristal'), ['2026-12-hora']); assert.deepEqual(ids(null), [ANUNCIOS[0].id]); assert.ok(ids(RELEASES.at(-1)!.id).length <= 3); assert.ok(!ANUNCIOS.some((r) => r.id === '2026-12-aureola'));
+});

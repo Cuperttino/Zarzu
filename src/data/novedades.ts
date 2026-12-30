@@ -1,12 +1,12 @@
 // «Novedades de Zarzu»: cada vez que se publiquen funciones nuevas, se añade una entrada ARRIBA del todo con un id nuevo.
 // Los usuarios que ya usaban la app la verán una vez al abrirla; los nuevos no (a ellos se les enseña el tour).
+// Para publicar algo sin avisar, se deja la lista de esa entrada vacía.
 export interface NewsItem { icon: string; title: string; text: string; to: string }
 export interface Release { id: string; date: string; items: NewsItem[] }
 
 export const RELEASES: Release[] = [
-  { id: '2026-12-aureola', date: '2026-12-30', items: [
-    { icon: 'sun', title: 'Tu aureola aguanta más', text: 'Si faltas a una Hora Zarzu ya no se apaga: te avisamos para que llegues a la siguiente. Solo la pierdes si faltas a dos seguidas.', to: '/grupos' },
-  ] },
+  // Publicado sin avisar. La entrada se queda vacía para que quien ya la vio no vuelva a ver la anterior.
+  { id: '2026-12-aureola', date: '2026-12-30', items: [] },
   { id: '2026-12-hora', date: '2026-12-28', items: [
     { icon: 'candle', title: 'La Hora Zarzu', text: 'Una vez al día, a una hora sorpresa, tu grupo tiene 60 minutos para rezar. Activa los avisos para enterarte.', to: '/grupos' },
     { icon: 'sun', title: 'Tu aureola', text: 'Si llegas, tu avatar brilla. Con 3 seguidas tiene destellos, con 7 le salen rayos y con 30 se ilumina entera.', to: '/grupos' },
@@ -56,3 +56,9 @@ export const RELEASES: Release[] = [
   ] },
 ];
 export const LATEST = RELEASES[0].id;
+/** Lo que se anuncia, de lo más nuevo a lo más antiguo. */
+export const ANUNCIOS = RELEASES.filter((r) => r.items.length > 0);
+/** Lo anunciado desde la última vez que entró (como mucho tres tandas), para que quien lleva días sin abrir la app no se pierda nada. */
+export function porVer(seen: string | null): Release[] {
+  const n = RELEASES.findIndex((r) => r.id === seen); return n < 0 ? ANUNCIOS.slice(0, 1) : RELEASES.slice(0, n).filter((r) => r.items.length > 0).slice(0, 3);
+}

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Link, Mark, Page } from './ui.tsx';
-import { LATEST, RELEASES, type Release } from '../data/novedades.ts';
+import { ANUNCIOS, LATEST, porVer, type Release } from '../data/novedades.ts';
 import { longDate } from '../lib/dates.ts';
 import { setState, useStore } from '../lib/store.ts';
 
@@ -50,9 +50,8 @@ function ReleaseList({ r }: { r: Release }) {
   </li>)}</ul>;
 }
 
-/** Lo publicado desde la última vez que entró, para que quien lleva días sin abrir la app no se pierda nada. */
-function WhatsNew({ seen, onClose }: { seen: string | null; onClose: () => void }) {
-  const n = RELEASES.findIndex((x) => x.id === seen), rs = RELEASES.slice(0, Math.min(3, Math.max(1, n))), one = rs.length === 1 && rs[0].items.length === 1;
+function WhatsNew({ rs, onClose }: { rs: Release[]; onClose: () => void }) {
+  const one = rs.length === 1 && rs[0].items.length === 1;
   return createPortal(<div className="fade-in fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-[4px] md:items-center md:p-6" role="dialog" aria-modal="true" aria-labelledby="wn-t" onClick={onClose}>
     <div className="sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
       <h2 id="wn-t" className="display mt-4 text-[1.61rem] leading-[.95]">Lo nuevo de Zarzu</h2>
@@ -68,16 +67,16 @@ export function WelcomeLayer() {
   const onboarded = useStore((s) => s.onboarded), tour = useStore((s) => !!s.tourPending), seen = useStore((s) => s.newsSeen);
   if (!onboarded) return null;
   if (tour) return <Tour onClose={() => setState({ tourPending: false, newsSeen: LATEST })} />;
-  if (seen !== LATEST) return <WhatsNew seen={seen} onClose={() => setState({ newsSeen: LATEST })} />;
+  const rs = porVer(seen); if (rs.length) return <WhatsNew rs={rs} onClose={() => setState({ newsSeen: LATEST })} />;
   return null;
 }
 /** ¿Hay que enseñar algo antes (para que otras ventanas, como las insignias, esperen)? */
-export const welcomeBusy = (s: { onboarded: boolean; tourPending?: boolean; newsSeen: string | null }) => s.onboarded && (!!s.tourPending || s.newsSeen !== LATEST);
+export const welcomeBusy = (s: { onboarded: boolean; tourPending?: boolean; newsSeen: string | null }) => s.onboarded && (!!s.tourPending || porVer(s.newsSeen).length > 0);
 
 /** Todas las novedades, en Ajustes. */
 export function NewsScreenList() {
   return <Page title="Novedades" back="/perfil/ajustes" subtitle="Lo que se ha ido añadiendo a Zarzu">
-    {RELEASES.map((r) => <section key={r.id} className="mt-6"><h2 className="mb-3 text-[1.05rem] first-letter:uppercase">{longDate(r.date)}</h2><ReleaseList r={r} /></section>)}
+    {ANUNCIOS.map((r) => <section key={r.id} className="mt-6"><h2 className="mb-3 text-[1.05rem] first-letter:uppercase">{longDate(r.date)}</h2><ReleaseList r={r} /></section>)}
     <button onClick={() => { setState({ tourPending: true }); }} className="press mt-8 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-pop text-[16px] font-bold text-tinta"><Icon name="compass" size={19} />Ver el tour por la app</button>
   </Page>;
 }
