@@ -775,3 +775,13 @@ test('novedades: lo publicado sin avisar no sale, ni hace que vuelva a salir lo 
   assert.deepEqual(ids(LATEST), []); assert.deepEqual(ids('2026-12-aureola'), [], 'quien la vio antes de quitarla'); assert.deepEqual(ids('2026-12-hora'), [], 'quien aún no la había visto');
   assert.deepEqual(ids('2026-12-cristal'), ['2026-12-hora']); assert.deepEqual(ids(null), [ANUNCIOS[0].id]); assert.ok(ids(RELEASES.at(-1)!.id).length <= 3); assert.ok(!ANUNCIOS.some((r) => r.id === '2026-12-aureola'));
 });
+
+test('hora zarzu del 31 de diciembre: a las 11:00 en todos los grupos, y al día siguiente otra vez por sorpresa', async (t) => {
+  resetGroupsForTests(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T08:00:00Z') }); const at = (h: string, d = '2026-12-31') => t.mock.timers.setTime(Date.parse(`${d}T${h}:00Z`));
+  const call = async (b: object) => (await groupsRoute(new Request('http://x/api/groups', { method: 'POST', body: JSON.stringify(b) }))).json(), toca = async () => (await (await horaTick(new Request('http://x/api/cron/hora'))).json()).started;
+  const g = await call({ action: 'create', name: 'Abierto antes', memberName: 'A' }), me = { code: g.group.code, member: g.me, secret: g.secret }; await call({ action: 'state', ...me });
+  at('09:59'); assert.equal(await toca(), 0); assert.equal((await call({ action: 'state', ...me })).hora.last, null, 'ni un minuto antes');
+  at('10:00'); assert.equal(await toca(), 1); assert.equal((await call({ action: 'state', ...me })).hora.last.start, madridMs('2026-12-31', 11)); at('10:20'); assert.equal(await toca(), 0, 'solo una vez');
+  const horas = new Set<string>(); for (const d of ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']) for (let m = 0; m < 600; m += 5) { t.mock.timers.setTime(madridMs(d, 10) + m * 60000); if (await toca()) horas.add(`${m}`); }
+  assert.ok(horas.size > 1, 'los demás días, por sorpresa');
+});
